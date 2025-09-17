@@ -262,6 +262,9 @@ class SCBAConfig(BaseModel):
     coulomb_screening: bool = False
     """Whether to include screened Coulomb interactions."""
 
+    exciton: bool = False
+    """Whether to include excitonic effects through the BSE."""
+
     photon: bool = False
     """Whether to include electron-photon interactions."""
 
@@ -1575,6 +1578,14 @@ class PhononConfig(BaseModel):
         return self
 
 
+class ExcitonConfig(BaseModel):
+    """Options for the excitonic degrees of freedom."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start_iteration: PositiveInt = 1
+
+
 class OutputConfig(BaseModel):
     """Options for the output of `quatrex` calculations.
 
@@ -2465,6 +2476,9 @@ class QuatrexConfig(BaseModel):
     """Parameters for the Coulomb screening."""
     photon: PhotonConfig | None = None
     """Parameters for the photon system."""
+    exciton: ExcitonConfig | None = None
+    """Parameters for the exciton system."""
+    exciton_start_iteration: int | None = None
 
     # --- Directory paths ----------------------------------------------
     config_file: Path
@@ -2654,6 +2668,17 @@ class QuatrexConfig(BaseModel):
             )
 
         return self
+
+    @field_validator("exciton_start_iteration", mode="after")
+    def get_exciton_start_iteration(self, value) -> PositiveInt:
+        if not self.scba.exciton:
+            return -1
+        else:
+            if self.exciton is None:
+                raise ValueError(
+                    "Exciton configuration must be provided if exciton is enabled in SCBA."
+                )
+            return self.exciton.start_iteration
 
 
 def _parse_config(

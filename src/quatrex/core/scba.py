@@ -27,6 +27,7 @@ from quatrex.electron import (
     SigmaPhononPseudoScattering,
     SigmaPhoton,
 )
+from quatrex.exciton import BSESolver
 from quatrex.grid import get_electron_energies, get_equal_spacing
 from quatrex.photon import PhotonSolver, PiPhoton
 
@@ -282,6 +283,12 @@ class SCBA(TransportSolver):
             self.sigma_coulomb_screening = SigmaCoulombScreening(
                 self.config,
                 self.electron_energies,
+            )
+
+        # ----- Excitons -----------------------------------------------
+        if self.config.scba.exciton:
+            self.exciton_solver = BSESolver(
+                sparsity=self.data.sparsity_pattern,
             )
 
         # ----- Photons ------------------------------------------------
@@ -781,8 +788,12 @@ class SCBA(TransportSolver):
                         m.dtranspose(discard=True)  # These can be safely discarded.
                         assert m.distribution_state == "nnz"
 
-                if self.config.scba.coulomb_screening:
+                if self.config.scba.coulomb_screening and (
+                    i < self.config.scba.excition_start_iteration
+                ):
                     self._compute_coulomb_screening_interaction()
+                else:
+                    self.exciton_solver.solve()
 
                 if self.config.scba.photon:
                     self._compute_photon_interaction()

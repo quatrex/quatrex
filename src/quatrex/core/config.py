@@ -2669,7 +2669,7 @@ class QuatrexConfig(BaseModel):
 
         return self
 
-    @field_validator("exciton_start_iteration", mode="after")
+    # @field_validator("exciton_start_iteration", mode="after")
     def get_exciton_start_iteration(self, value) -> PositiveInt:
         if not self.scba.exciton:
             return -1

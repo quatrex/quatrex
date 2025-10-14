@@ -1585,6 +1585,9 @@ class ExcitonConfig(BaseModel):
 
     start_iteration: PositiveInt = 1
 
+    energy_window_num: PositiveInt | None = None
+    energy_window_step: PositiveInt | None = None
+
 
 class OutputConfig(BaseModel):
     """Options for the output of `quatrex` calculations.
@@ -2478,7 +2481,6 @@ class QuatrexConfig(BaseModel):
     """Parameters for the photon system."""
     exciton: ExcitonConfig | None = None
     """Parameters for the exciton system."""
-    exciton_start_iteration: int | None = None
 
     # --- Directory paths ----------------------------------------------
     config_file: Path
@@ -2669,10 +2671,10 @@ class QuatrexConfig(BaseModel):
 
         return self
 
-    # @field_validator("exciton_start_iteration", mode="after")
-    def get_exciton_start_iteration(self, value) -> PositiveInt:
+    @model_validator(mode="after")
+    def get_exciton_start_iteration(self) -> PositiveInt:
         if not self.scba.exciton:
-            return -1
+            return 1000000
         else:
             if self.exciton is None:
                 raise ValueError(

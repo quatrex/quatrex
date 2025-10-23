@@ -737,7 +737,7 @@ class SCBA(TransportSolver):
         )
         sps.save_npz(
             self.config.output_dir / "sparsity.npz",
-            self.device.sparsity_pattern.get(),
+            self.device.sparsity_pattern,
         )
 
     def _compute_excess_charge_densities(self):

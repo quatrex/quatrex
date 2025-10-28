@@ -29,7 +29,7 @@ from quatrex.electron import (
     SigmaPhononPseudoScattering,
     SigmaPhoton,
 )
-from quatrex.exciton import BSESolver
+from quatrex.exciton import ExcitonSolver
 from quatrex.grid import get_electron_energies, get_equal_spacing
 from quatrex.photon import PhotonSolver, PiPhoton
 
@@ -292,12 +292,11 @@ class SCBA(TransportSolver):
             self.exciton_energies = self._determine_exciton_energy_window(
                 self.config.exciton.energy_window_num
             )
-            self.exciton_solver = BSESolver(
+            self.exciton_solver = ExcitonSolver(
                 self.config,
                 sparsity_pattern=self.device.sparsity_pattern,
-                exciton_energies=self.exciton_energies,
+                energies=self.exciton_energies,
                 electron_energies=self.electron_energies,
-                ordering="arrowhead",
             )
 
         # ----- Photons ------------------------------------------------
@@ -847,7 +846,10 @@ class SCBA(TransportSolver):
 
                 self._save_checkpoint()
 
-                self.data.g_retarded.free_data()
+                # NOTE: The exciton solver needs the retarded Green's
+                # function, so it is only freed after the interactions.
+                if not self.config.scba.exciton:
+                    self.data.g_retarded.free_data()
 
                 # Stash current into previous self-energy buffer.
                 self._stash_sigma()
@@ -909,22 +911,39 @@ class SCBA(TransportSolver):
                     WR.data *= 0.5
                     del WG, WL
 
+                    self.data.w_lesser.allocate_data()
+                    self.data.w_greater.allocate_data()
+
                     self.exciton_solver.solve(
                         self.data.g_greater,
                         self.data.g_lesser,
+                        self.data.g_retarded,
                         WR,
-                        out_Sigma=(
-                            self.data.sigma_retarded_hermitian,
-                            self.data.sigma_greater,
+                        out=(self.data.w_lesser, self.data.w_greater),
+                    )
+
+                    self.sigma_coulomb_screening.compute(
+                        self.data.g_lesser,
+                        self.data.g_greater,
+                        self.data.w_lesser,
+                        self.data.w_greater,
+                        out=(
                             self.data.sigma_lesser,
+                            self.data.sigma_greater,
+                            self.data.sigma_retarded_hermitian,
                         ),
                     )
+                    self.data.w_lesser.free_data()
+                    self.data.w_greater.free_data()
 
                     if comm.rank == 0:
                         print(
                             "============== Leave BSE solver ==============",
                             flush=True,
                         )
+
+                if self.config.scba.exciton:
+                    self.data.g_retarded.free_data()
 
                 if self.config.scba.photon:
                     self._compute_photon_interaction()

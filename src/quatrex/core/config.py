@@ -1588,6 +1588,13 @@ class ExcitonConfig(BaseModel):
     energy_window_num: PositiveInt | None = None
     energy_window_step: PositiveInt | None = None
 
+    solver: SolverConfig = SolverConfig()
+    obc: OBCConfig = OBCConfig()
+    lyapunov: LyapunovConfig = LyapunovConfig()
+
+    eta_obc: NonNegativeFloat = 0  # eV
+    eta: NonNegativeFloat = 1e-12  # eV
+
 
 class OutputConfig(BaseModel):
     """Options for the output of `quatrex` calculations.

@@ -130,6 +130,7 @@ def add_bond_resolved_current(
     current: NDArray,
     system_matrix: sparse.csr_matrix | sparse.coo_matrix,
     phi: NDArray,
+    row_offset: int = 0,
     alpha: float | complex = 1.0,
 ) -> None:
     r"""Add contribution for the bond resolved current.
@@ -158,7 +159,7 @@ def add_bond_resolved_current(
             "current and system_matrix must have the same number of non-zero elements."
         )
 
-    if phi.shape[0] != system_matrix.shape[0]:
+    if phi.shape[0] != system_matrix.shape[1]:
         raise ValueError(
             "phi must have the same number of rows as the system_matrix shape."
         )
@@ -198,6 +199,7 @@ def add_bond_resolved_current(
                 index_type(phi.shape[1]),
                 index_type(phi.strides[0] // phi.itemsize),
                 index_type(phi.strides[1] // phi.itemsize),
+                index_type(row_offset),
                 alpha,
             ),
         )
@@ -221,6 +223,7 @@ def add_bond_resolved_current(
                 index_type(phi.shape[1]),
                 index_type(phi.strides[0] // phi.itemsize),
                 index_type(phi.strides[1] // phi.itemsize),
+                index_type(row_offset),
                 alpha,
             ),
         )

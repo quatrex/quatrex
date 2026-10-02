@@ -101,7 +101,7 @@ def _add_bond_resolved_current_csr(
     kernel = kernels[
         (
             args[3].dtype.type,
-            args[10].dtype.type,
+            args[11].dtype.type,
             args[0].dtype.type,
             "_add_bond_resolved_current_csr",
         )
@@ -115,7 +115,7 @@ def _add_bond_resolved_current_coo(
     kernel = kernels[
         (
             args[3].dtype.type,
-            args[10].dtype.type,
+            args[11].dtype.type,
             args[0].dtype.type,
             "_add_bond_resolved_current_coo",
         )

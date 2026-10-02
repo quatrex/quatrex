@@ -87,6 +87,7 @@ class CSX:
         self._row_ind = row_ind
         self._col_ind = col_ind
         self._data = None
+        self.is_allocated = False
 
         self.nnz = len(self.col_ind)
 
@@ -165,10 +166,12 @@ class CSX:
             self._data = xp.zeros(
                 self.local_stack_shape + (self.nnz,), dtype=self.dtype
             )
+        self.is_allocated = True
 
     def free_data(self) -> None:
         """Frees the local data."""
         self._data = None
+        self.is_allocated = False
         free_mempool()
 
     def _to_dense(self) -> NDArray:

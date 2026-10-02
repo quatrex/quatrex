@@ -77,7 +77,7 @@ template <typename T1, typename T2, typename IndexType>
 __global__ void _add_bond_resolved_current_csr(
     IndexType *indptr, IndexType *indices, double *current, T1 *system_matrix,
     IndexType nnz, IndexType N, complex<double> *phi, IndexType m,
-    IndexType stridex, IndexType stridey, T2 alpha) {
+    IndexType stridex, IndexType stridey, IndexType row_offset, T2 alpha) {
   IndexType global_block_offset = (IndexType)blockDim.x * blockIdx.x;
   IndexType idx = global_block_offset + threadIdx.x;
 
@@ -85,15 +85,17 @@ __global__ void _add_bond_resolved_current_csr(
   for (IndexType i = idx; i < N; i += (IndexType)blockDim.x * gridDim.x) {
 
     for (IndexType j = indptr[i]; j < indptr[i + 1]; j++) {
-      IndexType row = i;
+      IndexType row = i + row_offset;
       IndexType col = indices[j];
       T1 system_matrix_ab = system_matrix[j];
       double current_ab = current[j];
       complex<double> out = complex<double>(0.0);
 
       for (IndexType k = 0; k < m; k++) {
-        complex<double> phi_a = phi[row * stridex + k * stridey];
-        complex<double> phi_b = phi[col * stridex + k * stridey];
+        complex<double> phi_a =
+            phi[(size_t)row * (size_t)stridex + (size_t)k * (size_t)stridey];
+        complex<double> phi_b =
+            phi[(size_t)col * (size_t)stridex + (size_t)k * (size_t)stridey];
 
         out += conj(phi_a) * phi_b * system_matrix_ab;
       }
@@ -106,20 +108,22 @@ template <typename T1, typename T2, typename IndexType>
 __global__ void _add_bond_resolved_current_coo(
     IndexType *rows, IndexType *cols, double *current, T1 *system_matrix,
     IndexType nnz, IndexType N, complex<double> *phi, IndexType m,
-    IndexType stridex, IndexType stridey, T2 alpha) {
+    IndexType stridex, IndexType stridey, IndexType row_offset, T2 alpha) {
   IndexType global_block_offset = (IndexType)blockDim.x * blockIdx.x;
   IndexType idx = global_block_offset + threadIdx.x;
 
   for (IndexType i = idx; i < nnz; i += (IndexType)blockDim.x * gridDim.x) {
-    IndexType row = rows[i];
+    IndexType row = rows[i] + row_offset;
     IndexType col = cols[i];
     T1 system_matrix_ab = system_matrix[i];
     double current_ab = current[i];
     complex<double> out = complex<double>(0.0);
 
     for (IndexType j = 0; j < m; j++) {
-      complex<double> phi_a = phi[row * stridex + j * stridey];
-      complex<double> phi_b = phi[col * stridex + j * stridey];
+      complex<double> phi_a =
+          phi[(size_t)row * (size_t)stridex + (size_t)j * (size_t)stridey];
+      complex<double> phi_b =
+          phi[(size_t)col * (size_t)stridex + (size_t)j * (size_t)stridey];
 
       out += conj(phi_a) * phi_b * system_matrix_ab;
     }

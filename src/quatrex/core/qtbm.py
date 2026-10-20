@@ -1434,13 +1434,23 @@ class QTBM(TransportSolver):
                         contact_current,
                     )
 
+            if self.config.electron.solver.order == "nested_dissection":
+                offsets = self.device.original_orbital_offsets
+            else:
+                offsets = self.device.orbital_offsets
+
             if self.config.outputs.qtbm_electron_ldos:
                 for contact, ldos in self.observables.electron_ldos.items():
+                    if self.config.electron.solver.order == "nested_dissection":
+                        ldos = ldos[:, self.device.nd_result.orbital_inv]
+
                     np.save(
                         f"{output_dir}/dos_{contact.name[0]}.npy",
                         (
                             xp.add.reduceat(
-                                ldos, self.device.orbital_offsets[:-1], axis=1
+                                ldos,
+                                offsets[:-1],
+                                axis=1,
                             )
                             if self.config.qtbm.atom_resolved_outputs
                             else ldos
@@ -1448,27 +1458,39 @@ class QTBM(TransportSolver):
                     )
 
             if self.config.outputs.excess_electron_density:
+                if self.config.electron.solver.order == "nested_dissection":
+                    excess_electron_density = self.observables.excess_electron_density[
+                        self.device.nd_result.orbital_inv
+                    ]
+                else:
+                    excess_electron_density = self.observables.excess_electron_density
                 np.save(
                     f"{output_dir}/excess_electron_density.npy",
                     (
                         xp.add.reduceat(
-                            self.observables.excess_electron_density,
-                            self.device.orbital_offsets[:-1],
+                            excess_electron_density,
+                            offsets[:-1],
                         )
                         if self.config.qtbm.atom_resolved_outputs
-                        else self.observables.excess_electron_density
+                        else excess_electron_density
                     ),
                 )
             if self.config.outputs.excess_hole_density:
+                if self.config.electron.solver.order == "nested_dissection":
+                    excess_hole_density = self.observables.excess_hole_density[
+                        self.device.nd_result.orbital_inv
+                    ]
+                else:
+                    excess_hole_density = self.observables.excess_hole_density
                 np.save(
                     f"{output_dir}/excess_hole_density.npy",
                     (
                         xp.add.reduceat(
-                            self.observables.excess_hole_density,
-                            self.device.orbital_offsets[:-1],
+                            excess_hole_density,
+                            offsets[:-1],
                         )
                         if self.config.qtbm.atom_resolved_outputs
-                        else self.observables.excess_hole_density
+                        else excess_hole_density
                     ),
                 )
 
@@ -1569,12 +1591,16 @@ class QTBM(TransportSolver):
 
         """
         if potential.shape[0] == self.device.atom_coordinates.shape[0]:
+            if self.config.electron.solver.order == "nested_dissection":
+                potential = potential[self.device.nd_result.atom_perm]
             # Upscale the potential to the number of orbitals
             orbitals_per_atom = [
                 self.config.device.num_orbitals_per_atom.get(species, 1)
                 for species in self.device.atomic_species
             ]
             potential = xp.repeat(potential, orbitals_per_atom, axis=0)
+        elif self.config.electron.solver.order == "nested_dissection":
+            potential = potential[self.device.nd_result.orbital_perm]
 
         self.device.potential = potential
 
@@ -1605,6 +1631,10 @@ class QTBM(TransportSolver):
         charge_density = np.add.reduceat(
             charge_density, self.device.orbital_offsets[:-1]
         )
+
+        if self.config.electron.solver.order == "nested_dissection":
+            # Electrostatics expects the original atom ordering.
+            charge_density = charge_density[np.argsort(self.device.nd_result.atom_perm)]
 
         return charge_density
 

@@ -2871,6 +2871,7 @@ def _setup_threading(compute_config: ComputeConfig):
             )
 
 
+@profiler.profile("Setup context", level="default", comm=comm)
 def setup_context(config: QuatrexConfig) -> None:
     """Sets up the simulation context based on the given configuration.
 

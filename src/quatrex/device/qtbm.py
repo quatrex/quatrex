@@ -10,6 +10,7 @@ from qttools import NDArray, sparse, xp
 from qttools.comm import comm
 from qttools.datastructures.csx_routines import make_canonical_coo
 from qttools.datastructures.dcsx import DCSX
+from qttools.profiling import Profiler
 from qttools.utils.gpu_utils import free_mempool
 from qttools.utils.mpi_utils import get_section_sizes
 from quatrex.contact import QTBMContact
@@ -17,6 +18,8 @@ from quatrex.core.config import QuatrexConfig
 from quatrex.device.base import BaseDevice
 from quatrex.device.inputs import load_matrices
 from quatrex.device.nested_dissection import nested_dissection_orbitals
+
+profiler = Profiler()
 
 
 class QTBMDevice(BaseDevice):
@@ -75,6 +78,7 @@ class QTBMDevice(BaseDevice):
         self._add_contacts()
         self._convert_to_dcsx()
 
+    @profiler.profile("Device: Reorder", level="default", comm=comm)
     def _reorder_matrices(self):
         """Reorders the Hamiltonian and overlap matrices using nested dissection."""
 
@@ -92,12 +96,16 @@ class QTBMDevice(BaseDevice):
         n_orb_per_atom = [
             self.device_config.num_orbitals_per_atom[s] for s in self.atomic_species
         ]
-        self.nd_result = nested_dissection_orbitals(
-            self.atom_coordinates,
-            n_orb_per_atom,
-            max_depth=ideal_depth,
-            matrices=[*self.hamiltonians.values(), *self.overlap_matrices.values()],
-        )
+
+        with profiler.profile_range(
+            label="Device: Nested Dissection", level="default", comm=comm
+        ):
+            self.nd_result = nested_dissection_orbitals(
+                self.atom_coordinates,
+                n_orb_per_atom,
+                max_depth=ideal_depth,
+                matrices=[*self.hamiltonians.values(), *self.overlap_matrices.values()],
+            )
 
         hamiltonians = {}
         overlap_matrices = {}
@@ -183,6 +191,7 @@ class QTBMDevice(BaseDevice):
         )
         return np.cumsum([0] + section_sizes)
 
+    @profiler.profile("Device: Convert DCSX", level="default", comm=comm)
     def _convert_to_dcsx(self):
         """Converts Hamiltonian and overlap matrices to DCSX format."""
         # NOTE: In the first step, naively split the matrix by uniform by the number of rows.
@@ -216,6 +225,7 @@ class QTBMDevice(BaseDevice):
                     symmetry="upper-triangular",
                 )
 
+    @profiler.profile("Device: Add Contacts", level="default", comm=comm)
     def _add_contacts(self):
         """Initializes and attaches contacts to the device.
 
@@ -242,6 +252,7 @@ class QTBMDevice(BaseDevice):
                 flush=True,
             )
 
+    @profiler.profile("Device: Init Hamiltonian", level="default", comm=comm)
     def _init_hamiltonian(self) -> None:
         """Initializes Hamiltonian and overlap matrices from files.
 

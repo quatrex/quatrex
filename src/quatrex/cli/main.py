@@ -7,11 +7,11 @@ import sys
 import time
 import traceback
 from pathlib import Path
+from pprint import pformat
 from typing import NoReturn, Optional
 
 import typer
 from mpi4py.MPI import COMM_WORLD as comm
-from rich import print as pprint
 from typing_extensions import Annotated
 
 import quatrex
@@ -233,9 +233,13 @@ def run(
             limits=config.compute.blas_num_threads,
             user_api=config.compute.threadpool_api,
         ):
-            pprint(threadpool_info()) if comm.rank == 0 else None
 
-            device = create_device(config)
+            print(pformat(threadpool_info()), flush=True) if comm.rank == 0 else None
+
+            with profiler.profile_range(
+                label="Creating device", level="default", comm=comm
+            ):
+                device = create_device(config)
 
             if config.scsp is not None:
                 _run_scsp(config, device)
@@ -300,7 +304,7 @@ def pre_process(
             limits=config.compute.blas_num_threads,
             user_api=config.compute.threadpool_api,
         ):
-            pprint(threadpool_info()) if comm.rank == 0 else None
+            print(pformat(threadpool_info()), flush=True) if comm.rank == 0 else None
             main(config)
 
     except Exception as e:

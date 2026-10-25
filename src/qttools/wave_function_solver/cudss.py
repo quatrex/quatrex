@@ -169,6 +169,8 @@ class cuDSS(WFSolver):
         local_rows: tuple | None = None,
     ):
         """Initializes the cuDSS solver."""
+        matrix_dtype = xp.dtype(matrix_dtype)
+
         super().__init__(
             matrix_dtype=matrix_dtype,
             matrix_property=matrix_property,

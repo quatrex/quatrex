@@ -233,6 +233,7 @@ class DCSX:
             received quantity.
 
         """
+        comm.block.barrier()
         if (
             self.is_neighbour is None
             or self.num_neighbour_indices is None
@@ -241,19 +242,18 @@ class DCSX:
             raise ValueError("Graph analysis has not been performed yet.")
 
         my_rank = comm.block.rank
-        recv_buffer = {}
+        recv_buffers = {}
 
         for rank in range(comm.block.size):
             if rank < my_rank and self.is_neighbour[my_rank, rank]:
-                recv_buffer[rank] = xp.empty(
+                recv_buffers[rank] = xp.empty(
                     quantity.shape[:-1] + (self.num_neighbour_indices[my_rank, rank],),
                     dtype=quantity.dtype,
                 )
 
         # First communicate the col indices
         requests = []
-        send_buffers = []
-        comm.block.group_start(comm.block._backend)
+        send_buffers = {}
         for rank in range(comm.block.size):
             if rank == my_rank:
                 continue
@@ -263,16 +263,26 @@ class DCSX:
                 send_buffer = xp.ascontiguousarray(
                     quantity[..., self.neighbour_indices[rank]]
                 )
-                send_buffers.append(send_buffer)
-                requests.append(comm.block.isend(buf=send_buffer, dest=rank))
+                send_buffers[rank] = send_buffer
+
+        comm.block.group_start(comm.block._backend)
+        for rank in range(comm.block.size):
+            if rank == my_rank:
+                continue
+
+            # Post a send
+            if rank > my_rank and self.is_neighbour[my_rank, rank]:
+                requests.append(comm.block.isend(buf=send_buffers[rank], dest=rank))
 
             # Post a receive
             if rank < my_rank and self.is_neighbour[my_rank, rank]:
-                requests.append(comm.block.irecv(buf=recv_buffer[rank], source=rank))
+                requests.append(comm.block.irecv(buf=recv_buffers[rank], source=rank))
 
         comm.block.group_end(comm.block._backend, requests)
 
-        return recv_buffer
+        comm.block.barrier()
+
+        return recv_buffers
 
     def _communicate_quantity(self, quantity: NDArray) -> dict[int, NDArray]:
         """

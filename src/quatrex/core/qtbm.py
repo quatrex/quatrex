@@ -389,7 +389,7 @@ class QTBM(TransportSolver):
 
         return num_injected, num_reflected
 
-    @profiler.profile("QTBM: Assemble RHS", level="default")
+    @profiler.profile("QTBM: Assemble RHS", level="default", comm=comm.block)
     def _assemble_rhs(
         self,
         obc_results: dict[QTBMContact, OBCResult],
@@ -563,7 +563,7 @@ class QTBM(TransportSolver):
                 prefactor=_prefactor,
             )
 
-    @profiler.profile("QTBM: Assemble system matrix", level="default")
+    @profiler.profile("QTBM: Assemble system matrix", level="default", comm=comm.block)
     def _assemble_bare_system_matrix(
         self,
         kpoint: tuple[float, float, float],
@@ -1677,15 +1677,22 @@ class QTBM(TransportSolver):
                         free_mempool()
 
                         with profiler.profile_range(
-                            label="QTBM: Boundary conditions", level="default"
+                            label="QTBM: Boundary conditions",
+                            level="default",
+                            comm=comm.block,
                         ):
                             # NOTE: Currently, need the full system
                             # matrix to be able to compute the
                             # self-energy. This is due to when
                             # boundaries stretch across ranks.
-                            bare_system_matrix = (
-                                self.bare_system_matrix.expand_symmetry()
-                            )
+                            with profiler.profile_range(
+                                label="QTBM: Boundary conditions unsymmetrize",
+                                level="debug",
+                                comm=comm.block,
+                            ):
+                                bare_system_matrix = (
+                                    self.bare_system_matrix.expand_symmetry()
+                                )
 
                             for contact in self.device.contacts:
                                 obc_result = contact.compute_boundary(
@@ -1736,7 +1743,14 @@ class QTBM(TransportSolver):
                         elif "upper" in self._solver.valid_views():
                             system_matrix = self.bare_system_matrix
                         else:
-                            system_matrix = self.bare_system_matrix.expand_symmetry()
+                            with profiler.profile_range(
+                                label="QTBM: unsymmetrize",
+                                level="debug",
+                                comm=comm.block,
+                            ):
+                                system_matrix = (
+                                    self.bare_system_matrix.expand_symmetry()
+                                )
 
                         # Solve for the wavefunction
                         if QTX_PROFILE_LEVEL == "debug":

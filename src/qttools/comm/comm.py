@@ -692,6 +692,7 @@ class _SubCommunicator:
                 )
 
             nccl.groupEnd()
+            xp.cuda.get_current_stream().synchronize()
         else:
             if requests is None:
                 raise ValueError(

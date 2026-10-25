@@ -297,7 +297,6 @@ class Strumpack(WFSolver):
                 ResourceWarning,
             )
 
-    @profiler.profile("STRUMPACK solve", level="default")
     def solve(self, a: sparse.csr_matrix, b: NDArray) -> NDArray:
         """Solve ``a @ x = b``.
 
@@ -315,125 +314,139 @@ class Strumpack(WFSolver):
         NDArray
             Local rows of the solution, same shape and array library as ``b``.
         """
-        if not sparse.isspmatrix_csr(a):
-            raise ValueError("Matrix a must be in CSR format.")
+        with profiler.profile_range(
+            label="STRUMPACK solve", level="debug", comm=self._comm
+        ):
+            with profiler.profile_range(
+                label="STRUMPACK pre", level="debug", comm=self._comm
+            ):
+                if not sparse.isspmatrix_csr(a):
+                    raise ValueError("Matrix a must be in CSR format.")
 
-        # Move everything to the host: STRUMPACK's sparse solver is used here
-        # through host pointers.
-        if get_array_module_name(a.data) == "cupy":
-            a = a.get()
-        b_on_gpu = get_array_module_name(b) == "cupy"
-        b_host = b.get() if b_on_gpu else np.asarray(b)
+                # Move everything to the host: STRUMPACK's sparse solver is used here
+                # through host pointers.
+                if get_array_module_name(a.data) == "cupy":
+                    a = a.get()
+                b_on_gpu = get_array_module_name(b) == "cupy"
+                b_host = b.get() if b_on_gpu else np.asarray(b)
 
-        # Common scalar type: float64 or complex128.
-        dtype = np.result_type(a.dtype, b_host.dtype, np.float64)
-        if dtype not in (np.float64, np.complex128):
-            raise ValueError(f"Unsupported dtype {dtype}; need float64 or complex128.")
-        is_complex = bool(dtype == np.complex128)
+                # Common scalar type: float64 or complex128.
+                dtype = np.result_type(a.dtype, b_host.dtype, np.float64)
+                if dtype not in (np.float64, np.complex128):
+                    raise ValueError(
+                        f"Unsupported dtype {dtype}; need float64 or complex128."
+                    )
+                is_complex = bool(dtype == np.complex128)
 
-        # Shapes / distribution.
-        m_loc, n = a.shape
-        if self._local_rows is not None:
-            start, stop = self._local_rows
-            if m_loc != stop - start:
-                raise ValueError(
-                    f"a has {m_loc} rows but local_rows spans {stop - start}."
+                # Shapes / distribution.
+                m_loc, n = a.shape
+                if self._local_rows is not None:
+                    start, stop = self._local_rows
+                    if m_loc != stop - start:
+                        raise ValueError(
+                            f"a has {m_loc} rows but local_rows spans {stop - start}."
+                        )
+                    fst_row = start
+                else:
+                    if m_loc != n:
+                        raise ValueError("Without a communicator, a must be square.")
+                    fst_row = 0
+
+                squeeze = b_host.ndim == 1
+                if b_host.shape[0] != m_loc:
+                    raise ValueError(
+                        f"b has {b_host.shape[0]} local rows, expected {m_loc}."
+                    )
+
+                # Fortran-ordered input and a separate output array (STRUMPACK solves
+                # out of place; the caller's b stays untouched). ld == m_loc.
+                rhs = np.asfortranarray(b_host.reshape(m_loc, -1), dtype=dtype)
+                nrhs = rhs.shape[1]
+                x = np.empty((m_loc, nrhs), dtype=dtype, order="F")
+                ld = max(m_loc, 1)
+
+                # CSR arrays in exactly the layout STRUMPACK expects.
+                if not a.has_sorted_indices:
+                    a = a.copy()
+                    a.sort_indices()
+
+                handle = self._get_handle(is_complex, n, a.nnz)
+                int_dtype = self._int_dtype[is_complex]
+                if int_dtype is np.int32 and max(n, a.nnz) >= 2**31 - 1:
+                    raise OverflowError(
+                        "Problem too large for the 32-bit STRUMPACK handle created at "
+                        "the first solve."
+                    )
+
+                data = np.ascontiguousarray(a.data, dtype=dtype)
+                indices = np.ascontiguousarray(a.indices, dtype=int_dtype)
+                indptr = np.ascontiguousarray(a.indptr, dtype=int_dtype)
+
+                if self.reuse_factorization and self._factored[is_complex]:
+                    mode = _QT_FACTORED
+                elif self.reuse_analysis and self._factored[is_complex]:
+                    mode = _QT_SAMEPATTERN
+                else:
+                    mode = _QT_DOFACT
+
+            with profiler.profile_range(
+                label="STRUMPACK main", level="debug", comm=self._comm
+            ):
+
+                info = _lib.qt_solve(
+                    handle,
+                    mode,
+                    n,
+                    m_loc,
+                    fst_row,
+                    a.nnz,
+                    _ptr(data),
+                    _ptr(indices),
+                    _ptr(indptr),
+                    _ptr(rhs),
+                    _ptr(x),
+                    ld,
+                    nrhs,
                 )
-            fst_row = start
-        else:
-            if m_loc != n:
-                raise ValueError("Without a communicator, a must be square.")
-            fst_row = 0
 
-        squeeze = b_host.ndim == 1
-        if b_host.shape[0] != m_loc:
-            raise ValueError(f"b has {b_host.shape[0]} local rows, expected {m_loc}.")
-
-        # Fortran-ordered input and a separate output array (STRUMPACK solves
-        # out of place; the caller's b stays untouched). ld == m_loc.
-        rhs = np.asfortranarray(b_host.reshape(m_loc, -1), dtype=dtype)
-        nrhs = rhs.shape[1]
-        x = np.empty((m_loc, nrhs), dtype=dtype, order="F")
-        ld = max(m_loc, 1)
-
-        # CSR arrays in exactly the layout STRUMPACK expects.
-        if not a.has_sorted_indices:
-            a = a.copy()
-            a.sort_indices()
-
-        handle = self._get_handle(is_complex, n, a.nnz)
-        int_dtype = self._int_dtype[is_complex]
-        if int_dtype is np.int32 and max(n, a.nnz) >= 2**31 - 1:
-            raise OverflowError(
-                "Problem too large for the 32-bit STRUMPACK handle created at "
-                "the first solve."
-            )
-
-        data = np.ascontiguousarray(a.data, dtype=dtype)
-        indices = np.ascontiguousarray(a.indices, dtype=int_dtype)
-        indptr = np.ascontiguousarray(a.indptr, dtype=int_dtype)
-
-        if self.reuse_factorization and self._factored[is_complex]:
-            mode = _QT_FACTORED
-        elif self.reuse_analysis and self._factored[is_complex]:
-            mode = _QT_SAMEPATTERN
-        else:
-            mode = _QT_DOFACT
-
-        info = _lib.qt_solve(
-            handle,
-            mode,
-            n,
-            m_loc,
-            fst_row,
-            a.nnz,
-            _ptr(data),
-            _ptr(indices),
-            _ptr(indptr),
-            _ptr(rhs),
-            _ptr(x),
-            ld,
-            nrhs,
-        )
-
-        if info == _ERR_PATTERN:
-            self._factored[is_complex] = False
-            raise ValueError(
-                "reuse_analysis=True but the sparsity pattern changed since "
-                "the last factorization."
-            )
-        if info == _ERR_NOFACTOR:
-            self._factored[is_complex] = False
-            raise RuntimeError("reuse_factorization=True but nothing is factored.")
-        if info == _ERR_DIST:
-            self._factored[is_complex] = False
-            raise ValueError(
-                "Row blocks are not contiguous and ordered by rank "
-                "(rank r must own rows [local_rows[0], local_rows[1]) and the "
-                "blocks must tile 0..n-1 in rank order)."
-            )
-        if info in (_ERR_ALLOC, _ERR_OVERFLOW):
-            self._factored[is_complex] = False
-            raise RuntimeError(
-                "STRUMPACK shim failed: "
-                + (
-                    "allocation error."
-                    if info == _ERR_ALLOC
-                    else "32-bit index overflow."
-                )
-            )
-        if info != 0:
-            # NO_CONVERGENCE (iterative solve) leaves the factorization valid,
-            # everything else forces a fresh analysis next time.
-            if info != 4:
+            if info == _ERR_PATTERN:
                 self._factored[is_complex] = False
-            raise RuntimeError(
-                f"STRUMPACK solve failed with info={info} "
-                f"({_STRUMPACK_CODES.get(info, 'unknown')})."
-            )
+                raise ValueError(
+                    "reuse_analysis=True but the sparsity pattern changed since "
+                    "the last factorization."
+                )
+            if info == _ERR_NOFACTOR:
+                self._factored[is_complex] = False
+                raise RuntimeError("reuse_factorization=True but nothing is factored.")
+            if info == _ERR_DIST:
+                self._factored[is_complex] = False
+                raise ValueError(
+                    "Row blocks are not contiguous and ordered by rank "
+                    "(rank r must own rows [local_rows[0], local_rows[1]) and the "
+                    "blocks must tile 0..n-1 in rank order)."
+                )
+            if info in (_ERR_ALLOC, _ERR_OVERFLOW):
+                self._factored[is_complex] = False
+                raise RuntimeError(
+                    "STRUMPACK shim failed: "
+                    + (
+                        "allocation error."
+                        if info == _ERR_ALLOC
+                        else "32-bit index overflow."
+                    )
+                )
+            if info != 0:
+                # NO_CONVERGENCE (iterative solve) leaves the factorization valid,
+                # everything else forces a fresh analysis next time.
+                if info != 4:
+                    self._factored[is_complex] = False
+                raise RuntimeError(
+                    f"STRUMPACK solve failed with info={info} "
+                    f"({_STRUMPACK_CODES.get(info, 'unknown')})."
+                )
 
-        self._factored[is_complex] = True
+            self._factored[is_complex] = True
 
-        if squeeze:
-            x = x[:, 0]
-        return xp.asarray(x) if b_on_gpu else x
+            if squeeze:
+                x = x[:, 0]
+            return xp.asarray(x) if b_on_gpu else x

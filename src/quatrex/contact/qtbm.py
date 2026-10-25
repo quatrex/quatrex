@@ -185,36 +185,14 @@ class QTBMContact(BaseContact):
         start = row_offsets[quatrex_comm.block.rank]
         end = row_offsets[quatrex_comm.block.rank + 1]
 
-        # TODO Clean up the descriptions of all these attributes. Some
-        # are redundant and some are not clear.
+        mask = (self.orbital_indices >= start) & (self.orbital_indices < end)
+        self.local_orbital_indices = self.orbital_indices[mask] - start
+        self.local_contact_positions = xp.flatnonzero(mask)
 
-        self.local_orbital_indices = (
-            self.orbital_indices[
-                (self.orbital_indices >= start) & (self.orbital_indices < end)
-            ]
-            - start
-        )
-        local_global_orbital_indices = start + self.local_orbital_indices
-        contact_position = {
-            orbital_index: position
-            for position, orbital_index in enumerate(self.orbital_indices)
-        }
-        self.local_contact_positions = np.asarray(
-            [contact_position[index] for index in local_global_orbital_indices],
-            dtype=np.int64,
-        )
         origin_orbital_indices = self.unit_cell_orbital_indices[self.origin_key]
-
-        self.local_origin_orbital_indices = (
-            origin_orbital_indices[
-                (origin_orbital_indices >= start) & (origin_orbital_indices < end)
-            ]
-            - start
-        )
-        local_global_origin_indices = start + self.local_origin_orbital_indices
-        self.local_origin_positions = np.flatnonzero(
-            np.isin(origin_orbital_indices, local_global_origin_indices)
-        )
+        mask = (origin_orbital_indices >= start) & (origin_orbital_indices < end)
+        self.local_origin_orbital_indices = origin_orbital_indices[mask] - start
+        self.local_origin_positions = xp.flatnonzero(mask)
 
         # build a subcommunicator based on local_orbital_indices
         self.comm = None
@@ -548,24 +526,14 @@ class QTBMContact(BaseContact):
             axis=0.0,
         )
 
-        # allgather_csx concatenates rows in rank order. Nested dissection can
-        # distribute contact orbitals in a different order than the contact
-        # cell ordering expected by the OBC solver.
-        gathered_origin_indices = self.comm.all_gather_v(
-            xp.asarray(
-                self.device.row_offsets[quatrex_comm.block.rank]
-                + self.local_origin_orbital_indices
-            ),
+        # Allgather_csx concatenates rows in rank order. Contact
+        # orbitals can be in a different order than the contact cell
+        # ordering expected by the OBC solver.
+        gathered_positions = self.comm.all_gather_v(
+            self.local_origin_positions,
             axis=0,
         )
-        desired_origin_indices = self.unit_cell_orbital_indices[self.origin_key]
-        row_order = xp.asarray(
-            [
-                xp.flatnonzero(gathered_origin_indices == index)[0]
-                for index in desired_origin_indices
-            ]
-        )
-        m_origin = m_origin.get_tile(row_ind=row_order)
+        m_origin = m_origin.get_tile(row_ind=xp.argsort(gathered_positions))
 
         m_xx = {}
         grid = (self.transport_repetitions + 1,) + self.transverse_repetition_grid
@@ -576,7 +544,6 @@ class QTBMContact(BaseContact):
 
         return m_xx
 
-    @profiler.profile("Contact: Compute Boundary", level="default")
     def compute_boundary(
         self,
         M: DCSX,
@@ -609,125 +576,133 @@ class QTBMContact(BaseContact):
         if self.comm is None:
             return None
 
-        if M.symmetry is not None:
-            raise ValueError(
-                f"Error in contact {self.name}: "
-                "The input matrix M must be unsymmetrized (symmetry=None) "
-                "for OBC computation."
-            )
+        with profiler.profile_range(
+            label="Contact: Compute Boundary", level="debug", comm=self.comm
+        ):
 
-        if k_outer[self.transport_direction] != 0:
-            raise ValueError(
-                f"Error in contact {self.name}: "
-                "You can't compute the OBC for a non-zero k-point "
-                f"in the transport direction ({self.transport_direction}). "
-            )
-        # Remove the k-point in the transport direction
-        k_outer.pop(self.transport_direction)
-
-        num_energies = 1
-
-        ny, nz = self.transverse_repetition_grid
-
-        m_xx = self._get_contact_blocks(matrix=M)
-
-        # Create the k-space list needed to upscale the self-energy and
-        # injection modes in the transverse directions
-        k_inner = [
-            np.linspace(0, np.pi * 2, n_rep, endpoint=False) + k_outer[i] / n_rep
-            for i, n_rep in enumerate(self.transverse_repetition_grid)
-        ]
-
-        injection_k = {}
-        b_injected_k = {}
-        if return_modes_only:
-            reflection_k = {}
-            phi_reflected_k = {}
-            eig_reflected_k = {}
-            phi_inv_reflected_k = {}
-        else:
-            sigma_obc_k = {}
-            bloch_k = {}
-
-        for ky, kz in itertools.product(k_inner[0], k_inner[1]):
-            # Construct the system matrices for the OBC solver
-
-            reduced_M = []
-
-            for i in range(self.transport_repetitions + 1):
-                temp = sparse.csr_matrix(
-                    (m_xx[i, 0, 0].shape[0], m_xx[i, 0, 0].shape[1]),
-                    dtype=xp.complex128,
+            if M.symmetry is not None:
+                raise ValueError(
+                    f"Error in contact {self.name}: "
+                    "The input matrix M must be unsymmetrized (symmetry=None) "
+                    "for OBC computation."
                 )
-                for j, k in np.ndindex(ny, nz):
-                    if m_xx[i, j, k].nnz > 0:
-                        temp += m_xx[i, j, k] * xp.exp(
-                            1j
-                            * (
-                                (ky) * (j - self.origin_key[1])
-                                + (kz) * (k - self.origin_key[2])
+
+            if k_outer[self.transport_direction] != 0:
+                raise ValueError(
+                    f"Error in contact {self.name}: "
+                    "You can't compute the OBC for a non-zero k-point "
+                    f"in the transport direction ({self.transport_direction}). "
+                )
+            # Remove the k-point in the transport direction
+            k_outer.pop(self.transport_direction)
+
+            num_energies = 1
+
+            ny, nz = self.transverse_repetition_grid
+
+            m_xx = self._get_contact_blocks(matrix=M)
+
+            # Create the k-space list needed to upscale the self-energy and
+            # injection modes in the transverse directions
+            k_inner = [
+                np.linspace(0, np.pi * 2, n_rep, endpoint=False) + k_outer[i] / n_rep
+                for i, n_rep in enumerate(self.transverse_repetition_grid)
+            ]
+
+            injection_k = {}
+            b_injected_k = {}
+            if return_modes_only:
+                reflection_k = {}
+                phi_reflected_k = {}
+                eig_reflected_k = {}
+                phi_inv_reflected_k = {}
+            else:
+                sigma_obc_k = {}
+                bloch_k = {}
+
+            for ky, kz in itertools.product(k_inner[0], k_inner[1]):
+                # Construct the system matrices for the OBC solver
+
+                reduced_M = []
+
+                for i in range(self.transport_repetitions + 1):
+                    temp = sparse.csr_matrix(
+                        (m_xx[i, 0, 0].shape[0], m_xx[i, 0, 0].shape[1]),
+                        dtype=xp.complex128,
+                    )
+                    for j, k in np.ndindex(ny, nz):
+                        if m_xx[i, j, k].nnz > 0:
+                            temp += m_xx[i, j, k] * xp.exp(
+                                1j
+                                * (
+                                    (ky) * (j - self.origin_key[1])
+                                    + (kz) * (k - self.origin_key[2])
+                                )
                             )
+                    reduced_M.append(temp)
+
+                temp = self._construct_contact_matrix(reduced_M).toarray()[
+                    xp.newaxis, :, :
+                ]
+                A_tot = xp.split(temp, 3, axis=2)
+
+                # HACK
+                A_tot[1][0, :, :] = (
+                    A_tot[1][0, :, :] + A_tot[1][0, :, :].conj().T
+                ) / 2  # Ensure Hermitian
+
+                if return_modes_only:
+                    _, b_injected, phi_reflected, eig_reflected, phi_inv_reflected = (
+                        self.obc_solver(
+                            A_tot,
+                            "",
+                            return_injected=True,
+                            return_modes_only=True,
                         )
-                reduced_M.append(temp)
+                    )
+                    reflection_k[ky, kz] = [
+                        -A_tot[0][i] @ b for i, b in enumerate(phi_reflected)
+                    ]
+                    phi_reflected_k[ky, kz] = phi_reflected.copy()
+                    eig_reflected_k[ky, kz] = eig_reflected.copy()
+                    phi_inv_reflected_k[ky, kz] = phi_inv_reflected.copy()
+                else:
+                    # Solve the OBC for the given ki and kj and store the
+                    # results in dictionaries
+                    x_ii, b_injected = self.obc_solver(A_tot, "", return_injected=True)
+                    sigma_obc_k[ky, kz] = A_tot[0] @ x_ii @ A_tot[2] / (ny * nz)
+                    bloch_k[ky, kz] = -x_ii @ A_tot[2] / (ny * nz)
 
-            temp = self._construct_contact_matrix(reduced_M).toarray()[xp.newaxis, :, :]
-            A_tot = xp.split(temp, 3, axis=2)
+                injection_k[ky, kz] = [
+                    -A_tot[0][i] @ b for i, b in enumerate(b_injected)
+                ]
+                b_injected_k[ky, kz] = b_injected
 
-            # HACK
-            A_tot[1][0, :, :] = (
-                A_tot[1][0, :, :] + A_tot[1][0, :, :].conj().T
-            ) / 2  # Ensure Hermitian
+            # Upscale injection and Bloch injection matrices
+            injection = self._upscale_injection_modes(injection_k, num_energies)
+            b_injected = self._upscale_injection_modes(b_injected_k, num_energies)
+
+            obc_result = OBCResult(injection, b_injected)
 
             if return_modes_only:
-                _, b_injected, phi_reflected, eig_reflected, phi_inv_reflected = (
-                    self.obc_solver(
-                        A_tot,
-                        "",
-                        return_injected=True,
-                        return_modes_only=True,
-                    )
+                obc_result.reflection = self._upscale_injection_modes(
+                    reflection_k, num_energies
                 )
-                reflection_k[ky, kz] = [
-                    -A_tot[0][i] @ b for i, b in enumerate(phi_reflected)
-                ]
-                phi_reflected_k[ky, kz] = phi_reflected.copy()
-                eig_reflected_k[ky, kz] = eig_reflected.copy()
-                phi_inv_reflected_k[ky, kz] = phi_inv_reflected.copy()
+                obc_result.phi_reflected = self._upscale_injection_modes(
+                    phi_reflected_k, num_energies
+                )
+                obc_result.eig_reflected = self._concatenate_eig(
+                    eig_reflected_k, num_energies
+                )
+                obc_result.phi_inv_reflected = self._upscale_pseudo_inverse(
+                    phi_inv_reflected_k, num_energies
+                )
+
             else:
-                # Solve the OBC for the given ki and kj and store the
-                # results in dictionaries
-                x_ii, b_injected = self.obc_solver(A_tot, "", return_injected=True)
-                sigma_obc_k[ky, kz] = A_tot[0] @ x_ii @ A_tot[2] / (ny * nz)
-                bloch_k[ky, kz] = -x_ii @ A_tot[2] / (ny * nz)
+                obc_result.sigma_obc_k = sigma_obc_k
+                obc_result.bloch_k = bloch_k
 
-            injection_k[ky, kz] = [-A_tot[0][i] @ b for i, b in enumerate(b_injected)]
-            b_injected_k[ky, kz] = b_injected
-
-        # Upscale injection and Bloch injection matrices
-        injection = self._upscale_injection_modes(injection_k, num_energies)
-        b_injected = self._upscale_injection_modes(b_injected_k, num_energies)
-
-        obc_result = OBCResult(injection, b_injected)
-
-        if return_modes_only:
-            obc_result.reflection = self._upscale_injection_modes(
-                reflection_k, num_energies
-            )
-            obc_result.phi_reflected = self._upscale_injection_modes(
-                phi_reflected_k, num_energies
-            )
-            obc_result.eig_reflected = self._concatenate_eig(
-                eig_reflected_k, num_energies
-            )
-            obc_result.phi_inv_reflected = self._upscale_pseudo_inverse(
-                phi_inv_reflected_k, num_energies
-            )
-
-        else:
-            obc_result.sigma_obc_k = sigma_obc_k
-            obc_result.bloch_k = bloch_k
-
-        return obc_result
+            return obc_result
 
     def _configure_obc(
         self,

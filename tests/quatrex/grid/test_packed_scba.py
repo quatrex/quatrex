@@ -617,6 +617,12 @@ def test_scba_run_aligned(tmp_path: Path):
         (a,) = _snapshot(getattr(reference[0].data, name))
         assert _relative_error(a[:, opposite], sign * a.conj()) < 1e-10, name
 
+    # The polarization is still available in real space.
+    packed = reference[0].packed
+    for p in (packed.p_lesser, packed.p_greater):
+        assert float(xp.abs(p.data.imag).max()) > 1e-6
+        assert float(xp.abs(p.data.real).max()) == 0.0
+
 
 @pytest.mark.parametrize("name", ["hamiltonian", "coulomb_matrix", "potential"])
 def test_broken_symmetry(tmp_path: Path, name: str):

@@ -281,13 +281,6 @@ class BaseDevice:
             fractional_coordinates[:, transport_ind], 1
         )
         cell_offsets = cell_offsets.astype(xp.int64)
-        if xp.abs(xp.max(cell_offsets) + xp.min(cell_offsets)) > 1:
-            # NOTE: In this case, one could shift the `cell_offsets`
-            # to keep more interaction terms.
-            warnings.warn(
-                "The provided coordinates reach out of the unit cell asymetrically. "
-                "A significant amount of interaction terms will be lost due to that."
-            )
 
         # Transform back to real space
         wrapped_coordinates = fractional_coordinates @ lattice_vectors

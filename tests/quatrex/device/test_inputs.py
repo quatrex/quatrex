@@ -231,20 +231,43 @@ def _get_displacements_1d(
     return displacements
 
 
-@pytest.mark.parametrize("min_coord, max_coord", [(-4, 4), (-5, 8), (7, 9), (2, 10)])
+@pytest.mark.parametrize(
+    "unit_cell_positions, wrapped_unit_cell_positions, cell_offsets",
+    [
+        (
+            xp.array([-2, -0.5, 1.2, 0, 1]),
+            xp.array([0, 0.5, 0.2, 0, 0]),
+            xp.array([-2, -1, 1, 0, 1], dtype=xp.int64),
+        ),
+        (
+            xp.array([-1.5, -2.8, -1.1]),
+            xp.array([0.5, 0.2, 0.9]),
+            xp.array([-2, -3, -2], dtype=xp.int64),
+        ),
+        (
+            xp.array([-1.5, -2, -1.1]),
+            xp.array([0.5, 0, 0.9]),
+            xp.array([-2, -2, -2], dtype=xp.int64),
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "min_coord, max_coord", [(-1, 1), (-4, 4), (-5, 8), (7, 9), (2, 10)]
+)
 @pytest.mark.filterwarnings(
     r"ignore:Dropped \d* unit cell interaction matrices after wrapping:UserWarning"
 )
-def test_wrap_matrix_dict_1d(min_coord: int, max_coord: int):
-    # Set up a 1D system with the unit cell [0, 1)
-    unit_cell_positions = xp.array([-2, -0.5, 1.2, 0, 1])
-
-    # Manually wrap the 1D system
-    wrapped_unit_cell_positions = xp.array([0, 0.5, 0.2, 0, 0])
-    cell_offsets = xp.array([-2, -1, 1, 0, 1], dtype=xp.int64)
-
+def test_wrap_matrix_dict_1d(
+    unit_cell_positions: xp.ndarray,
+    wrapped_unit_cell_positions: xp.ndarray,
+    cell_offsets: xp.ndarray,
+    min_coord: int,
+    max_coord: int,
+):
     displacements = _get_displacements_1d(unit_cell_positions, min_coord, max_coord)
+    n_matrices_original = len(displacements)
     _wrap_matrix_dict(displacements, cell_offsets, transport_ind=0)
+    n_matrices_wrapped = len(displacements)
 
     reference_displacements = _get_displacements_1d(
         wrapped_unit_cell_positions, min_coord, max_coord
@@ -253,6 +276,18 @@ def test_wrap_matrix_dict_1d(min_coord: int, max_coord: int):
     for key, matrix in displacements.items():
         reference_matrix = reference_displacements[key]
         assert xp.allclose(matrix, reference_matrix)
+
+    # Check that if no intermediate transport coordinates are missing
+    # (this is the case in this test),
+    # max(cell_offsets) - min(cell_offsets) cells are dropped on both
+    # sides.
+    n_matrices_dropped = n_matrices_original - n_matrices_wrapped
+    exp_n_matrices_dropped = 2 * (xp.max(cell_offsets) - xp.min(cell_offsets))
+    exp_n_matrices_dropped = min(n_matrices_original, exp_n_matrices_dropped)
+    if n_matrices_dropped != exp_n_matrices_dropped:
+        raise ValueError(
+            f"Dropped an unexpected number of matrices after wrapping: Expected dropping {exp_n_matrices_dropped}, dropped {n_matrices_dropped}"
+        )
 
 
 def _get_distances_3d(
@@ -338,6 +373,9 @@ def _get_distances_3d(
     ],
 )
 @pytest.mark.parametrize("n_atoms", [1, 8])
+@pytest.mark.filterwarnings(
+    r"ignore:Dropped \d* unit cell interaction matrices after wrapping:UserWarning"
+)
 def test_wrap_matrix_dict_3d(
     cells: list[tuple[int, int, int]], n_atoms: int, transport_ind: int
 ):

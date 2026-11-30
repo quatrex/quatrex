@@ -1662,11 +1662,18 @@ class QTBM(TransportSolver):
                         # solve to minimize peak memory usage.
                         del bare_system_matrix
 
+                        # Solve for the wavefunction
                         system_matrix = (
                             self.system_matrix
-                            if not self.low_rank_obc
-                            else self.bare_system_matrix
+                            if self.solver.preferred_format == "csr"
+                            else self.system_matrix.asformat(
+                                self.solver.preferred_format
+                            )
                         )
+                        if not self.solver.is_analyzed:
+                            self.solver.analyze(system_matrix)
+                        self.solver.factorize(system_matrix)
+                        phi = self.solver.solve(rhs)
 
                         # Solve for the wavefunction
                         # TODO: `_solver_runtime_config` should be part

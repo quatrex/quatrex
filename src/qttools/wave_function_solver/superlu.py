@@ -2,14 +2,16 @@
 
 """Includes the SuperLU wave function solver."""
 
-import warnings
-
-from qttools import NDArray, sparse
+from qttools import NDArray, sparse, xp
+from qttools.comm.comm import _SubCommunicator
 from qttools.profiling import Profiler
-from qttools.wave_function_solver.solver import WFSolver
+from qttools.wave_function_solver.solver import (
+    MATRIX_DTYPES,
+    MATRIX_PROPERTIES,
+    WFSolver,
+)
 
 profiler = Profiler()
-
 
 if sparse.__name__ == "cupyx.scipy.sparse":
     from cupyx.scipy.sparse import linalg
@@ -18,79 +20,70 @@ else:
 
 
 class SuperLU(WFSolver):
-    """Wave function solver using LU decomposition for solving.
+    """Wave function solver using SuperLU decomposition.
 
-    This solver uses the SuperLU on the CPU for facorization. Depending
-    on the chosen array module, the solution phase is computed on the
-    CPU or GPU.
+    This solver uses SuperLU on the CPU for factorization. Depending on
+    the chosen array module, the solution phase is computed on the CPU
+    or GPU.
+
+    SuperLU does not expose a separate symbolic analysis phase;
+    :meth:`analyze` is a no-op that transitions the solver state to
+    :attr:`~qttools.wave_function_solver.solver.SolverState.ANALYZED`.
 
     Parameters
     ----------
-    matrix_type : str, optional
-        The type of matrix to be solved. The only valid option is
-        'complex_nonsymmetric', which is the default. This is a
-        placeholder for future support of other matrix types.
+    matrix_dtype : xp.dtype or type or str, optional
+        The data type of the system matrix. Default is
+        ``xp.dtype("complex128")``.
+    matrix_property : str, optional
+        Symmetry and definiteness property of the system matrix. Default
+        is ``"general"``.
     matrix_view : str, optional
-        The view of the matrix. The only valid option is 'full', which
-        means the full matrix is used. Default is 'full'. This is a
-        placeholder for future support of other matrix views.
+        Sparsity view of the system matrix. SuperLU only supports
+        ``"full"``. Default is ``"full"``.
+    comm : _SubCommunicator, optional
+        Communicator (only single-rank supported).
+    local_rows : tuple[int, int], optional
+        Local row range (only single-rank supported).
 
     """
 
+    supports_analysis: bool = False
+    supports_factorization: bool = True
+    supports_distributed: bool = False
+    preferred_format: str = "csc"
+    valid_dtypes: tuple[xp.dtype, ...] = MATRIX_DTYPES
+    valid_properties: tuple[str, ...] = MATRIX_PROPERTIES
+    valid_views: tuple[str, ...] = ("full",)
+
     def __init__(
         self,
-        matrix_type: str = "complex_nonsymmetric",
+        matrix_dtype: xp.dtype | type | str = xp.complex128,
+        matrix_property: str = "general",
         matrix_view: str = "full",
+        comm: _SubCommunicator | None = None,
+        local_rows: tuple[int, int] | None = None,
     ) -> None:
         """Initializes the SuperLU wave function solver."""
-
-        if matrix_type != "complex_nonsymmetric" or matrix_view != "full":
-            raise ValueError(
-                "SuperLU solver currently only supports 'complex_nonsymmetric' "
-                "matrix type and 'full' matrix view."
-            )
-
+        super().__init__(
+            matrix_dtype=matrix_dtype,
+            matrix_property=matrix_property,
+            matrix_view=matrix_view,
+            comm=comm,
+            local_rows=local_rows,
+        )
         self._lu = None
 
-    @profiler.profile("SuperLU solve", level="default")
-    def solve(
-        self,
-        a: sparse.spmatrix,
-        b: NDArray,
-        reuse_analysis: bool = False,
-        reuse_factorization: bool = False,
-    ) -> NDArray:
-        """Solves the sparse system a @ x = b using LU decomposition.
+    def _factorize(self, a: sparse.spmatrix) -> None:
+        """Computes the LU decomposition of ``a``."""
+        with profiler.profile_range("SuperLU: factorization", level="default"):
+            self._lu = linalg.splu(a)
 
-        Parameters
-        ----------
-        a : sparse.spmatrix
-            The sparse system matrix.
-        b : NDArray
-            The right-hand side vector.
-        reuse_analysis : bool, optional
-            Unused for this solver since it does not involve an analysis
-            phase.
-        reuse_factorization : bool, optional
-            Whether to reuse the numerical factorization from a previous
-            solve, by default False. Note that this must only be
-            True if the matrix values have not changed since the last
-            factorization.
-
-        Returns
-        -------
-        x : NDArray
-            The solution vector.
-
-        """
-        if reuse_analysis:
-            warnings.warn(
-                "SuperLU solver does not support an analysis phase, so "
-                "the reuse_analysis flag is ignored."
-            )
-
-        if self._lu is None or not reuse_factorization:
-            with profiler.profile_range("SuperLU: factorization", level="default"):
-                self._lu = linalg.splu(a)
-
+    @profiler.profile("SuperLU: solve", level="default")
+    def _solve(self, b: NDArray) -> NDArray:
+        """Solves the factorized system for ``b``."""
         return self._lu.solve(b)
+
+    def _reset(self) -> None:
+        """Releases the cached LU factorization."""
+        self._lu = None

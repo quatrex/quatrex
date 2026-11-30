@@ -369,12 +369,13 @@ def _create_matrix_from_unit_cells(
         The quatrex simulation configuration.
     matrix_dict : dict[tuple, sparse.csr_matrix | NDArray]
         The dictionary of matrices corresponding to different periodic
-        repetitions. It is assumed that only the upper parts are present.
+        repetitions. It is assumed that only the upper parts are
+        present.
 
     Returns
     -------
     dict
-        The expanded matrices
+        The expanded matrices.
 
     """
     # Determine the local slice of the data.
@@ -423,7 +424,8 @@ def _wrap_atom(
     transport_ind: int,
 ) -> None:
     """Shifts the columns and rows of a subset of `matrix_dict` to
-    account for a wrapped atom.
+    account for a wrapped atom. Modifies `matrix_dict` and
+    `transport_coords`.
 
     Parameters
     ----------
@@ -437,8 +439,9 @@ def _wrap_atom(
     transverse_coords : tuple[int, int]
         Transverse coordinates of `matrix_dict` to consider.
     transport_coords : list[int]
-        Transport coordinates occuring in `matrix_dict` for the given
-        `transverse_coords`.
+        Sorted transport coordinates occuring in `matrix_dict` for the
+        given `transverse_coords`. Will be modified if additional blocks
+        are added.
     transport_ind : int
         Index of the transport direction (0, 1, or 2).
 
@@ -447,41 +450,48 @@ def _wrap_atom(
     if cell_offset == 0:
         return
 
-    for wrap_cols in [True, False]:
-        col_slice = slice(None)
-        row_slice = wrapped_atom_index
-        if not wrap_cols:
-            col_slice, row_slice = row_slice, col_slice
-
-        # shift: a column/row in cell n is shifted to cell n + shift
-        shift = cell_offset if wrap_cols else -cell_offset
-
+    # Shift the columns, then the rows
+    for col_slice, row_slice, shift in [
+        (slice(None), wrapped_atom_index, cell_offset),
+        (wrapped_atom_index, slice(None), -cell_offset),
+    ]:
         loop_direction = -xp.sign(shift)
-        for transport_coord in transport_coords[::loop_direction]:
-            coords = list(transverse_coords)
-            coords[transport_ind] = transport_coord
-            coords = tuple(coords)
-
-            # Save the on-site term to restore it later
-            wrapped_site_term = matrix_dict[coords][
-                wrapped_atom_index, wrapped_atom_index
-            ]
-
-            origin_transport_coord = transport_coord - shift
+        for origin_transport_coord in transport_coords[::loop_direction]:
             origin_coords = list(transverse_coords)
             origin_coords[transport_ind] = origin_transport_coord
             origin_coords = tuple(origin_coords)
-            if origin_coords not in matrix_dict:
-                matrix_dict[coords][col_slice, row_slice] = xp.nan
-            else:
-                matrix_dict[coords][col_slice, row_slice] = matrix_dict[origin_coords][
-                    col_slice, row_slice
-                ]
 
-            # Restore the on-site term
-            matrix_dict[coords][
-                wrapped_atom_index, wrapped_atom_index
-            ] = wrapped_site_term
+            origin_data = matrix_dict[origin_coords][col_slice, row_slice]
+
+            target_transport_coord = origin_transport_coord + shift
+            target_coords = list(transverse_coords)
+            target_coords[transport_ind] = target_transport_coord
+            target_coords = tuple(target_coords)
+
+            if target_coords not in matrix_dict:
+                # Add a block if there is data to write to it
+                if xp.all(xp.isnan(origin_data)):
+                    continue
+                matrix_dict[target_coords] = xp.full_like(
+                    matrix_dict[origin_coords], fill_value=np.nan
+                )
+                transport_coords.append(target_transport_coord)
+                transport_coords.sort()
+
+            target_data = matrix_dict[target_coords][col_slice, row_slice]
+
+            # Copy the origin's column/row to the target, excluding the
+            # on-site term `target_data[wrapped_atom_index]`
+            target_data[:wrapped_atom_index] = origin_data[:wrapped_atom_index]
+            target_data[wrapped_atom_index + 1 :] = origin_data[
+                wrapped_atom_index + 1 :
+            ]
+
+            # Set the origin's column/row to nan: If it is not
+            # overwritten in a later iteration, we do not know its
+            # values.
+            origin_data[:wrapped_atom_index] = xp.nan
+            origin_data[wrapped_atom_index + 1 :] = xp.nan
 
 
 def _wrap_matrix_dict(
@@ -502,6 +512,8 @@ def _wrap_matrix_dict(
         from.
 
     """
+
+    cells_in = set(matrix_dict.keys())
 
     # Collect each chain of blocks along the transport direction with
     # constant transverse indices:
@@ -529,14 +541,19 @@ def _wrap_matrix_dict(
             )
 
     # Drop matrices where some values are unknown after wrapping
-    num_dropped_matrices = 0
     for key in copy.copy(list(matrix_dict.keys())):
         if xp.any(xp.isnan(matrix_dict[key])):
             matrix_dict.pop(key)
-            num_dropped_matrices += 1
-    if num_dropped_matrices > 0:
+
+    cells_out = set(matrix_dict.keys())
+    if cells_out != cells_in:
+        dropped_cells = cells_in - cells_out
+        # NOTE: No new diagonal terms are constructed. Thus, all added
+        # cells will be dropped - they are only used for storing
+        # intermediate values.
+        added_cells = cells_out - cells_in
         warnings.warn(
-            f"Dropped {num_dropped_matrices} unit cell interaction matrices after wrapping"
+            f"Dropped {len(dropped_cells)} unit cell interaction matrices after wrapping, added {len(added_cells)}"
         )
 
 

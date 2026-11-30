@@ -5,9 +5,14 @@
 from functools import partial
 
 from qttools import NDArray, sparse, xp
+from qttools.comm.comm import _SubCommunicator
 from qttools.kernels import linalg
 from qttools.profiling import Profiler
-from qttools.wave_function_solver.solver import WFSolver
+from qttools.wave_function_solver.solver import (
+    MATRIX_DTYPES,
+    MATRIX_PROPERTIES,
+    WFSolver,
+)
 
 if xp.__name__ == "cupy":
     from cupyx.cusparse import sparseToDense as _densify
@@ -24,127 +29,108 @@ profiler = Profiler()
 class Thomas(WFSolver):
     """Wave function solver using the block Thomas algorithm.
 
+    :meth:`analyze` discovers the contiguous block-tridiagonal structure
+    from the sparsity graph of ``a``. Because block Thomas couples
+    forward elimination with the right-hand side, :meth:`factorize`
+    binds ``a`` without performing a standalone numerical factorization,
+    and :meth:`solve` executes forward elimination and backward
+    substitution.
+
     Parameters
     ----------
-    matrix_type : str, optional
-        The type of the system matrix. Must be one of
-        'real_symmetric_indefinite', 'complex_hermitian_indefinite',
-        or 'complex_nonsymmetric'. Default is 'complex_nonsymmetric'.
+    matrix_dtype : xp.dtype or type or str, optional
+        The data type of the system matrix. Default is
+        ``xp.dtype("complex128")``.
+    matrix_property : str, optional
+        Symmetry and definiteness property of the system matrix. Default
+        is ``"general"``.
     matrix_view : str, optional
-        The view of the system matrix. Must be one of 'full',
-        'upper', or 'lower'. 'upper' and 'lower' are only valid for
-        symmetric or Hermitian matrices. Default is 'full'.
+        Sparsity view of the system matrix (``"full"`` for general
+        matrices, ``"upper"`` for symmetric/Hermitian matrices). Default
+        is ``"full"``.
+    comm : _SubCommunicator, optional
+        Communicator (only single-rank supported).
+    local_rows : tuple[int, int], optional
+        Local row range (only single-rank supported).
+    overwrite_b : bool, optional
+        Whether to overwrite ``b`` in-place during :meth:`solve`.
+        Default is ``False``.
 
     """
 
+    supports_analysis: bool = True
+    supports_factorization: bool = False
+    supports_distributed: bool = False
+    preferred_format: str = "csr"
+    valid_dtypes: tuple[xp.dtype, ...] = MATRIX_DTYPES
+    valid_properties: tuple[str, ...] = MATRIX_PROPERTIES
+    valid_views: tuple[str, ...] = ("full", "upper")
+
     def __init__(
         self,
-        matrix_type: str = "complex_nonsymmetric",
+        matrix_dtype: xp.dtype | type | str = xp.complex128,
+        matrix_property: str = "general",
         matrix_view: str = "full",
-    ):
+        comm: _SubCommunicator | None = None,
+        local_rows: tuple[int, int] | None = None,
+        overwrite_b: bool = False,
+    ) -> None:
         """Initializes the Thomas solver."""
+        super().__init__(
+            matrix_dtype=matrix_dtype,
+            matrix_property=matrix_property,
+            matrix_view=matrix_view,
+            comm=comm,
+            local_rows=local_rows,
+        )
 
-        if matrix_type not in [
-            "real_symmetric_indefinite",
-            "complex_hermitian_indefinite",
-            "complex_nonsymmetric",
-        ]:
+        if self.matrix_property.startswith("symmetric") and xp.issubdtype(
+            self.matrix_dtype, xp.complexfloating
+        ):
             raise ValueError(
-                f"Invalid matrix_type: {matrix_type}. Must be "
-                f"'real_symmetric_indefinite', 'complex_hermitian_indefinite', "
-                "or 'complex_nonsymmetric'."
+                f"Thomas solver does not support complex non-Hermitian "
+                f"property '{self.matrix_property}'."
             )
 
-        symmetric = matrix_type in [
-            "real_symmetric_indefinite",
-            "complex_hermitian_indefinite",
-        ]
-
-        if matrix_view not in ["full", "upper"]:
+        symmetric = self.matrix_property != "general"
+        if self.matrix_view == "full" and symmetric:
             raise ValueError(
-                f"Invalid matrix_view: {matrix_view}. Must be 'full' or 'upper'."
+                "Invalid matrix_view: 'full' is not valid for symmetric or "
+                "Hermitian matrices in Thomas solver. Use 'upper' instead."
             )
-
-        if matrix_view == "full" and symmetric:
+        if self.matrix_view == "upper" and not symmetric:
             raise ValueError(
-                "Invalid matrix_view: 'full' is not valid for symmetric "
-                "matrix types. Use 'upper' instead."
-            )
-        if matrix_view == "upper" and not symmetric:
-            raise ValueError(
-                "Invalid matrix_view: 'upper' is only valid for symmetric "
-                "matrix types."
+                "Invalid matrix_view: 'upper' is only valid for symmetric or "
+                "Hermitian matrices."
             )
 
         self.symmetric = symmetric
-        self._block_slices = None
+        self._overwrite_b = overwrite_b
+        self._block_slices: list[slice] | None = None
+        self._a: sparse.csr_matrix | None = None
 
     def _get_block(self, a: sparse.csr_matrix, row: int, col: int) -> NDArray:
-        """Extracts a block from the sparse matrix.
-
-        Parameters
-        ----------
-        a : sparse.csr_matrix
-            The sparse system matrix.
-        row : int
-            The starting row index of the block.
-        col : int
-            The starting column index of the block.
-
-        Returns
-        -------
-        NDArray
-            The extracted block.
-
-        """
-
+        """Extracts a dense block from the sparse matrix."""
         if self.symmetric and col < row:
             return self._get_block(a, row=col, col=row).conj().T
 
         block = _densify(a[self._block_slices[row], self._block_slices[col]])
 
-        # Special case for diagonal blocks if symmetry.
         if self.symmetric and (col == row):
             block += block.conj().T
             xp.fill_diagonal(block, block.diagonal() / 2)
 
         return block
 
-    def _get_slice(self, b: NDArray, row: int) -> NDArray:
-        """Extracts a slice from the dense array.
-
-        Parameters
-        ----------
-        b : NDArray
-            The dense array.
-        row : int
-            The starting row index of the slice.
-
-        Returns
-        -------
-        NDArray
-            The extracted slice.
-
-        """
-
-        return b[self._block_slices[row], :]
-
     @profiler.profile("Thomas: analysis", level="default")
     def _analyze(self, a: sparse.csr_matrix) -> None:
-        """Finds block structure of the sparse matrix a.
-
-        This traverses the graph of the sparse matrix to find connected
-        components. The blocks are contiguous and with variable size.
-
-        Parameters
-        ----------
-        a : sparse.csr_matrix
-            The sparse system matrix.
-
-        """
+        """Finds contiguous block-tridiagonal structure of ``a``."""
+        if not sparse.isspmatrix_csr(a):
+            raise ValueError(
+                f"Thomas solver requires a CSR matrix, got {type(a).__name__}."
+            )
 
         n = a.shape[0]
-
         self._block_slices = []
 
         visited_max = -1
@@ -173,39 +159,33 @@ class Thomas(WFSolver):
             )
             self._block_slices.pop(0)
 
+    def _factorize(self, a: sparse.csr_matrix) -> None:
+        """Binds the system matrix for subsequent solves."""
+        if not sparse.isspmatrix_csr(a):
+            raise ValueError(
+                f"Thomas solver requires a CSR matrix, got {type(a).__name__}."
+            )
+        self._a = a
+
     @profiler.profile("Thomas: forward elimination", level="default")
-    def _forward_elimination(self, a: sparse.spmatrix, b: NDArray):
-        """Runs the forward elimination phase of the block Thomas
-        algorithm.
-
-        Parameters
-        ----------
-        a : sparse.spmatrix
-            The sparse system matrix.
-        b : NDArray
-            The right-hand side vector.
-
-        """
-
+    def _forward_elimination(self, a: sparse.csr_matrix, b: NDArray) -> list[NDArray]:
+        """Runs the forward elimination phase of the block Thomas algorithm."""
         num_blocks = len(self._block_slices)
         schur_complements = []
         a_ = partial(self._get_block, a)
 
-        # First block.
         a_00_inv = linalg.inv(a_(0, 0))
-
         xp.matmul(
             a_00_inv,
             b[self._block_slices[0]],
             out=b[self._block_slices[0]],
         )
 
-        schur_complements.append(a_00_inv @ a_(0, 1))
+        if num_blocks > 1:
+            schur_complements.append(a_00_inv @ a_(0, 1))
 
-        # Forward elimination for the remaining blocks.
         for i in range(1, num_blocks):
             a_10 = a_(i, i - 1)
-
             a_00_inv = linalg.inv(a_(i, i) - a_10 @ schur_complements[i - 1])
 
             xp.matmul(
@@ -214,89 +194,38 @@ class Thomas(WFSolver):
                 out=b[self._block_slices[i]],
             )
 
-            # Store the Schur complement for the next block.
-            # The last block is not needed.
             if i < num_blocks - 1:
                 schur_complements.append(a_00_inv @ a_(i, i + 1))
 
         return schur_complements
 
     @profiler.profile("Thomas: backward substitution", level="default")
-    def _backward_substitution(self, schur_complements: list[NDArray], b: NDArray):
-        """Runs the backward substitution phase of the block Thomas
-        algorithm.
-
-        Parameters
-        ----------
-        schur_complements : list[NDArray]
-            The Schur complements calculated during the forward
-            elimination phase.
-        b : NDArray
-            The right-hand side vector.
-
-        """
-
+    def _backward_substitution(
+        self, schur_complements: list[NDArray], b: NDArray
+    ) -> None:
+        """Runs the backward substitution phase of the block Thomas algorithm."""
         for i in range(len(self._block_slices) - 2, -1, -1):
             b[self._block_slices[i]] -= (
                 schur_complements[i] @ b[self._block_slices[i + 1]]
             )
 
-    @profiler.profile("Thomas solve", level="default")
-    def solve(
-        self,
-        a: sparse.csr_matrix,
-        b: NDArray,
-        reuse_analysis: bool = False,
-        reuse_factorization: bool = False,
-        overwrite_b: bool = True,
-    ) -> NDArray:
-        """Solves the sparse system a @ x = b using the block Thomas algorithm.
-
-        Since b is directly modified in-place, b is lost after this
-        call.
-
-        Parameters
-        ----------
-        a : sparse.csr_matrix
-            The sparse system matrix.
-        b : NDArray
-            The dense right-hand side vector.
-        reuse_analysis : bool, optional
-            Whether to reuse the analysis phase from a previous solve,
-            by by default False. This is useful when solving multiple
-            linear systems with the same sparsity pattern but different
-            numerical values.
-        reuse_factorization : bool, optional
-            Not implemented for this solver.
-        overwrite_b : bool, optional
-            Whether to overwrite the input b with the solution. Default
-            is True. If False, a copy of b will be made before solving,
-            and the original b will remain unchanged. This can be useful
-            if the caller needs to keep the original right-hand side
-            vector for later use.
-
-
-        Returns
-        -------
-        x : NDArray
-            The solution vector.
-
-        """
-        if reuse_factorization:
-            raise NotImplementedError(
-                "reuse_factorization is not implemented for Thomas solver."
-            )
-
-        if not overwrite_b:
-            b = b.copy()
-
-        if self._block_slices is None or not reuse_analysis:
-            self._analyze(a)
-
-        if a.shape[0] != b.shape[0]:
+    @profiler.profile("Thomas: solve", level="default")
+    def _solve(self, b: NDArray) -> NDArray:
+        """Solves ``a @ x = b`` using the block Thomas algorithm."""
+        if self._a.shape[0] != b.shape[0]:
             raise ValueError("Dimension mismatch between a and b.")
 
-        schur_complements = self._forward_elimination(a, b)
-        self._backward_substitution(schur_complements, b)
+        b_shape = b.shape
+        if not self._overwrite_b:
+            b = b.copy()
 
-        return b
+        b_2d = b.reshape(-1, 1) if b.ndim == 1 else b
+        schur_complements = self._forward_elimination(self._a, b_2d)
+        self._backward_substitution(schur_complements, b_2d)
+
+        return b_2d.reshape(b_shape)
+
+    def _reset(self) -> None:
+        """Clears cached block slices and matrix reference."""
+        self._block_slices = None
+        self._a = None

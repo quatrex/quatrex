@@ -32,7 +32,11 @@ from qttools import xp
 from qttools.comm import comm
 from qttools.datastructures import DSDBCOO, DSDBSparse
 from qttools.profiling import Profiler
-from quatrex.electrostatics.geometry_config import GeometryConfig, parse_geometry_config
+from quatrex.electrostatics.geometry_config import (
+    GeometryConfig,
+    _ConfigShape,
+    parse_geometry_config,
+)
 
 profiler = Profiler()
 
@@ -285,6 +289,34 @@ class SCBAConfig(BaseModel):
     Equation $\ref{eq:retarded_self_energy_from_lesser_greater}$.
 
     """
+
+
+class SchroedingerConfig(BaseModel):
+    """Parameters for the closed system Schrödinger equation.
+
+    This is the main loop that computes the eigenstates of the
+    Hamiltonian in simulations where [`formalism`](quatrex#formalism)
+    is set to "closed".
+
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    num_modes: PositiveInt = 100
+    """The number of eigenstates to compute."""
+
+    fermi_level: FiniteFloat | None = None
+    """The Fermi level of the system.
+
+    This has to be provided in order to compute the electron density
+    from the eigenstates using the Fermi-Dirac distribution.
+
+    """
+    temperature: NonNegativeFloat = 300.0
+    """The temperature of the system in Kelvin."""
+
+    energy_cutoff: PositiveFloat = 10.0
+    """Transverse k-integration energy cutoff above the Fermi level, in units of k_B * T."""
 
 
 class ElectrostaticsConfig(BaseModel):
@@ -1026,6 +1058,14 @@ class ContactConfig(BaseModel):
 
     """
 
+    attach_to: str | None = None
+    face: Literal["-x", "+x", "-y", "+y", "-z", "+z"] | None = None
+    shape: _ConfigShape | None = None
+    direction: tuple[float, ...] | None = None
+    num_lead_layers: PositiveInt = 2
+    effective_mass: float | tuple[float, float, float] | list[list[float]] | None = None
+    band_offset: float | None = None
+
     @model_validator(mode="after")
     def to_array(self) -> Self:
         """Transforms origin and size to arrays."""
@@ -1761,7 +1801,7 @@ class DeviceConfig(BaseModel):
 
     """
 
-    geometry: GeometryConfig
+    geometry: GeometryConfig = GeometryConfig()
     """The geometry configuration of the device.
 
     This contains a defintion of all regions in the device, such as
@@ -1802,7 +1842,7 @@ class DeviceConfig(BaseModel):
 
     """
 
-    transport_direction: Literal["a", "b", "c"]
+    transport_direction: Literal["a", "b", "c"] | None = None
     """The direction along which the transport occurs.
 
     !!! note
@@ -1830,7 +1870,7 @@ class DeviceConfig(BaseModel):
 
     """
 
-    contacts: list[ContactConfig] = Field(default_factory=list)
+    contacts: list[ContactConfig] | None = None
     """The contacts of the device."""
 
     num_orbitals_per_atom: dict[str, int] = {"X": 1}
@@ -1876,12 +1916,15 @@ class DeviceConfig(BaseModel):
     @model_validator(mode="after")
     def check_kpoint_grid(self) -> Self:
         """Checks that the k-point grid is 1 along the transport direction."""
+        if self.transport_direction is None:
+            return self
 
-        ind = "abc".index(self.transport_direction)
-        if self.kpoint_grid[ind] != 1:
-            raise ValueError(
-                f"Along the transport direction ('{self.transport_direction}'), the k-point grid must be 1."
-            )
+        if self.transport_direction is not None:
+            ind = "abc".index(self.transport_direction)
+            if self.kpoint_grid[ind] != 1:
+                raise ValueError(
+                    f"Along the transport direction ('{self.transport_direction}'), the k-point grid must be 1."
+                )
 
         return self
 
@@ -1889,6 +1932,8 @@ class DeviceConfig(BaseModel):
     def validate_contacts(self) -> Self:
         """Validates that the required parameters are provided for the
         contacts."""
+        if self.contacts is None:
+            return self
 
         names = []
 
@@ -1897,6 +1942,8 @@ class DeviceConfig(BaseModel):
 
         for contact in self.contacts:
             names.append(contact.name)
+            if contact.attach_to is not None or contact.shape is not None:
+                continue
             if contact.origin is not None:
                 origins.append(contact.origin)
             if contact.lattice_vectors is not None:
@@ -1959,18 +2006,6 @@ class DeviceConfig(BaseModel):
             {tuple(tuple(v) for v in lv) for lv in lattice_vectors}
         ):
             raise ValueError("The contact lattice vectors must be unique.")
-
-        if len(names) < 2:
-            raise ValueError(
-                "At least two contacts must be defined in the device configuration."
-            )
-        if self.construct_from_unit_cell and (
-            len(names) != 2 or "left" not in names or "right" not in names
-        ):
-            raise ValueError(
-                "When the device is constructed from a unit cell,\n"
-                "both `left` and `right` contacts must be defined."
-            )
 
         return self
 
@@ -2353,6 +2388,19 @@ class PreProcessConfig(BaseModel):
 
     """
 
+    assemble_hamiltonian: bool = False
+    """Whether to assemble the Hamiltonian from a provided geometry.
+
+    This pre-processing step will assemble the Hamiltonian from the
+    provided geometry and effective-mass parameters. It will be saved to
+    the input directory as `hamiltonian.h5`.
+
+    Before assembling an effective-mass Hamiltonian, a mesh has to be
+    generated using the `quatrex mesh` command. This mesh will also be
+    saved to the input directory as `device.msh`.
+
+    """
+
 
 class QuatrexConfig(BaseModel):
     """Top-level simulation configuration."""
@@ -2360,16 +2408,17 @@ class QuatrexConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # --- Simulation parameters ---------------------------------------
-    device: DeviceConfig
+    device: DeviceConfig = DeviceConfig()
     """The device configuration."""
 
-    formalism: Literal["wf", "negf"]
+    formalism: Literal["wf", "negf", "closed"]
     """The transport formalism to use.
 
     There are two supported formalisms:
 
     - `"wf"`: Wavefunction formalism
     - `"negf"`: Non-equilibrium Green's function formalism
+    - `"closed"`: Schrödinger equation formalism
 
     !!! warning "Inconsistent input formats"
 
@@ -2377,6 +2426,23 @@ class QuatrexConfig(BaseModel):
         consistent.
 
     """
+    material_model: Literal["atomistic", "effective-mass"] = "atomistic"
+    """The material model to use.
+
+    This will mainly affect the finite-element meshes used in
+    self-consistent Schrödinger-Poisson loop. Atomisitc material models
+    require an externally provided `structure.xyz` file with the atom
+    positions, which will be embedded in the mesh.
+
+    Possible values are:
+
+    - `"atomistic"`: Ab initio or tight-binding Hamiltonian.
+    - `"effective-mass"`: Effective mass approximation. See the
+      `assemble_hamiltonian` parameter in the
+      [`pre_process`](#pre_process) section for more details.
+
+    """
+
     scsp: SCSPConfig | None = None
     """Parameters for the self-consistent Schrödinger-Poisson loop."""
 
@@ -2386,10 +2452,13 @@ class QuatrexConfig(BaseModel):
     qtbm: QTBMConfig = QTBMConfig()
     """Parameters for the quantum transmitting boundary method."""
 
+    schroedinger: SchroedingerConfig = SchroedingerConfig()
+    """Parameters for the closed System Schrödinger equation."""
+
     electrostatics: ElectrostaticsConfig = ElectrostaticsConfig()
     """Parameters for the electrostatics calculations."""
 
-    electron: ElectronConfig
+    electron: ElectronConfig = ElectronConfig()
     """Parameters for the electronic system."""
 
     phonon: PhononConfig | None = None
@@ -2479,7 +2548,8 @@ class QuatrexConfig(BaseModel):
         """Validates the input file paths."""
 
         if (
-            self.electron.energy_window_min is None
+            self.formalism != "closed"
+            and self.electron.energy_window_min is None
             and self.electron.energy_window_max is None
             and self.electron.energy_window_num is None
             and self.electron.energy_window_num_per_rank is None
@@ -2503,9 +2573,8 @@ class QuatrexConfig(BaseModel):
     def check_device_block_size(self) -> Self:
         """Checks that block size is consistent with other parameters."""
 
-        if self.formalism == "wf":
-            # NOTE: Block sizes are not used in the wavefunction
-            # formalism.
+        if self.formalism != "negf":
+            # NOTE: Block sizes are not used outside NEGF.
             return self
 
         if self.device.construct_from_unit_cell and self.device.block_size is not None:
@@ -2513,17 +2582,23 @@ class QuatrexConfig(BaseModel):
                 "block_size cannot be used in conjunction with construct_from_unit_cell=True."
             )
 
-        if not self.device.construct_from_unit_cell and self.device.block_size is None:
-            raise ValueError(
-                "block_size must be given when construct_from_unit_cell=False."
-            )
+        return self
 
+    @model_validator(mode="after")
+    def check_closed_formalism_contacts(self) -> Self:
+        """Checks that no contacts are specified for closed systems."""
+        if self.formalism == "closed":
+            if self.device.contacts is not None and len(self.device.contacts) > 0:
+                raise ValueError("Formalism 'closed' does not support contacts.")
         return self
 
     @model_validator(mode="after")
     def check_device_contact_voltages(self) -> Self:
         """Checks that at least one contact exists and is grounded."""
         contacts = self.device.contacts
+
+        if contacts is None and self.formalism == "closed":
+            return self
 
         if len(contacts) < 2:
             raise ValueError("At least two contacts must be defined.")
@@ -2540,6 +2615,8 @@ class QuatrexConfig(BaseModel):
         """Checks that either the Fermi level or the mid-gap energy is set."""
         contacts = self.device.contacts
 
+        if contacts is None and self.formalism == "closed":
+            return self
         for contact in contacts:
             if contact.fermi_level is None and contact.mid_gap_energy is None:
                 raise ValueError(
@@ -2551,6 +2628,9 @@ class QuatrexConfig(BaseModel):
     @model_validator(mode="after")
     def check_wf_reference_midgap(self) -> Self:
         if self.formalism != "wf":
+            return self
+
+        if self.material_model == "effective-mass":
             return self
 
         for contact in self.device.contacts:
@@ -2588,6 +2668,31 @@ class QuatrexConfig(BaseModel):
 
         return self
 
+    @model_validator(mode="after")
+    def validate_contacts(self) -> Self:
+        """Validates that the required parameters are provided for the
+        contacts."""
+
+        if self.formalism != "closed":
+            names = []
+
+            for contact in self.device.contacts:
+                names.append(contact.name)
+
+            if len(names) < 2:
+                raise ValueError(
+                    "At least two contacts must be defined in the device configuration."
+                )
+            if self.device.construct_from_unit_cell and (
+                len(names) != 2 or "left" not in names or "right" not in names
+            ):
+                raise ValueError(
+                    "When the device is constructed from a unit cell,\n"
+                    "both `left` and `right` contacts must be defined."
+                )
+
+        return self
+
 
 def _parse_config(
     config_file: Path,
@@ -2608,8 +2713,9 @@ def _parse_config(
         )
 
     config["config_file"] = config_file
-    # Resolve the geometry config.
-    config["device"]["geometry"] = parse_geometry_config(config["device"])
+    if "device" in config:
+        # Resolve the geometry config.
+        config["device"]["geometry"] = parse_geometry_config(config["device"])
 
     return config
 

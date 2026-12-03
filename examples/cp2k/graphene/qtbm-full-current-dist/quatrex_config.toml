@@ -8,7 +8,9 @@ block_comm_size = 3
 
 [qtbm]
 max_batch_size = 1
-full_current = true
+
+[outputs]
+bond_currents = true
 
 [device]
 transport_direction = 'a'

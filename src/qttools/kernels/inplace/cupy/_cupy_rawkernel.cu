@@ -76,16 +76,16 @@ __global__ void _scatter_add_scaled_obc(
 template <typename T1, typename T2, typename IndexType>
 __global__ void _add_bond_resolved_current_csr(
     IndexType *indptr, IndexType *indices, double *current, T1 *system_matrix,
-    IndexType nnz, IndexType N, complex<double> *phi, IndexType m,
-    IndexType stridex, IndexType stridey, IndexType row_offset, T2 alpha) {
+    IndexType N, complex<double> *phi, IndexType m, IndexType stridex,
+    IndexType stridey, IndexType row_offset, T2 alpha) {
   IndexType global_block_offset = (IndexType)blockDim.x * blockIdx.x;
   IndexType idx = global_block_offset + threadIdx.x;
 
-  // One threads per row
+  // One thread per row
   for (IndexType i = idx; i < N; i += (IndexType)blockDim.x * gridDim.x) {
+    IndexType row = i + row_offset;
 
     for (IndexType j = indptr[i]; j < indptr[i + 1]; j++) {
-      IndexType row = i + row_offset;
       IndexType col = indices[j];
       T1 system_matrix_ab = system_matrix[j];
       double current_ab = current[j];
@@ -97,9 +97,9 @@ __global__ void _add_bond_resolved_current_csr(
         complex<double> phi_b =
             phi[(size_t)col * (size_t)stridex + (size_t)k * (size_t)stridey];
 
-        out += conj(phi_a) * phi_b * system_matrix_ab;
+        out += conj(phi_a) * phi_b;
       }
-      current[j] = current_ab + imag(alpha * out);
+      current[j] = current_ab + imag(alpha * (out * system_matrix_ab));
     }
   }
 }
@@ -107,8 +107,8 @@ __global__ void _add_bond_resolved_current_csr(
 template <typename T1, typename T2, typename IndexType>
 __global__ void _add_bond_resolved_current_coo(
     IndexType *rows, IndexType *cols, double *current, T1 *system_matrix,
-    IndexType nnz, IndexType N, complex<double> *phi, IndexType m,
-    IndexType stridex, IndexType stridey, IndexType row_offset, T2 alpha) {
+    IndexType nnz, complex<double> *phi, IndexType m, IndexType stridex,
+    IndexType stridey, IndexType row_offset, T2 alpha) {
   IndexType global_block_offset = (IndexType)blockDim.x * blockIdx.x;
   IndexType idx = global_block_offset + threadIdx.x;
 
@@ -125,8 +125,8 @@ __global__ void _add_bond_resolved_current_coo(
       complex<double> phi_b =
           phi[(size_t)col * (size_t)stridex + (size_t)j * (size_t)stridey];
 
-      out += conj(phi_a) * phi_b * system_matrix_ab;
+      out += conj(phi_a) * phi_b;
     }
-    current[i] = current_ab + imag(alpha * out);
+    current[i] = current_ab + imag(alpha * (out * system_matrix_ab));
   }
 }

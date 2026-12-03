@@ -6808,6 +6808,16 @@ pre.toml-overview {
 <td><code>bool</code></td>
 <td><code>False</code></td>
 </tr>
+<tr>
+<td><a href="qtbm/#check_spillover_error"><code>check_spillover_error</code></a></td>
+<td><code>bool</code></td>
+<td><code>True</code></td>
+</tr>
+<tr>
+<td><a href="qtbm/#spillover_error_threshold"><code>spillover_error_threshold</code></a></td>
+<td><code>PositiveFloat</code></td>
+<td><code>1e-06</code></td>
+</tr>
 </tbody>
 </table>
 <h3 id="scbaconfig"><a href="./scba/"><code>SCBAConfig</code></a><a class="headerlink" href="#scbaconfig" title="Permanent link">#</a></h3>
@@ -6997,8 +7007,13 @@ pre.toml-overview {
 </tr>
 <tr>
 <td><a href="solver/#direct_solver"><code>direct_solver</code></a></td>
-<td><code>Literal['superlu', 'mumps', 'cudss', 'pardiso', 'thomas', 'auto']</code></td>
+<td><code>Literal['superlu', 'mumps', 'cudss', 'pardiso', 'thomas', 'petsc', 'mock', 'auto']</code></td>
 <td><code>'auto'</code></td>
+</tr>
+<tr>
+<td><a href="solver/#petsc_options"><code>petsc_options</code></a></td>
+<td><code>dict[str, str</code> or <code>int</code> or <code>float</code> or <code>bool</code> or <code>None]</code> or <code>None</code></td>
+<td><code>None</code></td>
 </tr>
 </tbody>
 </table>
@@ -7021,7 +7036,7 @@ pre.toml-overview {
 <tr>
 <td><a href="obc/#nevp_solver"><code>nevp_solver</code></a></td>
 <td><code>Literal['beyn', 'full']</code></td>
-<td><code>'beyn'</code></td>
+<td><code>'full'</code></td>
 </tr>
 <tr>
 <td><a href="obc/#min_decay"><code>min_decay</code></a></td>
@@ -7783,77 +7798,17 @@ pre.toml-overview {
 <td><code>1</code></td>
 </tr>
 <tr>
-<td><a href="comm/#block_all_to_all"><code>block_all_to_all</code></a></td>
+<td><a href="comm/#block_backend"><code>block_backend</code></a></td>
 <td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
 <td><code>None</code></td>
 </tr>
 <tr>
-<td><a href="comm/#block_all_gather"><code>block_all_gather</code></a></td>
+<td><a href="comm/#stack_backend"><code>stack_backend</code></a></td>
 <td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
 <td><code>None</code></td>
 </tr>
 <tr>
-<td><a href="comm/#block_all_reduce"><code>block_all_reduce</code></a></td>
-<td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
-<td><code>None</code></td>
-</tr>
-<tr>
-<td><a href="comm/#block_bcast"><code>block_bcast</code></a></td>
-<td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
-<td><code>None</code></td>
-</tr>
-<tr>
-<td><a href="comm/#block_send_recv"><code>block_send_recv</code></a></td>
-<td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
-<td><code>None</code></td>
-</tr>
-<tr>
-<td><a href="comm/#stack_all_to_all"><code>stack_all_to_all</code></a></td>
-<td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
-<td><code>None</code></td>
-</tr>
-<tr>
-<td><a href="comm/#stack_all_gather"><code>stack_all_gather</code></a></td>
-<td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
-<td><code>None</code></td>
-</tr>
-<tr>
-<td><a href="comm/#stack_all_reduce"><code>stack_all_reduce</code></a></td>
-<td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
-<td><code>None</code></td>
-</tr>
-<tr>
-<td><a href="comm/#stack_bcast"><code>stack_bcast</code></a></td>
-<td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
-<td><code>None</code></td>
-</tr>
-<tr>
-<td><a href="comm/#stack_send_recv"><code>stack_send_recv</code></a></td>
-<td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
-<td><code>None</code></td>
-</tr>
-<tr>
-<td><a href="comm/#global_all_to_all"><code>global_all_to_all</code></a></td>
-<td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
-<td><code>None</code></td>
-</tr>
-<tr>
-<td><a href="comm/#global_all_gather"><code>global_all_gather</code></a></td>
-<td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
-<td><code>None</code></td>
-</tr>
-<tr>
-<td><a href="comm/#global_all_reduce"><code>global_all_reduce</code></a></td>
-<td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
-<td><code>None</code></td>
-</tr>
-<tr>
-<td><a href="comm/#global_bcast"><code>global_bcast</code></a></td>
-<td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
-<td><code>None</code></td>
-</tr>
-<tr>
-<td><a href="comm/#global_send_recv"><code>global_send_recv</code></a></td>
+<td><a href="comm/#global_backend"><code>global_backend</code></a></td>
 <td><code>Literal['host_mpi', 'device_mpi', 'nccl']</code> or <code>None</code></td>
 <td><code>None</code></td>
 </tr>

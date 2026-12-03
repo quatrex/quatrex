@@ -4400,6 +4400,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#qttools.utils.gpu_utils.get_pointer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;get_pointer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qttools.utils.gpu_utils.check_pointers_equal" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;check_pointers_equal
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#qttools.utils.gpu_utils.get_host" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -6473,6 +6495,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#qttools.utils.gpu_utils.get_pointer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;get_pointer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qttools.utils.gpu_utils.check_pointers_equal" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;check_pointers_equal
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#qttools.utils.gpu_utils.get_host" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -6644,6 +6688,20 @@
             </div>
           </li>
           <li class="doc-section-item field-body">
+            <b><code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-function&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;get_pointer&lt;/span&gt;" href="./#qttools.utils.gpu_utils.get_pointer">get_pointer</a></code></b>
+            –
+            <div class="doc-md-description">
+              <p>Returns the pointer of the given array.</p>
+            </div>
+          </li>
+          <li class="doc-section-item field-body">
+            <b><code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-function&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;check_pointers_equal&lt;/span&gt;" href="./#qttools.utils.gpu_utils.check_pointers_equal">check_pointers_equal</a></code></b>
+            –
+            <div class="doc-md-description">
+              <p>Checks if the two arrays have the same pointer.</p>
+            </div>
+          </li>
+          <li class="doc-section-item field-body">
             <b><code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-function&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;get_host&lt;/span&gt;" href="./#qttools.utils.gpu_utils.get_host">get_host</a></code></b>
             –
             <div class="doc-md-description">
@@ -6774,6 +6832,104 @@
           –
           <div class="doc-md-description">
             <p>The array module name used by the array.</p>
+          </div>
+        </li>
+    </ul>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="qttools.utils.gpu_utils.get_pointer" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-function"></code>            <span class="doc doc-object-name doc-function-name">get_pointer</span>
+
+
+<a href="#qttools.utils.gpu_utils.get_pointer" class="headerlink" title="Permanent link">#</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">get_pointer</span><span class="p">(</span><span class="n">arr</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Returns the pointer of the given array.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+            <b><code>arr</code></b>
+              (<code><span title="qttools.NDArray">NDArray</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>The array to get the pointer from.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></code>
+          –
+          <div class="doc-md-description">
+            <p>The pointer of the array.</p>
+          </div>
+        </li>
+    </ul>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="qttools.utils.gpu_utils.check_pointers_equal" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-function"></code>            <span class="doc doc-object-name doc-function-name">check_pointers_equal</span>
+
+
+<a href="#qttools.utils.gpu_utils.check_pointers_equal" class="headerlink" title="Permanent link">#</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">check_pointers_equal</span><span class="p">(</span><span class="n">arr1</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">,</span> <span class="n">arr2</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">)</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Checks if the two arrays have the same pointer.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+            <b><code>arr1</code></b>
+              (<code><span title="qttools.NDArray">NDArray</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>The first array.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>arr2</code></b>
+              (<code><span title="qttools.NDArray">NDArray</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>The second array.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError">ValueError</a></code>
+            –
+          <div class="doc-md-description">
+            <p>If the two arrays do not have the same pointer.</p>
           </div>
         </li>
     </ul>
@@ -6993,7 +7149,7 @@ and dtype. The array is allocated in pinned memory if using cupy.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>dtype</code></b>
-              (<code><span title="data">data</span> - <a class="autorefs autorefs-internal" href="../../../../user_guide/parameters/shape_difference/#type">type</a></code>, default:
+              (<code><span title="data">data</span> - <a class="autorefs autorefs-internal" href="../../../../user_guide/parameters/box/#type">type</a></code>, default:
                   <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></code>
 )
           –
@@ -7068,7 +7224,7 @@ The array is allocated in pinned memory if using cupy.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>dtype</code></b>
-              (<code><span title="data">data</span> - <a class="autorefs autorefs-internal" href="../../../../user_guide/parameters/shape_difference/#type">type</a></code>, default:
+              (<code><span title="data">data</span> - <a class="autorefs autorefs-internal" href="../../../../user_guide/parameters/box/#type">type</a></code>, default:
                   <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></code>
 )
           –
@@ -7144,7 +7300,7 @@ returned array.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>dtype</code></b>
-              (<code><span title="data">data</span> - <a class="autorefs autorefs-internal" href="../../../../user_guide/parameters/shape_difference/#type">type</a></code>, default:
+              (<code><span title="data">data</span> - <a class="autorefs autorefs-internal" href="../../../../user_guide/parameters/box/#type">type</a></code>, default:
                   <code>None</code>
 )
           –
@@ -7231,7 +7387,7 @@ returned array.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>dtype</code></b>
-              (<code><span title="data">data</span> - <a class="autorefs autorefs-internal" href="../../../../user_guide/parameters/shape_difference/#type">type</a></code>, default:
+              (<code><span title="data">data</span> - <a class="autorefs autorefs-internal" href="../../../../user_guide/parameters/box/#type">type</a></code>, default:
                   <code>None</code>
 )
           –

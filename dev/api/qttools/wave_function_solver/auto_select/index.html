@@ -6336,7 +6336,7 @@
 
 
 <a href="#qttools.wave_function_solver.auto_select.auto_select_solver" class="headerlink" title="Permanent link">#</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">auto_select_solver</span><span class="p">(</span><span class="n">matrix_type</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">,</span> <span class="n">matrix_view</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;WFSolver&lt;/span&gt;" href="../solver/#qttools.wave_function_solver.solver.WFSolver">WFSolver</a></span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">auto_select_solver</span><span class="p">(</span><span class="n">matrix_type</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">,</span> <span class="n">matrix_view</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">,</span> <span class="n">comm</span><span class="p">:</span> <span class="n"><span title="qttools.comm.comm._SubCommunicator">_SubCommunicator</span></span><span class="p">,</span> <span class="n">local_rows</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;WFSolver&lt;/span&gt;" href="../solver/#qttools.wave_function_solver.solver.WFSolver">WFSolver</a></span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -6350,6 +6350,8 @@ available, SuperLU is used as a final fallback.</p>
 <p>If the matrix type is symmetric or Hermitian, only cuDSS on GPU and
 PARDISO on CPU are supported. If these solvers are not available, an
 error is raised.</p>
+<p>In the distributed case, cuDSS is preferred on GPU and PETSc is used
+on CPU. If neither is available, an error is raised.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -6368,6 +6370,32 @@ error is raised.</p>
           –
           <div class="doc-md-description">
             <p>The view of the matrix.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>comm</code></b>
+              (<code><span title="qttools.comm.comm._SubCommunicator">_SubCommunicator</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>The communicator for parallel execution.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>local_rows</code></b>
+              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></code>)
+          –
+          <div class="doc-md-description">
+            <p>The range of local rows for the current process.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>kwargs</code></b>
+              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#dict">dict</a></code>, default:
+                  <code>{}</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Additional keyword arguments to pass to the solver constructor.</p>
           </div>
         </li>
     </ul>

@@ -6437,6 +6437,15 @@ the contact orbitals and their connectivity.</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
+          <b><code><span title="quatrex.contact.base.BaseContact.first_layer_orbital_indices">first_layer_orbital_indices</span></code></b>
+              (<code><span title="qttools.NDArray">NDArray</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Orbital indices for the first layer of the contact
+in the transport direction.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
           <b><code><span title="quatrex.contact.base.BaseContact.unit_cell_orbital_indices">unit_cell_orbital_indices</span></code></b>
               (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#dict">dict</a></code>)
           –
@@ -6478,25 +6487,6 @@ convergence.</p>
           <div class="doc-md-description">
             <p>Flattened array of orbital indices for the contact, sorted first
 in transport direction, then in transverse directions.</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-          <b><code><span title="quatrex.contact.base.BaseContact.orbital_indices_per_layer">orbital_indices_per_layer</span></code></b>
-              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#list">list</a>[<span title="qttools.NDArray">NDArray</span>]</code>)
-          –
-          <div class="doc-md-description">
-            <p>List of orbital indices for each layer in the transport
-direction, sorted first in transverse directions, then in
-transport direction.</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-          <b><code><span title="quatrex.contact.base.BaseContact.transverse_to_transport_indices">transverse_to_transport_indices</span></code></b>
-              (<code><span title="qttools.NDArray">NDArray</span></code>)
-          –
-          <div class="doc-md-description">
-            <p>Indices to reorder the coupling matrix from transverse-first to
-transport-first ordering.</p>
           </div>
         </li>
         <li class="doc-section-item field-body">

@@ -6562,6 +6562,15 @@ the contact orbitals and their connectivity.</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
+          <b><code><span title="quatrex.contact.BaseContact.first_layer_orbital_indices">first_layer_orbital_indices</span></code></b>
+              (<code><span title="qttools.NDArray">NDArray</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Orbital indices for the first layer of the contact
+in the transport direction.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
           <b><code><span title="quatrex.contact.BaseContact.unit_cell_orbital_indices">unit_cell_orbital_indices</span></code></b>
               (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#dict">dict</a></code>)
           –
@@ -6603,25 +6612,6 @@ convergence.</p>
           <div class="doc-md-description">
             <p>Flattened array of orbital indices for the contact, sorted first
 in transport direction, then in transverse directions.</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-          <b><code><span title="quatrex.contact.BaseContact.orbital_indices_per_layer">orbital_indices_per_layer</span></code></b>
-              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#list">list</a>[<span title="qttools.NDArray">NDArray</span>]</code>)
-          –
-          <div class="doc-md-description">
-            <p>List of orbital indices for each layer in the transport
-direction, sorted first in transverse directions, then in
-transport direction.</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-          <b><code><span title="quatrex.contact.BaseContact.transverse_to_transport_indices">transverse_to_transport_indices</span></code></b>
-              (<code><span title="qttools.NDArray">NDArray</span></code>)
-          –
-          <div class="doc-md-description">
-            <p>Indices to reorder the coupling matrix from transverse-first to
-transport-first ordering.</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
@@ -6830,7 +6820,7 @@ overlap matrices.</p>
 
 
 <a href="#quatrex.contact.QTBMContact" class="headerlink" title="Permanent link">#</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">QTBMContact</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">contact_config</span><span class="p">:</span> <span class="n"><span title="quatrex.core.config.ContactConfig">ContactConfig</span></span><span class="p">,</span> <span class="n">sparsity_pattern</span><span class="p">:</span> <span class="n"><span title="qttools.sparse.spmatrix">spmatrix</span></span><span class="p">)</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">QTBMContact</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">contact_config</span><span class="p">:</span> <span class="n"><span title="quatrex.core.config.ContactConfig">ContactConfig</span></span><span class="p">,</span> <span class="n">sparsity_pattern</span><span class="p">:</span> <span class="n"><span title="qttools.sparse.spmatrix">spmatrix</span></span><span class="p">,</span> <span class="n">row_offsets</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">)</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -6947,25 +6937,6 @@ in transport direction, then in transverse directions.</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
-          <b><code><span title="quatrex.contact.QTBMContact.orbital_indices_per_layer">orbital_indices_per_layer</span></code></b>
-              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#list">list</a>[<span title="qttools.NDArray">NDArray</span>]</code>)
-          –
-          <div class="doc-md-description">
-            <p>List of orbital indices for each layer in the transport
-direction, sorted first in transverse directions, then in
-transport direction.</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-          <b><code><span title="quatrex.contact.QTBMContact.transverse_to_transport_indices">transverse_to_transport_indices</span></code></b>
-              (<code><span title="qttools.NDArray">NDArray</span></code>)
-          –
-          <div class="doc-md-description">
-            <p>Indices to reorder the coupling matrix from transverse-first to
-transport-first ordering.</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
           <b><code><span title="quatrex.contact.QTBMContact.fermi_level">fermi_level</span></code></b>
               (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></code>)
           –
@@ -7011,6 +6982,16 @@ transport-first ordering.</p>
           –
           <div class="doc-md-description">
             <p>Configured open boundary condition solver.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+          <b><code><span title="quatrex.contact.QTBMContact.comm">comm</span></code></b>
+              (<code><span title="qttools.comm.comm._SubCommunicator">_SubCommunicator</span> | None</code>)
+          –
+          <div class="doc-md-description">
+            <p>MPI subcommunicator for the contact, used for parallel OBC
+calculations. None if the contact has no local orbital indices on
+the current rank.</p>
           </div>
         </li>
     </ul>
@@ -7075,43 +7056,26 @@ transport-first ordering.</p>
 
 
 <a href="#quatrex.contact.QTBMContact.get_coupling_matrix" class="headerlink" title="Permanent link">#</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">get_coupling_matrix</span><span class="p">(</span><span class="n">M</span><span class="p">:</span> <span class="n"><span title="qttools.sparse.spmatrix">spmatrix</span></span><span class="p">,</span> <span class="n">transpose</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">get_coupling_matrix</span><span class="p">(</span><span class="n">matrix</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DCSX&lt;/span&gt;" href="../../qttools/datastructures/dcsx/#qttools.datastructures.dcsx.DCSX">DCSX</a></span><span class="p">,</span> <span class="n">kpoint</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n"><span title="qttools.sparse.csr_matrix">csr_matrix</span></span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
 
         <p>Extracts coupling matrix between device and contact.</p>
 <p>This method constructs the matrix that couples the device region
-to the contact.</p>
-<p>Example:
-    Given a contact layers |0 1 2 3|,
-    the resulting coupling matrix is
-    |3 2 1|
-    |0 3 2|
-    |0 0 3|</p>
+to the contact. This correspond to the M10 block in the quatratic eigenvalue problem.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
     <ul>
         <li class="doc-section-item field-body">
-            <b><code>M</code></b>
-              (<code><span title="qttools.sparse.spmatrix">spmatrix</span></code>)
+            <b><code>matrix</code></b>
+              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DCSX&lt;/span&gt;" href="../../qttools/datastructures/dcsx/#qttools.datastructures.dcsx.DCSX">DCSX</a></code>)
           –
           <div class="doc-md-description">
             <p>The matrix (Hamiltonian or overlap) from which to extract
 coupling elements. Should have dimensions
 (n_device_orbitals, n_device_orbitals).</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-            <b><code>transpose</code></b>
-              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></code>, default:
-                  <code>False</code>
-)
-          –
-          <div class="doc-md-description">
-            <p>If True, the method extracts the transpose of the coupling
-matrix, by default False.</p>
           </div>
         </li>
     </ul>
@@ -7120,10 +7084,10 @@ matrix, by default False.</p>
 <p><span class="doc-section-title">Returns:</span></p>
     <ul>
         <li class="doc-section-item field-body">
-              <code><span title="qttools.NDArray">NDArray</span></code>
+              <code><span title="qttools.sparse.csr_matrix">csr_matrix</span></code>
           –
           <div class="doc-md-description">
-            <p>Dense matrix representing the coupling between device and
+            <p>Sparse matrix representing the coupling between device and
 contact. The matrix has the block structure needed for QTBM
 boundary conditions, with dimensions determined by the
 contact's transverse repetitions.</p>
@@ -7144,12 +7108,12 @@ contact's transverse repetitions.</p>
 
 
 <a href="#quatrex.contact.QTBMContact.compute_boundary" class="headerlink" title="Permanent link">#</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">compute_boundary</span><span class="p">(</span><span class="n">M</span><span class="p">:</span> <span class="n"><span title="qttools.sparse.spmatrix">spmatrix</span></span><span class="p">,</span> <span class="n">upper_M</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span><span class="p">,</span> <span class="n">k_outer</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span><span class="p">],</span> <span class="n">return_modes_only</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;OBCResult&lt;/span&gt;
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">compute_boundary</span><span class="p">(</span><span class="n">M</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DCSX&lt;/span&gt;" href="../../qttools/datastructures/dcsx/#qttools.datastructures.dcsx.DCSX">DCSX</a></span><span class="p">,</span> <span class="n">k_outer</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span><span class="p">],</span> <span class="n">return_modes_only</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;OBCResult&lt;/span&gt;
 
 
   &lt;span class=&quot;doc doc-labels&quot;&gt;
       &lt;small class=&quot;doc doc-label doc-label-dataclass&quot;&gt;&lt;code&gt;dataclass&lt;/code&gt;&lt;/small&gt;
-  &lt;/span&gt;" href="qtbm/#quatrex.contact.qtbm.OBCResult">OBCResult</a></span>
+  &lt;/span&gt;" href="qtbm/#quatrex.contact.qtbm.OBCResult">OBCResult</a></span> <span class="o">|</span> <span class="kc">None</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -7161,19 +7125,12 @@ contact's transverse repetitions.</p>
     <ul>
         <li class="doc-section-item field-body">
             <b><code>M</code></b>
-              (<code><span title="qttools.sparse.spmatrix">spmatrix</span></code>)
+              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DCSX&lt;/span&gt;" href="../../qttools/datastructures/dcsx/#qttools.datastructures.dcsx.DCSX">DCSX</a></code>)
           –
           <div class="doc-md-description">
             <p>The system matrix from which to extract coupling elements.
-It should have dimensions (n_device_orbitals, n_device_orbitals).</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-            <b><code>upper_M</code></b>
-              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></code>)
-          –
-          <div class="doc-md-description">
-            <p>Whether to use the upper triangle of the system matrix.</p>
+It should have dimensions (n_device_orbitals,
+n_device_orbitals).</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
@@ -7201,11 +7158,13 @@ without computing the full self-energy and Bloch matrices.</p>
 <p><span class="doc-section-title">Returns:</span></p>
     <ul>
         <li class="doc-section-item field-body">
-              <code><span title="ContactOBCResult">ContactOBCResult</span></code>
+              <code><span title="ContactOBCResult">ContactOBCResult</span> | None</code>
           –
           <div class="doc-md-description">
             <p>An object containing the computed OBC results, including
-injection modes, self-energy, and Bloch modes as applicable.</p>
+injection modes, self-energy, and Bloch modes as applicable.
+Returns None if the contact has no local orbital indices on
+the current rank.</p>
           </div>
         </li>
     </ul>
@@ -7392,25 +7351,6 @@ convergence.</p>
           <div class="doc-md-description">
             <p>Flattened array of orbital indices for the contact, sorted first
 in transport direction, then in transverse directions.</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-          <b><code><span title="quatrex.contact.SCBAContact.orbital_indices_per_layer">orbital_indices_per_layer</span></code></b>
-              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#list">list</a>[<span title="qttools.NDArray">NDArray</span>]</code>)
-          –
-          <div class="doc-md-description">
-            <p>List of orbital indices for each layer in the transport
-direction, sorted first in transverse directions, then in
-transport direction.</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-          <b><code><span title="quatrex.contact.SCBAContact.transverse_to_transport_indices">transverse_to_transport_indices</span></code></b>
-              (<code><span title="qttools.NDArray">NDArray</span></code>)
-          –
-          <div class="doc-md-description">
-            <p>Indices to reorder the coupling matrix from transverse-first to
-transport-first ordering.</p>
           </div>
         </li>
         <li class="doc-section-item field-body">

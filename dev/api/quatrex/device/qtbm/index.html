@@ -6374,7 +6374,7 @@ and computational settings.</p>
         </li>
         <li class="doc-section-item field-body">
           <b><code><span title="quatrex.device.qtbm.QTBMDevice.orbital_coordinates">orbital_coordinates</span></code></b>
-              (<code><span title="NDArray">NDArray</span></code>)
+              (<code><span title="qttools.NDArray">NDArray</span></code>)
           –
           <div class="doc-md-description">
             <p>Array of orbital coordinates.</p>
@@ -6382,7 +6382,7 @@ and computational settings.</p>
         </li>
         <li class="doc-section-item field-body">
           <b><code><span title="quatrex.device.qtbm.QTBMDevice.atom_coordinates">atom_coordinates</span></code></b>
-              (<code><span title="NDArray">NDArray</span></code>)
+              (<code><span title="qttools.NDArray">NDArray</span></code>)
           –
           <div class="doc-md-description">
             <p>Array of atomic coordinates.</p>
@@ -6390,7 +6390,7 @@ and computational settings.</p>
         </li>
         <li class="doc-section-item field-body">
           <b><code><span title="quatrex.device.qtbm.QTBMDevice.atomic_species">atomic_species</span></code></b>
-              (<code><span title="NDArray">NDArray</span></code>)
+              (<code><span title="qttools.NDArray">NDArray</span></code>)
           –
           <div class="doc-md-description">
             <p>Array of atom symbols for each atom. NOTE: This array is always on the
@@ -6399,7 +6399,7 @@ host since CuPy does not support string arrays.</p>
         </li>
         <li class="doc-section-item field-body">
           <b><code><span title="quatrex.device.qtbm.QTBMDevice.orbital_offsets">orbital_offsets</span></code></b>
-              (<code><span title="NDArray">NDArray</span></code>)
+              (<code><span title="qttools.NDArray">NDArray</span></code>)
           –
           <div class="doc-md-description">
             <p>Array of cumulative orbital counts, used to map from atoms to
@@ -6409,7 +6409,7 @@ for atom i.</p>
         </li>
         <li class="doc-section-item field-body">
           <b><code><span title="quatrex.device.qtbm.QTBMDevice.potential">potential</span></code></b>
-              (<code>(<span title="NDArray">NDArray</span>, <span title="optional">optional</span>)</code>)
+              (<code>(<span title="qttools.NDArray">NDArray</span>, <span title="optional">optional</span>)</code>)
           –
           <div class="doc-md-description">
             <p>Array of electrostatic potential for each orbital.
@@ -6445,15 +6445,6 @@ indices, values are sparse CSR matrices.</p>
             <p>Dictionary of overlap matrices with the same indexing as
 hamiltonians. For orthogonal basis sets, defaults to identity
 matrices.</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
-          <b><code><span title="quatrex.device.qtbm.QTBMDevice.gamma_only">gamma_only</span></code></b>
-              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></code>)
-          –
-          <div class="doc-md-description">
-            <p>True if only the Gamma point (0,0,0) Hamiltonian is available,
-indicating that k-point calculations are not possible.</p>
           </div>
         </li>
     </ul>

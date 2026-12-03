@@ -266,7 +266,6 @@ class BaseContact(ABC):
 
         fermi_level = contact_fermi_level(
             e_k=e_k,
-            kpoints=kpoints_transport,
             mid_gap_energy=self.mid_gap_energy,
             cell_volume=self.cell_volume,
             doping_density=doping_density,

@@ -123,27 +123,31 @@ def plot_contact_band_structure(
 
     _generate_plots(config, axes, device)
 
-    for ax, contact in zip(axes[0], contacts):
-        if contact.fermi_level is not None:
-            ax.axhline(
-                contact.fermi_level, color="red", linestyle="--", label="Fermi Level"
-            )
-        if contact.mid_gap_energy is not None:
-            ax.axhline(
-                contact.mid_gap_energy,
-                color="green",
-                linestyle=":",
-                label="Mid-gap Energy",
-            )
-        if (contact.voltage is not None) and (contact.fermi_level is not None):
-            ax.axhline(
-                contact.fermi_level - contact.voltage,
-                color="orange",
-                linestyle="-.",
-                label=r"Chemical Potential ($\mu$)",
-            )
+    for ax_k in axes:
+        for ax, contact in zip(ax_k, contacts):
+            if contact.fermi_level is not None:
+                ax.axhline(
+                    contact.fermi_level,
+                    color="red",
+                    linestyle="--",
+                    label="Fermi Level",
+                )
+            if contact.mid_gap_energy is not None:
+                ax.axhline(
+                    contact.mid_gap_energy,
+                    color="green",
+                    linestyle=":",
+                    label="Mid-gap Energy",
+                )
+            if (contact.voltage is not None) and (contact.fermi_level is not None):
+                ax.axhline(
+                    contact.fermi_level - contact.voltage,
+                    color="orange",
+                    linestyle="-.",
+                    label=r"Chemical Potential ($\mu$)",
+                )
 
-        ax.legend(loc="upper left")
+    axes[0, 0].legend()
 
     for ax, contact in zip(axes[0], contacts):
         ax.set_title(f"{contact.name.capitalize()} Contact")

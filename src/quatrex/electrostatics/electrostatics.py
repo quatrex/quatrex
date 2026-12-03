@@ -51,7 +51,10 @@ class ElectrostaticSolver:
         self.device_mesh = DeviceMesh.from_config(config)
 
         self.num_dofs = self.device_mesh.mesh.points.shape[0]
-        self.atom_inds = xp.asarray(self.device_mesh.region_node_inds["atoms"])
+        if device.config.material_model == "effective-mass":
+            self.atom_inds = xp.arange(self.num_dofs)
+        else:
+            self.atom_inds = xp.asarray(self.device_mesh.region_node_inds["atoms"])
 
         # Configure gates and dopants that define the problem setup.
         potential_constraints, fixed_density = self._configure_constraints(
@@ -94,16 +97,24 @@ class ElectrostaticSolver:
         # Determine the reference contact. Needed to determine the
         # reference conduction band edge - Fermi level difference for
         # the potential constraints.
+        delta_fermi_level_conduction_band = 0.0
         for contact in device.contacts:
             if contact.voltage == 0.0:
                 delta_fermi_level_conduction_band = (
                     contact.conduction_band_edge - contact.fermi_level
                 )
                 break
+        else:
+            if (
+                hasattr(config, "schroedinger")
+                and config.schroedinger
+                and config.schroedinger.fermi_level is not None
+            ):
+                delta_fermi_level_conduction_band = -config.schroedinger.fermi_level
 
         potential_constraints = {}
         for region in config.device.geometry.regions:
-            if not hasattr(region.properties, "voltage"):
+            if region.properties is None or region.properties.voltage is None:
                 continue
 
             constraint_value = -region.properties.voltage
@@ -129,9 +140,12 @@ class ElectrostaticSolver:
                 device_mesh.region_node_inds[region.name],
             )
 
-        volume_per_atom = device_mesh.structure.get_volume() / len(
-            device_mesh.structure
-        )
+        if config.material_model == "effective-mass":
+            volume_per_atom = 1.0
+        else:
+            volume_per_atom = device_mesh.structure.get_volume() / len(
+                device_mesh.structure
+            )
         fixed_density = np.zeros(device_mesh.mesh.points.shape[0])
         for region in config.device.geometry.regions:
             if (
@@ -141,9 +155,10 @@ class ElectrostaticSolver:
                 continue
 
             inds = device_mesh.region_node_inds[region.name]
-            inds = np.intersect1d(
-                inds, device_mesh.region_node_inds["atoms"], assume_unique=True
-            )
+            if config.material_model != "effective-mass":
+                inds = np.intersect1d(
+                    inds, device_mesh.region_node_inds["atoms"], assume_unique=True
+                )
 
             # NOTE: Doping concentrations are given in cm^-3, so we
             # convert to Å^-3 below.

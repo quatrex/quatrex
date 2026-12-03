@@ -198,6 +198,60 @@ def _compute_rotation_matrix(
     return np.column_stack((tangent, bitangent, normal))
 
 
+def _extract_boundary_facet(
+    region_dim_tag: tuple[int, int],
+    face: str,
+) -> tuple[tuple[int, int], NDArray]:
+    """Extracts the boundary facet and outward normal for a region face.
+
+    Parameters
+    ----------
+    region_dim_tag : tuple[int, int]
+        GMSH ''(dim, tag)'' pair of the parent region entity.
+    face : str
+        Axis-aligned boundary selector.
+
+    Returns
+    -------
+    dim_tag : tuple[int, int]
+        GMSH ''(dim, tag)'' pair of the matched boundary entity.
+    direction : NDArray
+        Outward normal vector of length ''dim''.
+
+    """
+    axis = {"x": 0, "y": 1, "z": 2}[face[-1].lower()]
+    sign = -1.0 if face.startswith("-") else 1.0
+    dim = region_dim_tag[0]
+
+    direction = np.zeros(3, dtype=float)
+    direction[axis] = sign
+
+    boundary = gmsh.model.getBoundary(
+        [region_dim_tag], combined=False, oriented=False, recursive=False
+    )
+
+    x0, y0, z0, x1, y1, z1 = gmsh.model.getBoundingBox(*region_dim_tag)
+    bounds = [(x0, x1), (y0, y1), (z0, z1)]
+    target = bounds[axis][0] if sign < 0 else bounds[axis][1]
+    tol = max(
+        GMSH_GEOMETRY_TOLERANCE, 1e-6 * max(1.0, bounds[axis][1] - bounds[axis][0])
+    )
+
+    candidates = []
+    for dim_tag in boundary:
+        b0 = gmsh.model.getBoundingBox(*dim_tag)
+        center = (b0[axis] + b0[axis + 3]) / 2.0
+        if abs(center - target) <= tol:
+            candidates.append(dim_tag)
+
+    if len(candidates) != 1:
+        raise ValueError(
+            f"Face '{face}' of region '{region_dim_tag}' is not a single boundary entity, found {candidates}."
+        )
+
+    return candidates[0], direction[:dim]
+
+
 def _add_rectangle(rectangle: Rectangle) -> tuple[int, int]:
     """Adds a rectangle to the GMSH model.
 
@@ -458,6 +512,15 @@ class DeviceMesh:
         self.region_mesh_sizes = {
             region.name: region.mesh_size for region in config.device.geometry.regions
         }
+        if config.material_model == "effective-mass":
+            for contact in config.device.contacts or []:
+                lead_name = f"lead-{contact.name}"
+                outer_name = f"contact-{contact.name}-outer"
+                port_mesh_size = self.region_mesh_sizes.get(
+                    contact.attach_to, self.default_mesh_size
+                )
+                self.region_mesh_sizes[lead_name] = port_mesh_size
+                self.region_mesh_sizes[outer_name] = port_mesh_size
         if self.structure is not None:
             self.region_mesh_sizes["atoms"] = config.device.geometry.atoms_mesh_size
 
@@ -557,11 +620,110 @@ class DeviceMesh:
 
         """
         x_min, y_min, z_min, x_max, y_max, z_max = gmsh.model.get_bounding_box(-1, -1)
+        if self.dimensionality == 1:
+            p0 = gmsh.model.occ.add_point(x_min, 0.0, 0.0)
+            p1 = gmsh.model.occ.add_point(x_max, 0.0, 0.0)
+            return (1, gmsh.model.occ.add_line(p0, p1))
+        if self.dimensionality == 2:
+            bounding_box = gmsh.model.occ.add_rectangle(
+                x_min, y_min, 0.0, x_max - x_min, y_max - y_min
+            )
+            return (2, bounding_box)
         bounding_box = gmsh.model.occ.add_box(
             x_min, y_min, z_min, x_max - x_min, y_max - y_min, z_max - z_min
         )
 
         return (3, bounding_box)
+
+    def _add_transport_leads(
+        self, region_dim_tags: dict[str, list[tuple[int, int]]]
+    ) -> None:
+        """Extrudes structured lead layers for effective-mass contacts.
+
+        Parameters
+        ----------
+        region_dim_tags: dict[str, list[tuple[int, int]]]
+            Mapping from region names to GMSH ''(dim, tag)'' lists, updated in place with ''lead-<name>'' and ''contact-<name>-outer''.
+
+        """
+        if self.config.material_model != "effective-mass":
+            return
+
+        contacts = self.config.device.contacts
+        if not contacts:
+            return
+
+        gmsh.model.occ.synchronize()
+
+        mesh_size = self.default_mesh_size
+
+        for contact in contacts:
+            if contact.attach_to is not None and contact.face is not None:
+                region_tags = region_dim_tags.get(contact.attach_to)
+                if not region_tags:
+                    raise ValueError(
+                        f"Contact '{contact.name}' references unkown region '{contact.attach_to}."
+                    )
+                seed_dim_tag, direction = _extract_boundary_facet(
+                    region_tags[0], contact.face
+                )
+            elif contact.shape is not None:
+                seed_dim_tag = _add_entity(contact.shape)
+                if contact.direction is None:
+                    raise ValueError(
+                        f"Contact '{contact.name}' defines an explicity 'shape' and requiers a 'direction' vector."
+                    )
+                direction = np.array(contact.direction, dtype=float).ravel()
+                direction = direction / np.linalg.norm(direction)
+            else:
+                continue
+
+            layers = contact.num_lead_layers
+            length = layers * mesh_size
+            displace = np.zeros(3, dtype=float)
+            displace[: direction.size] = direction * length
+
+            print(
+                f"    Extruding lead '{contact.name}' "
+                f"(layers={layers}, length={length} Å, direction={np.round(direction, 2).tolist()})..."
+            )
+
+            out_dim_tags = gmsh.model.occ.extrude(
+                [seed_dim_tag],
+                displace[0],
+                displace[1],
+                displace[2],
+                numElements=[layers],
+                recombine=False,
+            )
+
+            if not out_dim_tags:
+                raise RuntimeError(
+                    f"OCC extrude returned no entities for contact '{contact.name}'."
+                )
+
+            outer_dim_tag = out_dim_tags[0]
+            lead_dim_tag = next(
+                dt for dt in out_dim_tags if dt[0] == self.dimensionality
+            )
+
+            lead_name = f"lead-{contact.name}"
+            outer_name = f"contact-{contact.name}-outer"
+            if lead_name in region_dim_tags or outer_name in region_dim_tags:
+                raise ValueError(
+                    f"Lead tags '{lead_name}' / '{outer_name}' already exist."
+                )
+
+            region_dim_tags[lead_name] = [lead_dim_tag]
+            region_dim_tags[outer_name] = [outer_dim_tag]
+
+            port_mesh_size = (
+                self.region_mesh_sizes.get(contact.attach_to, mesh_size)
+                if contact.attach_to
+                else mesh_size
+            )
+            self.region_mesh_sizes[lead_name] = port_mesh_size
+            self.region_mesh_sizes[outer_name] = port_mesh_size
 
     def _enforce_mesh_periodicity(self, dim_tags: tuple[int, int]) -> None:
         """Enforces periodic boundary conditions on the mesh.
@@ -695,6 +857,10 @@ class DeviceMesh:
                 gmsh.model.mesh.field.set_numbers(
                     restrict_field, "SurfacesList", [tag for __, tag in dim_tags]
                 )
+            elif dim == 1:
+                gmsh.model.mesh.field.set_numbers(
+                    restrict_field, "CurvesList", [tag for __, tag in dim_tags]
+                )
             else:
                 gmsh.model.mesh.field.set_numbers(
                     restrict_field, "PointsList", [tag for __, tag in dim_tags]
@@ -804,6 +970,8 @@ class DeviceMesh:
         for region in self.config.device.geometry.regions:
             dim_tag = _add_entity(region.shape)
             region_dim_tags[region.name] = [dim_tag]
+
+        self._add_transport_leads(region_dim_tags)
 
         if self.structure is not None:
             print("    Adding structure cell...")

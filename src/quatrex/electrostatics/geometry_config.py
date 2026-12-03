@@ -456,7 +456,7 @@ class Properties(BaseModel):
     the contact Fermi levels.
 
     """
-    effective_mass: float | tuple[float, float, float] | None = None
+    effective_mass: float | tuple[float, float, float] | list[list[float]] | None = None
     """The effective mass of the material in this region."""
     band_offset: float | None = None
     """The conduction band offset of the material in this region."""

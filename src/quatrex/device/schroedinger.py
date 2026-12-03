@@ -12,6 +12,8 @@ from quatrex.core.config import QuatrexConfig
 from quatrex.device.base import BaseDevice
 from quatrex.device.inputs import load_matrices
 
+_K_OPERATOR_NAMES = ("H1y", "H1z", "H2yy", "H2yz", "H2zz")
+
 
 class SchroedingerDevice(BaseDevice):
     """A quantum device for electronic structure calculations.
@@ -158,3 +160,22 @@ class SchroedingerDevice(BaseDevice):
 
         if len(self.hamiltonians) == 1:
             self.gamma_only = True
+
+        self.k_operators: dict[str, sparse.csr_matrix] = {}
+        for name in _K_OPERATOR_NAMES:
+            if not (self.config.input_dir / f"hamiltonian_{name}.h5").exists():
+                continue
+            mat = load_matrices(
+                self.config, f"hamiltonian_{name}", force_complex=False
+            )[(0, 0, 0)]
+
+            if mat.dtype in [np.complex64, np.complex128]:
+                self.matrices_complex = True
+            self.k_operators[name] = mat
+
+        if self.k_operators and comm.rank == 0:
+            print(
+                f"Loaded {len(self.k_operators)} transverse k-operator matrices: "
+                f"{list(self.k_operators.keys())}",
+                flush=True,
+            )

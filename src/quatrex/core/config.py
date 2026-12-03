@@ -32,7 +32,11 @@ from qttools import xp
 from qttools.comm import comm
 from qttools.datastructures import DSDBCOO, DSDBSparse
 from qttools.profiling import Profiler
-from quatrex.electrostatics.geometry_config import GeometryConfig, parse_geometry_config
+from quatrex.electrostatics.geometry_config import (
+    GeometryConfig,
+    _ConfigShape,
+    parse_geometry_config,
+)
 
 profiler = Profiler()
 
@@ -331,6 +335,9 @@ class SchroedingerConfig(BaseModel):
     """
     temperature: NonNegativeFloat = 300.0
     """The temperature of the system in Kelvin."""
+
+    energy_cutoff: PositiveFloat = 10.0
+    """Transverse k-integration energy cutoff above the Fermi level, in units of k_B * T."""
 
 
 class ElectrostaticsConfig(BaseModel):
@@ -1120,6 +1127,14 @@ class ContactConfig(BaseModel):
     its chemical potential.
 
     """
+
+    attach_to: str | None = None
+    face: Literal["-x", "+x", "-y", "+y", "-z", "+z"] | None = None
+    shape: _ConfigShape | None = None
+    direction: tuple[float, ...] | None = None
+    num_lead_layers: PositiveInt = 2
+    effective_mass: float | tuple[float, float, float] | list[list[float]] | None = None
+    band_offset: float | None = None
 
     @model_validator(mode="after")
     def to_array(self) -> Self:
@@ -2005,6 +2020,8 @@ class DeviceConfig(BaseModel):
 
         for contact in self.contacts:
             names.append(contact.name)
+            if contact.attach_to is not None or contact.shape is not None:
+                continue
             if contact.origin is not None:
                 origins.append(contact.origin)
             if contact.lattice_vectors is not None:
@@ -2661,6 +2678,14 @@ class QuatrexConfig(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def check_closed_formalism_contacts(self) -> Self:
+        """Checks that no contacts are specified for closed systems."""
+        if self.formalism == "closed":
+            if self.device.contacts is not None and len(self.device.contacts) > 0:
+                raise ValueError("Formalism 'closed' does not support contacts.")
+        return self
+
+    @model_validator(mode="after")
     def check_device_contact_voltages(self) -> Self:
         """Checks that at least one contact exists and is grounded."""
         contacts = self.device.contacts
@@ -2696,6 +2721,9 @@ class QuatrexConfig(BaseModel):
     @model_validator(mode="after")
     def check_wf_reference_midgap(self) -> Self:
         if self.formalism != "wf":
+            return self
+
+        if self.material_model == "effective-mass":
             return self
 
         for contact in self.device.contacts:

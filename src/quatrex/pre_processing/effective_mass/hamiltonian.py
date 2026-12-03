@@ -22,13 +22,30 @@ _DIM_TO_CELL_TYPE = {
 }
 
 _GAMMA_KEY = "[0,0,0]"
+_K_OPERATOR_NAMES = ("H1y", "H1z", "H2yy", "H2yz", "H2zz")
 
 
 def _initialize_skfem_basis(
     mesh: meshio.Mesh,
     dim: int,
 ) -> tuple[skfem.Mesh, skfem.Basis]:
-    """Builds a P1 skfem mesh/basis from a meshio mesh (1D/2D/3D)."""
+    """Builds a P1 skfem mesh and basis from a meshio mesh (1D, 2D or 3D).
+
+    Parameters
+    ----------
+    mesh : meshio.Mesh
+        Input meshio mesh containing coordinates and cell connectivity.
+    dim : int
+        Dimensionality of the device (1, 2, or 3).
+
+    Returns
+    -------
+    sk_mesh : skfem.Mesh
+        Initialized scikit-fem line, triangle, or tetrahedral mesh.
+    basis : skfem.Basis
+        Corresponding finite element basis.
+
+    """
     if dim not in _DIM_TO_CELL_TYPE:
         raise ValueError(f"Unsupported dimensionality {dim}. Expected 1, 2, or 3.")
 
@@ -56,46 +73,50 @@ def _initialize_skfem_basis(
 
 
 def _as_tensor(value, dim: int, *, name: str = "tensor") -> np.ndarray:
-    """Map scalar / diagonal / full matrix input to a (dim, dim) tensor.
+    """Maps scalar, length-3 diagonal, or (3, 3) input to a (3, 3) tensor.
 
-    A length-3 vector with dim < 3 keeps the first dim entries (e.g. a
-    3-component m* on a 2D device).
+    Parameters
+    ----------
+    value : float | array_like
+        Input material parameter (scalar, length-3 diagonal, or 3x3 matrix).
+    dim : int
+        Dimensionality of the device (1, 2, or 3).
+
+    Returns
+    -------
+    np.ndarray
+        Effective-mass tensor with shape (3, 3).
 
     """
     arr = np.asarray(value, dtype=float)
 
     if arr.ndim == 0:
-        if arr == 0.0:
-            raise ValueError(f"{name} cannot be zero.")
-        return float(arr) * np.eye(dim)
+        if arr <= 0.0:
+            raise ValueError(f"{name} must be strictly positive.")
+        return float(arr) * np.eye(3)
 
     if arr.ndim == 1:
-        if arr.shape == (3,) and dim < 3:
-            arr = arr[:dim]
-        if arr.shape != (dim,):
+        if arr.shape != (3,):
             raise ValueError(
-                f"{name} diagonal vector must have length {dim} "
-                f"(or 3 for dim<3), got {arr.shape}."
+                f"{name} diagonal vector must have length 3, got {arr.shape}."
             )
-        if np.any(arr == 0.0):
-            raise ValueError(f"{name} diagonal entries cannot be zero.")
+        if np.any(arr <= 0.0):
+            raise ValueError(f"{name} diagonal entries must be strictly positive.")
         return np.diag(arr)
 
     if arr.ndim == 2:
-        if arr.shape != (dim, dim):
-            raise ValueError(
-                f"{name} tensor must have shape ({dim}, {dim}), got {arr.shape}."
-            )
+        if arr.shape != (3, 3):
+            raise ValueError(f"{name} tensor must have shape (3, 3), got {arr.shape}.")
         return arr
 
     raise ValueError(
-        f"Invalid {name} input: expected scalar, length-{dim} vector, "
-        f"or ({dim}, {dim}) matrix."
+        f"Invalid {name} input: expected scalar, length-3 vector, or (3, 3) matrix."
     )
 
 
 def _inverse_mass_tensor(m_star, dim: int) -> np.ndarray:
-    """Inverse effective-mass tensor."""
+    """Computes the (3, 3) inverse effective-mass tensor."""
+
     return np.linalg.inv(_as_tensor(m_star, dim, name="effective mass"))
 
 
@@ -104,19 +125,34 @@ def _build_material_quadtrature_fields(
     device_mesh: DeviceMesh,
     config: QuatrexConfig,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Map effective_mass / band_offset onto quadrature points
+    """Maps region and contact material properties onto quadrature points.
 
-    Regions withouth effective_mass are skipped. Unassigned volume elemnts fall back to m*=1 and band_offset=0.
+    Regions without ''effective_mass'' are skipped. Unassigned volume elements fall back to ``m* = 1`` and ``band_offset = 0``.
+
+    Parameters
+    ----------
+    basis : skfem.Basis
+        Finite element basis for the device mesh.
+    device_mesh : DeviceMesh
+        Generated device mesh with region-to-element mappings.
+    config : QuatrexConfig
+        The configuration object containing all the necessary parameters.
+
+    Returns
+    -------
+     inv_m_qp : np.ndarray
+        Inverse effective-mass tensor at quadrature points, shape ''(3, 3, nelems, nqp)''.
+    v_qp : np.ndarray
+        Conduction-band offsets at quadrature points, shape ''(nelems, nqp)''.
 
     """
-
     dim = basis.mesh.dim()
     nelems = basis.mesh.nelements
     nqp = basis.X.shape[1]
     cell_type = _DIM_TO_CELL_TYPE[dim]
     region_elements_inds = device_mesh.region_element_inds
 
-    inv_m_qp = np.zeros((dim, dim, nelems, nqp), dtype=float)
+    inv_m_qp = np.zeros((3, 3, nelems, nqp), dtype=float)
     v_qp = np.zeros((nelems, nqp), dtype=float)
     assigned = np.zeros(nelems, dtype=bool)
 
@@ -144,6 +180,40 @@ def _build_material_quadtrature_fields(
         v_qp[elem_idx, :] = band_offset
         assigned[elem_idx] = True
 
+    region_by_name = {
+        region.name: region for region in (config.device.geometry.regions or [])
+    }
+    for contact in config.device.contacts or []:
+        lead_name = f"lead-{contact.name}"
+        elem_idx = region_elements_inds.get(lead_name, np.array([], dtype=int))
+        if elem_idx.size == 0:
+            continue
+
+        attached_region = (
+            region_by_name.get(contact.attach_to) if contact.attach_to else None
+        )
+        eff_mass = contact.effective_mass
+        if eff_mass is None and attached_region and attached_region.properties:
+            eff_mass = attached_region.properties.effective_mass
+
+        if eff_mass is None:
+            warnings.warn(
+                f"Contact lead '{lead_name}' has no effective_mass. using m*=1",
+                stacklevel=2,
+            )
+            inv_m = np.eye(3)
+        else:
+            inv_m = _inverse_mass_tensor(eff_mass, dim)
+
+        band_offset = contact.band_offset
+        if band_offset is None and attached_region and attached_region.properties:
+            band_offset = attached_region.properties.band_offset
+        band_offset = 0.0 if band_offset is None else float(band_offset)
+
+        inv_m_qp[:, :, elem_idx, :] = inv_m[:, :, None, None]
+        v_qp[elem_idx, :] = band_offset
+        assigned[elem_idx] = True
+
     if not np.all(assigned):
         n_unassigned = int(np.sum(~assigned))
         warnings.warn(
@@ -152,15 +222,37 @@ def _build_material_quadtrature_fields(
             stacklevel=2,
         )
         unassigned = np.flatnonzero(~assigned)
-        inv_m_qp[:, :, unassigned, :] = np.eye(dim)[:, :, None, None]
+        inv_m_qp[:, :, unassigned, :] = np.eye(3)[:, :, None, None]
 
     return inv_m_qp, v_qp
 
 
 def _assemble_bdd_hamiltonian(
     basis: skfem.Basis, inv_m_qp: np.ndarray, v_qp: np.ndarray
-) -> tuple[sparse.csr_matrix, sparse.csr_matrix]:
-    """Assemble full BDD Haimltoninan and overlap matrix."""
+) -> tuple[sparse.csr_matrix, sparse.csr_matrix, dict[str, sparse.csr_matrix]]:
+    """ "Assembles the BenDaniel-Duke Hamiltonian H0, overlap S, and k-operators.
+
+    Parameters
+    ----------
+    basis : skfem.Basis
+        Finite element basis for the device mesh.
+    inv_m_qp : np.ndarray
+        Inverse effective-mass tensor at quadrature points, shape ''(3, 3, nelems, nqp)''.
+    v_qp : np.ndarray
+        Conduction-band offsets at quadrature points, shape ''(nelems, nqp)''.
+
+    Returns
+    -------
+    hamiltonian : sparse.csr_matrix
+        Zero-wavevector Hamiltonian matrix H0.
+    overlap : sparse.csr_matrix
+        Finite element overlap matrix S.
+    k_operators : dict[str, sparse.csr_matrix]
+        Active transverse k-point operators (e.g. ''H1y'', ''H1z'', ''H2yy'', ''H2yz'', ''H2zz'').
+
+    """
+
+    dim = basis.mesh.dim()
 
     @skfem.BilinearForm
     def kinetic_and_pot(u, v, w):
@@ -174,23 +266,95 @@ def _assemble_bdd_hamiltonian(
         return kinetic + pot
 
     @skfem.BilinearForm
-    def mass(u, v, w):
+    def overlap(u, v, w):
         return u * v
 
-    hamiltonian = kinetic_and_pot.assemble(basis, inv_m=inv_m_qp, V=v_qp)
-    overlap = mass.assemble(basis)
-    return hamiltonian.tocsr(), overlap.tocsr()
+    @skfem.BilinearForm
+    def transverse_mass(u, v, w):
+        return (hbar**2 / (2.0 * m_e)) * w["inv_m"] * u * v
+
+    hamiltonian = kinetic_and_pot.assemble(
+        basis, inv_m=inv_m_qp[:dim, :dim], V=v_qp
+    ).tocsr()
+    overlap = overlap.assemble(basis).tocsr()
+
+    k_operators: dict[str, sparse.csr_matrix] = {}
+
+    if dim == 2:
+        inv_m_perp_z = inv_m_qp[:2, 2]
+        inv_m_z_perp = inv_m_qp[2, :2]
+        if np.any(np.abs(inv_m_perp_z) > 0.0) or np.any(np.abs(inv_m_z_perp) > 0.0):
+
+            @skfem.BilinearForm
+            def linear_k_2d(u, v, w):
+                return (hbar**2 / (2.0 * m_e)) * (
+                    v * dot(w["inv_m_z_perp"], grad(u))
+                    - u * dot(w["inv_m_perp_z"], grad(v))
+                )
+
+            k1z = linear_k_2d.assemble(
+                basis, inv_m_z_perp=inv_m_z_perp, inv_m_perp_z=inv_m_perp_z
+            ).tocsr()
+            k_operators["H1z"] = -1j * k1z
+
+        k_operators["H2zz"] = transverse_mass.assemble(
+            basis, inv_m=inv_m_qp[2, 2]
+        ).tocsr()
+
+    elif dim == 1:
+
+        @skfem.BilinearForm
+        def linear_k_1d(u, v, w):
+            gu, gv = grad(u), grad(v)
+            if gu.ndim == 3:
+                gu = gu[0]
+                gv = gv[0]
+            return (hbar**2 / (2.0 * m_e)) * (
+                v * w["inv_m_a_x"] * gu - u * w["inv_m_x_a"] * gv
+            )
+
+        for axis, name in ((1, "y"), (2, "z")):
+            inv_m_x_a = inv_m_qp[0, axis]
+            inv_m_a_x = inv_m_qp[axis, 0]
+            if np.any(np.abs(inv_m_x_a) > 0.0) or np.any(np.abs(inv_m_a_x) > 0.0):
+                k1 = linear_k_1d.assemble(
+                    basis, inv_m_a_x=inv_m_a_x, inv_m_x_a=inv_m_x_a
+                ).tocsr()
+                k_operators[f"H1{name}"] = -1j * k1
+
+        k_operators["H2yy"] = transverse_mass.assemble(
+            basis, inv_m=inv_m_qp[1, 1]
+        ).tocsr()
+        k_operators["H2zz"] = transverse_mass.assemble(
+            basis, inv_m=inv_m_qp[2, 2]
+        ).tocsr()
+
+        inv_m_yz_sum = inv_m_qp[1, 2] + inv_m_qp[2, 1]
+        if np.any(np.abs(inv_m_yz_sum) > 0.0):
+            k_operators["H2yz"] = transverse_mass.assemble(
+                basis, inv_m=inv_m_yz_sum
+            ).tocsr()
+
+    return hamiltonian, overlap, k_operators
 
 
 def assemble_hamiltonian(config: QuatrexConfig) -> None:
-    """Assemble and save effective-mass hamiltoninan.h5 / overlap.h5"""
+    """Assembles and saves effective-mass Hamiltonian, overlap, and k-operators.
+
+    Writes ''hamiltonian.h5'', ''overlap.h5'', and any active ''hamiltonian_H*.h5'' operator files into ''config.input_dir''.
+
+    Parameters
+    ----------
+    config : QuatrexConfig
+        The configuration object containing all the necessary parameters.
+    """
 
     dim = config.device.geometry.dimensionality
     device_mesh = DeviceMesh.from_config(config)
 
     __, basis = _initialize_skfem_basis(device_mesh.mesh, dim)
     inv_m_qp, v_qp = _build_material_quadtrature_fields(basis, device_mesh, config)
-    hamiltonian, overlap = _assemble_bdd_hamiltonian(basis, inv_m_qp, v_qp)
+    hamiltonian, overlap, k_operators = _assemble_bdd_hamiltonian(basis, inv_m_qp, v_qp)
 
     input_dir = config.input_dir
     input_dir.mkdir(parents=True, exist_ok=True)
@@ -198,9 +362,23 @@ def assemble_hamiltonian(config: QuatrexConfig) -> None:
     save_hdf5_dict(str(input_dir / "hamiltonian.h5"), {_GAMMA_KEY: hamiltonian})
     save_hdf5_dict(str(input_dir / "overlap.h5"), {_GAMMA_KEY: overlap})
 
+    saved_k_names = []
+    for name in _K_OPERATOR_NAMES:
+        op_path = input_dir / f"hamiltonian_{name}.h5"
+        if name in k_operators:
+            save_hdf5_dict(str(op_path), {_GAMMA_KEY: k_operators[name]})
+            saved_k_names.append(name)
+        elif op_path.exists():
+            op_path.unlink()
+    hk_msg = (
+        f" and k-operators ({saved_k_names}) to hamiltonian_H*.h5"
+        if saved_k_names
+        else ""
+    )
+
     print(
-        f"Saved effective-mass Hamiltonian ({hamiltonian.shape[0]} DOFs to)"
-        f"{input_dir / 'hamiltonian.h5'} and overlap to"
-        f"{input_dir / 'overlap.h5'}.",
+        f"Saved effective-mass Hamiltonian ({hamiltonian.shape[0]} DOFs) to "
+        f"{input_dir / 'hamiltonian.h5'}, overlap to {input_dir / 'overlap.h5'}"
+        f"{hk_msg}.",
         flush=True,
     )

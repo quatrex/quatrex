@@ -1,5 +1,5 @@
 simulation_dir = "."
-input_dir = "../inputs"
+input_dir = "inputs"
 
 formalism = "closed"              # "negf" or "wf" or "closed"
 material_model = "effective-mass"
@@ -9,14 +9,14 @@ mixer = "under-relaxation"
 mixing_factor = 0.75
 adaptive_mixing = true
 
-max_iterations = 15
+max_iterations = 25
 
 [electrostatics]
 # default_epsilon_r = 11.7
 electron_affinity = 4.5
 
 [device]
-kpoint_grid = [1, 1, 1] # TODO: Make it so kpoint grid can be different lengths
+kpoint_grid = [1, 1, 12] # TODO: Make it so kpoint grid can be different lengths
 
     [device.geometry]
     dimensionality = 2
@@ -61,7 +61,7 @@ kpoint_grid = [1, 1, 1] # TODO: Make it so kpoint grid can be different lengths
         [[device.geometry.regions]]
         name = "bottom-oxide"
         shape.type = "rectangle"
-        shape.bounds = [[0, -30], [320, 0]]
+        shape.bounds = [[0, -20], [320, 0]]
 
         properties.epsilon_r = 3.9
         properties.effective_mass = 0.5
@@ -81,14 +81,15 @@ kpoint_grid = [1, 1, 1] # TODO: Make it so kpoint grid can be different lengths
         name = "bottom-gate"
         shape.type = "line"
 
-        shape.start = [100, -30]
-        shape.end = [220, -30]
+        shape.start = [100, -20]
+        shape.end = [220, -20]
 
         properties.voltage = 0.0
         properties.work_function = 4.5
 
 [schroedinger]
 num_modes = 100
+energy_cutoff = 5.0 # Energy cutoff above E_F in units of k_B * T
 
 fermi_level = 0.18  # optional?
 temperature = 300.0 # optional?

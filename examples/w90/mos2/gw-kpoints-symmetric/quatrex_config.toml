@@ -14,12 +14,12 @@ num_transport_cells = 4
 
     [[device.contacts]]
     name = "left"
-    fermi_level = -0.031537969 # eV
+    fermi_level = -0.2820263978124 # eV
     mid_gap_energy = -1      # eV
 
     [[device.contacts]]
     name = "right"
-    fermi_level = -0.031537969 # eV
+    fermi_level = -0.2820263978124 # eV
     mid_gap_energy = -1      # eV
 
 [scba] # =============================================================

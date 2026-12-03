@@ -91,6 +91,11 @@ class SCSP:
 
             return SCBA(config, device)
 
+        if config.formalism == "closed":
+            from quatrex.core.schroedinger import Schroedinger
+
+            return Schroedinger(config, device)
+
         raise ValueError(f"Unknown transport formalism: {config.formalism}.")
 
     @staticmethod

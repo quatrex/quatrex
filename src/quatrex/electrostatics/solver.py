@@ -34,14 +34,19 @@ class PoissonSolver(ABC):
     ):
         """Initializes the Poisson solver."""
 
-        mesh, self.basis = assembly.initialize_tetrahedral_mesh(device_mesh.mesh)
-
-        self.mfc_transform = assembly.assemble_mfc_transform(
-            mesh,
-            self.basis,
-            device_mesh.structure.cell,
-            device_mesh.structure.pbc,
+        mesh, self.basis = assembly.initialize_mesh(
+            device_mesh.mesh, dim=device_mesh.dimensionality
         )
+
+        if device_mesh.structure is not None and any(device_mesh.structure.pbc):
+            self.mfc_transform = assembly.assemble_mfc_transform(
+                mesh,
+                self.basis,
+                device_mesh.structure.cell,
+                device_mesh.structure.pbc,
+            )
+        else:
+            self.mfc_transform = sparse.eye(self.basis.N, format="csr")
 
         self.potential_constraints = potential_constraints
 
@@ -61,6 +66,9 @@ class PoissonSolver(ABC):
             potential_constraints=self.potential_constraints,
             mfc_transform=self.mfc_transform,
         )
+
+        if config.material_model == "effective-mass":
+            self.mass_matrix = assembly.assemble_mass_matrix(self.basis)
 
     @staticmethod
     def _assemble_stiffness_matrix(
@@ -115,6 +123,7 @@ class DirectPoissonSolver(PoissonSolver):
         device_mesh: DeviceMesh,
         potential_constraints: dict[str, tuple[float, NDArray]],
         fixed_density: NDArray,
+        mass_matrix: sparse.csr_matrix | None = None,
     ):
         """Initializes the direct Poisson solver."""
         super().__init__(
@@ -123,6 +132,8 @@ class DirectPoissonSolver(PoissonSolver):
             potential_constraints=potential_constraints,
         )
         self.fixed_density = fixed_density
+        if mass_matrix is not None:
+            self.mass_matrix = mass_matrix
 
         self.preconditioner = sparse.linalg.LinearOperator(
             self.stiffness_matrix.shape,
@@ -135,14 +146,17 @@ class DirectPoissonSolver(PoissonSolver):
         potential: NDArray,
     ) -> NDArray:
         """Solves the Poisson equation for a given charge density."""
-        charge_density = self._enforce_potential_constraints(
-            -(self.fixed_density - charge_density) / epsilon_0
-        )
+        net_density = -(self.fixed_density - charge_density) / epsilon_0
+        if self.mass_matrix is not None:
+            rhs = self.mass_matrix @ net_density
+        else:
+            rhs = net_density
+        charge_density_rhs = self._enforce_potential_constraints(rhs)
         potential, info = sparse.linalg.bicgstab(
             self.stiffness_matrix,
-            charge_density,
+            charge_density_rhs,
             M=self.preconditioner,
-            x0=self.preconditioner @ charge_density,
+            x0=self.preconditioner @ charge_density_rhs,
         )
         if comm.rank == 0:
             print(f"Direct Poisson solver info: {info}", flush=True)
@@ -158,6 +172,7 @@ class NonlinearPoissonSolver(PoissonSolver):
         device_mesh: DeviceMesh,
         potential_constraints: dict[str, tuple[float, NDArray]],
         fixed_density: NDArray,
+        mass_matrix: sparse.csr_matrix | None = None,
     ):
         """Initializes the nonlinear Poisson solver."""
         super().__init__(
@@ -166,9 +181,14 @@ class NonlinearPoissonSolver(PoissonSolver):
             potential_constraints=potential_constraints,
         )
 
-        self.atom_inds = device_mesh.region_node_inds["atoms"]
+        if config.material_model == "effective-mass":
+            self.atom_inds = np.arange(self.basis.N)
+        else:
+            self.atom_inds = device_mesh.region_node_inds["atoms"]
 
         self.fixed_density = fixed_density
+        if mass_matrix is not None:
+            self.mass_matrix = mass_matrix
 
         self.max_iterations = config.electrostatics.max_iterations
         self.convergence_tol = config.electrostatics.convergence_tol
@@ -258,13 +278,18 @@ class NonlinearPoissonSolver(PoissonSolver):
 
             if comm.rank == 0:
                 print("    Assembling residual and Jacobian.", flush=True)
-            residual = (
-                self.stiffness_matrix @ new_potential
-                + (self.fixed_density - density) / epsilon_0
-            )
-            jacobian = (
-                self.stiffness_matrix - sparse.diags(density_derivative) / epsilon_0
-            )
+            net_density = (self.fixed_density - density) / epsilon_0
+            if self.mass_matrix is not None:
+                rhs_density = self.mass_matrix @ net_density
+                jac_density = (
+                    self.mass_matrix @ sparse.diags(density_derivative)
+                ) / epsilon_0
+            else:
+                rhs_density = net_density
+                jac_density = sparse.diags(density_derivative) / epsilon_0
+
+            residual = self.stiffness_matrix @ new_potential + rhs_density
+            jacobian = self.stiffness_matrix - jac_density
 
             # Enforce potential constraints on Jacobian and residual.
             if comm.rank == 0:

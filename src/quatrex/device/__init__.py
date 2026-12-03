@@ -38,7 +38,7 @@ def create_device(
     else:
         raise ValueError(f"Unknown formalism {config.formalism}")
 
-    if validate_contacts:
+    if validate_contacts and config.formalism != "closed":
         device._validate_contacts()
 
     return device

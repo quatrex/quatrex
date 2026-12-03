@@ -37,9 +37,6 @@ class CSX:
         Number of rows in the local matrix.
     num_cols : int
         Number of columns in the local matrix.
-    row_offsets : NDArray
-        Array of cumulative row counts across all ranks in the block
-        communicator.
     local_stack_shape : tuple[int, ...]
         Shape of the local stack for this rank.
     row_ptr : NDArray
@@ -188,7 +185,7 @@ class CSX:
 
         """
         dense = xp.zeros(
-            self.local_stack_shape + (self.num_cols, self.num_cols), dtype=self.dtype
+            self.local_stack_shape + (self.num_rows, self.num_cols), dtype=self.dtype
         )
         for idx in np.ndindex(self.local_stack_shape):
             data = self.data[idx]
@@ -422,11 +419,8 @@ class CSX:
 
         Warning
         -------
-        We allow the addition of a non-symmetric matrix to a symmetric
-        one as long as the sparsity pattern match. This again is to
-        allow for partial addition of matrices that result in a
-        symmetric matrix. The user is responsible for ensuring that the
-        addition is valid.
+        We do not allow the addition of a non-symmetric matrix to a
+        symmetric.
 
         Parameters
         ----------

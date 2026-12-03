@@ -133,8 +133,15 @@ class DCSX:
         This returns the global dense array, not just the local part.
 
         """
+        global_rows = np.zeros((1,), dtype=self.index_type)
+        comm.block.all_reduce(
+            np.array([self.num_rows], dtype=self.index_type),
+            global_rows,
+            backend="device_mpi",
+        )
+
         dense = xp.zeros(
-            self.local_stack_shape + (self.num_cols, self.num_cols), dtype=self.dtype
+            self.local_stack_shape + (global_rows[0], self.num_cols), dtype=self.dtype
         )
         for idx in np.ndindex(self.local_stack_shape):
             data = self.data[idx]

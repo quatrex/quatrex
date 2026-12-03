@@ -3,6 +3,7 @@
 """Includes the core class for QTBM calculations."""
 
 import os
+import warnings
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -11,6 +12,7 @@ from scipy.sparse import get_index_dtype
 
 from qttools import NDArray, sparse, wave_function_solver, xp
 from qttools.comm import comm
+from qttools.datastructures.csx import CSX
 from qttools.datastructures.csx_routines import remove_duplicate_entries
 from qttools.datastructures.dcsx import DCSX
 from qttools.kernels import inplace
@@ -746,9 +748,6 @@ class QTBM(TransportSolver):
 
         return sparse.csr_matrix((data, (rows, cols)), shape=shape, dtype=xp.complex128)
 
-    @profiler.profile(
-        "QTBM: Recover full-rank wavefunction", level="default", comm=comm.block
-    )
     def _recover_full_rank_wavefunction(
         self,
         phi: NDArray,
@@ -774,62 +773,302 @@ class QTBM(TransportSolver):
             The recovered full-rank-equivalent wavefunction solution.
 
         """
+        with profiler.profile_range(
+            "QTBM: Recover full-rank wavefunction", level="default", comm=comm.block
+        ):
 
-        num_injected, num_reflected = self._get_obc_result_info(obc_results, energy_ind)
+            num_injected, num_reflected = self._get_obc_result_info(
+                obc_results, energy_ind
+            )
 
-        total_num_injected = num_injected.sum()
-        offsets_reflected = np.hstack((0, np.cumsum(num_reflected)))
+            total_num_injected = num_injected.sum()
+            offsets_reflected = np.hstack((0, np.cumsum(num_reflected)))
 
-        # Apply the correction to the injected modes
-        # according to the reduced method
+            # Apply the correction to the injected modes
+            # according to the reduced method
 
-        # Generate the device-sized pseudo-inverse
-        phi_inv_tot = self._assemble_pseudo_inverse(
-            obc_results,
-            offsets_reflected,
-            energy_ind,
-            shape=(num_reflected.sum(), self.device.num_orbitals),
+            # Generate the device-sized pseudo-inverse
+            phi_inv_tot = self._assemble_pseudo_inverse(
+                obc_results,
+                offsets_reflected,
+                energy_ind,
+                shape=(num_reflected.sum(), self.device.num_orbitals),
+            )
+
+            eig_reflected = {}
+            for contact in self.device.contacts:
+                _shape = np.empty((1,), dtype=np.int64)
+
+                if comm.block.rank == contact.root_rank:
+                    _shape[:] = obc_results[contact].eig_reflected[energy_ind].shape
+
+                comm.block.bcast(_shape, root=contact.root_rank, backend="device_mpi")
+
+                out = xp.empty(_shape, dtype=xp.complex128)
+
+                if comm.block.rank == contact.root_rank:
+                    out[:] = obc_results[contact].eig_reflected[energy_ind]
+
+                comm.block.bcast(out, root=contact.root_rank)
+
+                eig_reflected[contact.name] = out
+
+            eig_tot = xp.concatenate(
+                [eig_reflected[contact.name] for contact in self.device.contacts]
+            )
+
+            if self.system_matrix_is_real:
+                phi = xp.ascontiguousarray(phi)
+                phi = phi.view(xp.complex128)
+                phi = xp.asfortranarray(phi)
+
+            # NOTE: xp.split returns views, so this does not copy the data.
+            phi_injected, phi_reflected = xp.split(phi, [total_num_injected], axis=1)
+
+            all_reflected = comm.block.all_gather_v(phi_reflected, axis=0)
+            all_injected = comm.block.all_gather_v(phi_injected, axis=0)
+
+            phi_injected += phi_reflected @ xp.linalg.solve(
+                xp.diag(eig_tot) - phi_inv_tot @ all_reflected,
+                phi_inv_tot @ all_injected,
+            )
+
+            return phi_injected
+
+    @staticmethod
+    def _spmm(matrix: DCSX | CSX, rhs: NDArray) -> NDArray:
+        """Computes sparse-dense product ``matrix @ rhs`` for complex ``rhs``.
+
+        Handles real (``xp.float64``) sparse matrices by viewing the
+        complex right-hand side as a real matrix with twice as many
+        columns.
+
+        Parameters
+        ----------
+        matrix : DCSX | CSX
+            Unsymmetrized sparse matrix of dtype ``complex128`` or
+            ``float64``.
+        rhs : NDArray
+            Complex dense matrix of shape ``(matrix.num_cols, num_modes)``.
+
+        Returns
+        -------
+        NDArray
+            Complex dense result of shape ``(matrix.num_rows, num_modes)``.
+
+        """
+        if matrix.dtype == xp.complex128:
+            return matrix @ rhs
+        if matrix.dtype == xp.float64:
+            tmp = xp.ascontiguousarray(rhs).view(xp.float64)
+            tmp = xp.asfortranarray(tmp)
+            out = matrix @ tmp
+            out = xp.ascontiguousarray(out).view(xp.complex128)
+            return xp.asfortranarray(out)
+        raise ValueError(f"Unsupported matrix dtype: {matrix.dtype}")
+
+    def _get_injection_slices(
+        self,
+        obc_results: dict[QTBMContact, OBCResult],
+        local_energy_ind: int,
+    ) -> dict[QTBMContact, slice]:
+        """Returns column slices of ``phi`` corresponding to each contact's
+        injected modes.
+
+        Parameters
+        ----------
+        obc_results : dict[QTBMContact, OBCResult]
+            Dictionary mapping each contact to its corresponding OBC
+            result.
+        local_energy_ind : int
+            Energy index in the local energy batch.
+
+        Returns
+        -------
+        dict[QTBMContact, slice]
+            Mapping from each device contact to its injection column slice.
+
+        """
+        num_injected, _ = self._get_obc_result_info(obc_results, local_energy_ind)
+        offsets_injected = np.hstack((0, np.cumsum(num_injected)))
+        return {
+            contact: slice(offsets_injected[i], offsets_injected[i + 1])
+            for i, contact in enumerate(self.device.contacts)
+        }
+
+    def _compute_contact_wavefunction(
+        self,
+        contact: QTBMContact,
+        obc_result: OBCResult,
+        phi_contact: NDArray,
+        injection_slice: slice,
+    ) -> NDArray:
+        """Computes the wavefunction in the first contact layer outside the
+        device.
+
+        Parameters
+        ----------
+        contact : QTBMContact
+            The contact for which to compute the boundary wavefunction.
+        obc_result : OBCResult
+            Single-energy OBC result for ``contact``.
+        phi_contact : NDArray
+            Device wavefunction evaluated on ``contact.orbital_indices``,
+            with shape ``(len(contact.orbital_indices), num_modes)``.
+        injection_slice : slice
+            Column slice corresponding to modes injected from ``contact``.
+
+        Returns
+        -------
+        NDArray
+            Wavefunction in the first contact layer outside the device,
+            with shape ``(len(contact.orbital_indices), num_modes)``.
+
+        """
+        phi_cont = xp.zeros(
+            (contact.orbital_indices.shape[0], phi_contact.shape[1]),
+            dtype=xp.complex128,
         )
+        phi_cont[:, injection_slice] = obc_result.b_injected
 
-        eig_reflected = {}
-        for contact in self.device.contacts:
-            _shape = np.empty((1,), dtype=np.int64)
+        if self.low_rank_obc:
+            phi_cont += obc_result.phi_reflected @ (
+                xp.diag(1 / obc_result.eig_reflected)
+                @ (obc_result.phi_inv_reflected @ phi_contact)
+            )
+        else:
+            ny, nz = contact.transverse_repetition_grid
+            indices_y = -xp.arange(ny)[:, None] + xp.arange(ny)[None, :]
+            indices_z = -xp.arange(nz)[:, None] + xp.arange(nz)[None, :]
 
-            if comm.block.rank == contact.root_rank:
-                _shape[:] = obc_results[contact].eig_reflected[energy_ind].shape
+            indices_y = xp.kron(indices_y, xp.ones((nz, nz)))
+            indices_z = xp.tile(indices_z, (ny, ny))
 
-            comm.block.bcast(_shape, root=contact.root_rank, backend="device_mpi")
+            # This upscales the block matrix if the contact has
+            # periodicity in the transverse directions.
+            for key, value in obc_result.bloch_k.items():
+                phi_cont += kron_matmul(
+                    xp.exp(-1j * key[0] * indices_y - 1j * key[1] * indices_z),
+                    value,
+                    phi_contact,
+                )
 
-            out = xp.empty(_shape, dtype=xp.complex128)
+        return phi_cont
 
-            if comm.block.rank == contact.root_rank:
-                out[:] = obc_results[contact].eig_reflected[energy_ind]
+    def _check_spillover_error(
+        self,
+        phi: NDArray,
+        local_energy_ind: int,
+        obc_results: dict[QTBMContact, OBCResult],
+        kpoint: NDArray | tuple[float, float, float],
+        kpoint_ind: int,
+        energy: float,
+    ) -> dict[QTBMContact, float]:
+        r"""Checks the relative boundary spill-over residual for each contact.
 
-            comm.block.bcast(out, root=contact.root_rank)
+        Reassembles the bare system matrix if needed (when
+        ``not self.low_rank_obc``) and evaluates the open-boundary
+        Schrödinger residual on each contact's boundary orbitals:
 
-            eig_reflected[contact.name] = out
+        $$
+        \varepsilon_{\text{rel}} =
+        \frac{\lVert (M \psi)_c + M_{01} \psi_{\text{cont}} \rVert_F}
+             {\max(\lVert (M \psi)_c \rVert_F, \lVert M_{01} \psi_{\text{cont}} \rVert_F)}
+        $$
 
-        eig_tot = xp.concatenate(
-            [eig_reflected[contact.name] for contact in self.device.contacts]
-        )
+        Reductions are performed per contact over ``contact.comm``, and a
+        ``RuntimeWarning`` is emitted on ``contact.comm.rank == 0`` whenever
+        the relative error exceeds ``self.config.qtbm.spillover_error_threshold``.
 
-        if self.system_matrix_is_real:
-            phi = xp.ascontiguousarray(phi)
-            phi = phi.view(xp.complex128)
-            phi = xp.asfortranarray(phi)
+        Parameters
+        ----------
+        phi : NDArray
+            Local rows of the wavefunction solution matrix.
+        local_energy_ind : int
+            Energy index in the local energy batch.
+        obc_results : dict[QTBMContact, OBCResult]
+            Dictionary of OBC results for contacts present on this rank.
+        kpoint : NDArray | tuple[float, float, float]
+            The k-point for the current calculation.
+        kpoint_ind : int
+            Index of the current k-point.
+        energy : float
+            Energy value (in eV) of the current point.
 
-        # NOTE: xp.split returns views, so this does not copy the data.
-        phi_injected, phi_reflected = xp.split(phi, [total_num_injected], axis=1)
+        Returns
+        -------
+        dict[QTBMContact, float]
+            Relative spill-over error for each contact present on this rank.
 
-        all_reflected = comm.block.all_gather_v(phi_reflected, axis=0)
-        all_injected = comm.block.all_gather_v(phi_injected, axis=0)
+        """
+        with profiler.profile_range(
+            "QTBM: Check spillover error", level="debug", comm=comm.block
+        ):
+            if not self.low_rank_obc:
+                self.bare_system_matrix.allocate_data()
+                self._assemble_bare_system_matrix(kpoint, energy)
 
-        phi_injected += phi_reflected @ xp.linalg.solve(
-            xp.diag(eig_tot) - phi_inv_tot @ all_reflected,
-            phi_inv_tot @ all_injected,
-        )
+            bare_system_matrix = self.bare_system_matrix.expand_symmetry()
+            self.bare_system_matrix.free_data()
 
-        return phi_injected
+            injection_slices = self._get_injection_slices(obc_results, local_energy_ind)
+            energy_obc_results = {
+                contact: obc_result[local_energy_ind]
+                for contact, obc_result in obc_results.items()
+            }
+
+            phi_full = comm.block.all_gather_v(phi, axis=0)
+            threshold = self.config.qtbm.spillover_error_threshold
+
+            spillover_errors: dict[QTBMContact, float] = {}
+            for contact, obc_result in energy_obc_results.items():
+                m_contact_local = bare_system_matrix.get_tile(
+                    row_ind=contact.local_orbital_indices,
+                )
+                m_phi_local = self._spmm(m_contact_local, phi_full)
+
+                phi_cont = self._compute_contact_wavefunction(
+                    contact=contact,
+                    obc_result=obc_result,
+                    phi_contact=phi_full[contact.orbital_indices, :],
+                    injection_slice=injection_slices[contact],
+                )
+                spillover_full = (
+                    contact.get_coupling_matrix(
+                        matrix=bare_system_matrix,
+                        kpoint=kpoint,
+                    )
+                    @ phi_cont
+                )
+                spillover_local = spillover_full[contact.local_contact_positions, :]
+
+                residual_local = m_phi_local + spillover_local
+
+                local_norms_sq = xp.array(
+                    [
+                        xp.sum(xp.abs(residual_local) ** 2),
+                        xp.sum(xp.abs(m_phi_local) ** 2),
+                        xp.sum(xp.abs(spillover_local) ** 2),
+                    ],
+                    dtype=xp.float64,
+                )
+                global_norms_sq = xp.zeros_like(local_norms_sq)
+                contact.comm.all_reduce(local_norms_sq, global_norms_sq, op="sum")
+
+                abs_error = xp.sqrt(global_norms_sq[0])
+                denom = xp.sqrt(xp.maximum(global_norms_sq[1], global_norms_sq[2]))
+                rel_error = float(abs_error / denom) if denom > 0 else 0.0
+                spillover_errors[contact] = rel_error
+
+                if contact.comm.rank == 0 and rel_error > threshold:
+                    warnings.warn(
+                        f"High spill-over relative error for contact '{contact.name}' "
+                        f"at k-point {kpoint_ind}, energy {float(energy):.6g} eV: "
+                        f"{rel_error:.3e} (threshold: {threshold:.3e}).",
+                        RuntimeWarning,
+                    )
+
+            return spillover_errors
 
     def _compute_transmissions(
         self,
@@ -985,22 +1224,7 @@ class QTBM(TransportSolver):
         # For now allgather it.
         phi = comm.block.all_gather_v(phi, axis=0)
 
-        if overlap_matrix.dtype == xp.complex128:
-            phi_ortho = overlap_matrix @ phi
-        elif overlap_matrix.dtype == xp.float64:
-            tmp = phi.copy()
-
-            # Convert to real with twice the number of columns
-            tmp = xp.ascontiguousarray(tmp)
-            tmp = tmp.view(xp.float64)
-            tmp = xp.asfortranarray(tmp)
-
-            phi_ortho = overlap_matrix @ tmp
-
-            # Convert back to complex
-            phi_ortho = xp.ascontiguousarray(phi_ortho)
-            phi_ortho = phi_ortho.view(xp.complex128)
-            phi_ortho = xp.asfortranarray(phi_ortho)
+        phi_ortho = self._spmm(overlap_matrix, phi)
 
         # Account for the spill over from the contacts
         # i.e. since it assumed that matrices are infinite.
@@ -1009,33 +1233,12 @@ class QTBM(TransportSolver):
             orbital_indices = contact.orbital_indices
             local_orbital_indices = contact.local_orbital_indices
 
-            phi_cont = xp.zeros(
-                (orbital_indices.shape[0], phi.shape[1]), dtype=xp.complex128
+            phi_cont = self._compute_contact_wavefunction(
+                contact=contact,
+                obc_result=obc_result,
+                phi_contact=phi[orbital_indices, :],
+                injection_slice=injection_slices[contact],
             )
-            phi_cont[:, injection_slices[contact]] = obc_result.b_injected
-
-            if self.low_rank_obc:
-                phi_cont += obc_result.phi_reflected @ (
-                    xp.diag(1 / obc_result.eig_reflected)
-                    @ (obc_result.phi_inv_reflected @ phi[orbital_indices, :])
-                )
-
-            else:
-                ny, nz = contact.transverse_repetition_grid
-                indices_y = -xp.arange(ny)[:, None] + xp.arange(ny)[None, :]
-                indices_z = -xp.arange(nz)[:, None] + xp.arange(nz)[None, :]
-
-                indices_y = xp.kron(indices_y, xp.ones((nz, nz)))
-                indices_z = xp.tile(indices_z, (ny, ny))
-
-                # This upscales the block matrix if the contact
-                # has periodicity in the transverse directions
-                for key, value in obc_result.bloch_k.items():
-                    phi_cont += kron_matmul(
-                        xp.exp(-1j * key[0] * indices_y - 1j * key[1] * indices_z),
-                        value,
-                        phi[orbital_indices, :],
-                    )
 
             # Add the spill over from the overlap
             spillover = (
@@ -1049,7 +1252,7 @@ class QTBM(TransportSolver):
                 contact.local_contact_positions, :
             ]
 
-        # Conjugate of the orthongonalized wavefunction
+        # Conjugate of the orthogonalized wavefunction
         xp.conjugate(phi_ortho, out=phi_ortho)
 
         # Compute the DOS for every injected wavefunction
@@ -1078,11 +1281,8 @@ class QTBM(TransportSolver):
                     kpoint_ind, :, global_energy_ind
                 ] = tmp
 
-        # TODO: bring back the spill over error.
-
         self.bare_system_matrix.free_data()
 
-    @profiler.profile("QTBM: Compute observables", level="default", comm=comm.block)
     def _compute_observables(
         self,
         phi: NDArray,
@@ -1117,42 +1317,36 @@ class QTBM(TransportSolver):
             Index of the current k-point being processed.
 
         """
+        with profiler.profile_range(
+            "QTBM: Compute observables", level="default", comm=comm.block
+        ):
+            injection_slices = self._get_injection_slices(obc_results, local_energy_ind)
 
-        num_injected, __ = self._get_obc_result_info(obc_results, local_energy_ind)
-        offsets_injected = np.hstack((0, np.cumsum(num_injected)))
+            energy_obc_results = {
+                contact: obc_result[local_energy_ind]
+                for contact, obc_result in obc_results.items()
+            }
 
-        injection_slices = {}
+            # Compute transmissions for all the possible contact couples
+            if self.config.outputs.transmission:
+                self._compute_transmissions(
+                    phi,
+                    injection_slices,
+                    global_energy_ind,
+                    energy_obc_results,
+                    kpoint_ind,
+                )
 
-        for i, contact in enumerate(self.device.contacts):
-            injection_slices[contact] = slice(
-                offsets_injected[i], offsets_injected[i + 1]
-            )
-
-        energy_obc_results = {
-            contact: obc_result[local_energy_ind]
-            for contact, obc_result in obc_results.items()
-        }
-
-        # Compute transmissions for all the possible contact couples
-        if self.config.outputs.transmission:
-            self._compute_transmissions(
-                phi,
-                injection_slices,
-                global_energy_ind,
-                energy_obc_results,
-                kpoint_ind,
-            )
-
-        # Compute the DOS
-        if self.config.outputs.qtbm_electron_ldos:
-            self._compute_ldos(
-                phi,
-                injection_slices,
-                global_energy_ind,
-                energy_obc_results,
-                kpoint,
-                kpoint_ind,
-            )
+            # Compute the DOS
+            if self.config.outputs.qtbm_electron_ldos:
+                self._compute_ldos(
+                    phi,
+                    injection_slices,
+                    global_energy_ind,
+                    energy_obc_results,
+                    kpoint,
+                    kpoint_ind,
+                )
 
     def _compute_current(self):
         """Computes the electron current from the transmission data."""
@@ -1441,6 +1635,8 @@ class QTBM(TransportSolver):
                             # NOTE: We should not syncronize after this
                             # point through the stack comm as not all
                             # ranks continue here.
+                            self.bare_system_matrix.free_data()
+                            del bare_system_matrix
                             continue
 
                         if not self.low_rank_obc:
@@ -1461,6 +1657,10 @@ class QTBM(TransportSolver):
                                 obc_results=obc_results,
                                 energy_ind=energy_ind,
                             )
+
+                        # Free unsymmetrized bare matrix before the linear
+                        # solve to minimize peak memory usage.
+                        del bare_system_matrix
 
                         system_matrix = (
                             self.system_matrix
@@ -1491,7 +1691,19 @@ class QTBM(TransportSolver):
                         if not self.low_rank_obc:
                             self.system_matrix.free_data()
 
-                        # Input
+                        if self.config.qtbm.check_spillover_error:
+                            self._check_spillover_error(
+                                phi=phi,
+                                local_energy_ind=energy_ind,
+                                obc_results=obc_results,
+                                kpoint=kpoint,
+                                kpoint_ind=kpoint_ind,
+                                energy=energy,
+                            )
+                        elif self.low_rank_obc:
+                            self.bare_system_matrix.free_data()
+
+                        # Compute transport observables
                         self._compute_observables(
                             phi,
                             energy_ind,

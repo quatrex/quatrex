@@ -179,6 +179,27 @@ class QTBMConfig(BaseModel):
     """Whether to output atomic-resolved observables instead of
     orbital-resolved observables"""
 
+    check_spillover_error: bool = True
+    """Whether to compute the contact boundary spill-over residual error
+    after solving for the wavefunction and emit a warning when it
+    exceeds [`spillover_error_threshold`](#spillover_error_threshold).
+
+    """
+
+    spillover_error_threshold: PositiveFloat = 1e-6
+    r"""Relative error threshold above which a warning is issued when
+    [`check_spillover_error`](#check_spillover_error) is `True`.
+
+    The relative spill-over error for each contact is defined as
+
+    $$
+    \varepsilon_{\text{rel}} =
+    \frac{\lVert (M \psi)_c + M_{01} \psi_{\text{cont}} \rVert_F}
+         {\max(\lVert (M \psi)_c \rVert_F, \lVert M_{01} \psi_{\text{cont}} \rVert_F)}
+    $$
+
+    """
+
 
 class SCBAConfig(BaseModel):
     """Parameters for the self-consistent Born approximation (SCBA)

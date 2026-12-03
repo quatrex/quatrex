@@ -30,7 +30,7 @@ directory.
     Some preliminary procedures for constructing these input files are
     described in the [input data section](../user_guide/input_data.md).
 
-{{ mol3d("../assets/structures/carbon-chain.xyz") }}
+{{ mol3d("assets/structures/carbon-chain.xyz") }}
 
 Besides electronic structure data, `quatrex` requires a configuration
 file in [TOML format](https://toml.io/en/) that specifies the simulation

@@ -1,0 +1,7 @@
+nav:
+  - index.md
+  - cnt.md
+  # These two examples are not ready yet, so they are commented out for
+  # now.
+  # - mos2.md
+  # - silicon.md

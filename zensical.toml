@@ -16,229 +16,6 @@ extra_javascript = [
 
 extra_css = ["stylesheets/custom.css"]
 
-nav = [
-    { "Home" = "index.md" },
-    { "Getting Started" = [
-        "getting_started/what_is_quatrex.md",
-        "getting_started/installation.md",
-        "getting_started/first_simulation.md",
-    ] },
-    { "User Guide" = [
-        { "Running Transport Simulations" = [
-            "user_guide/index.md",
-            "user_guide/input_data.md",
-            { "Command Line Interface" = "user_guide/cli.md" },
-            { "Simulation Parameters" = [
-                "user_guide/parameters/index.md",
-                { "quatrex" = "user_guide/parameters/quatrex.md" },
-                { "Device" = "user_guide/parameters/device.md" },
-                { "Contact" = "user_guide/parameters/contact.md" },
-                { "SCSP" = "user_guide/parameters/scsp.md" },
-                { "Electrostatics" = "user_guide/parameters/electrostatics.md" },
-                { "SCBA" = "user_guide/parameters/scba.md" },
-                { "QTBM" = "user_guide/parameters/qtbm.md" },
-                { "Solver" = "user_guide/parameters/solver.md" },
-                { "Output" = "user_guide/parameters/output.md" },
-                { "Subsystems" = [
-                    { "Electron" = "user_guide/parameters/electron.md" },
-                    { "Coulomb Screening" = "user_guide/parameters/coulomb_screening.md" },
-                    { "Phonon" = "user_guide/parameters/phonon.md" },
-                    { "Photon" = "user_guide/parameters/photon.md" },
-                ] },
-                { "Boundary Conditions" = [
-                    { "OBC" = "user_guide/parameters/obc.md" },
-                    { "Lyapunov" = "user_guide/parameters/lyapunov.md" },
-                    { "Memoizer" = "user_guide/parameters/memoizer.md" },
-                ] },
-                { "Device Geometry" = [
-                    { "Geometry" = "user_guide/parameters/geometry.md" },
-                    { "Region" = "user_guide/parameters/region.md" },
-                    { "Shapes" = [
-                        { "Box" = "user_guide/parameters/box.md" },
-                        { "Cylinder" = "user_guide/parameters/cylinder.md" },
-                        { "Rectangle" = "user_guide/parameters/rectangle.md" },
-                        { "Tube" = "user_guide/parameters/tube.md" },
-                        { "Union" = "user_guide/parameters/shape_union.md" },
-                        { "Difference" = "user_guide/parameters/shape_difference.md" },
-                    ] },
-                    { "Volume Properties" = "user_guide/parameters/volume_properties.md" },
-                    { "Surface Properties" = "user_guide/parameters/surface_properties.md" },
-                ] },
-                { "Performance" = [
-                    { "Compute" = "user_guide/parameters/compute.md" },
-                    { "Convolve" = "user_guide/parameters/convolve.md" },
-                    { "NEVP" = "user_guide/parameters/nevp.md" },
-                    { "Lyapunov Compute" = "user_guide/parameters/lyapunov_compute.md" },
-                    { "Band Edge" = "user_guide/parameters/band_edge.md" },
-                    { "Comm" = "user_guide/parameters/comm.md" },
-                ] },
-            ] },
-            "user_guide/simulation_output.md",
-        ] },
-        { "Examples" = [
-            "user_guide/examples/index.md",
-            "user_guide/examples/cnt.md",
-            # TODO: The examples below are currently commented out
-            # because they are not yet ready for public release. Once
-            # they are ready, we can uncomment them.
-            # "user_guide/examples/mos2.md",
-            # "user_guide/examples/silicon.md",
-        ] },
-        { "Methodology" = [
-            "user_guide/methodology/index.md",
-            { "Atomistic Quantum Transport" = "user_guide/methodology/quantum_transport.md" },
-            { "Boundary Conditions" = [
-                { "Open Boundary Conditions" = "user_guide/methodology/obc.md" },
-                { "Polynomial Eigenvalue Problem" = "user_guide/methodology/nevp.md" },
-                { "Lyapunov Problem" = "user_guide/methodology/lyapunov.md" },
-            ] },
-            { "Quantum Transmitting Boundary Method" = "user_guide/methodology/qtbm.md" },
-            { "Non-Equilibrium Green's Functions" = "user_guide/methodology/negf.md" },
-            { "Electrostatics" = "user_guide/methodology/electrostatics.md" },
-        ] },
-    ] },
-    { "Contributing" = "contributing.md" },
-    # TODO: This is a temporary solution while Zensical is currently
-    # reworking the automatic generation of navs. Once that is released,
-    # we can switch to an automatically generated API reference nav.
-    { "API Reference" = [
-        { "Overview" = "api/index.md" },
-        { "qttools" = [
-            "api/qttools/index.md",
-            { "boundary_conditions" = [
-                "api/qttools/boundary_conditions/index.md",
-                { "lyapunov" = [
-                    "api/qttools/boundary_conditions/lyapunov/index.md",
-                    "api/qttools/boundary_conditions/lyapunov/lyapunov.md",
-                    "api/qttools/boundary_conditions/lyapunov/doubling.md",
-                    "api/qttools/boundary_conditions/lyapunov/spectral.md",
-                ] },
-                { "obc" = [
-                    "api/qttools/boundary_conditions/obc/index.md",
-                    "api/qttools/boundary_conditions/obc/obc.md",
-                    "api/qttools/boundary_conditions/obc/sancho_rubio.md",
-                    "api/qttools/boundary_conditions/obc/spectral.md",
-                ] },
-                "api/qttools/boundary_conditions/boundary_system.md",
-                "api/qttools/boundary_conditions/system_reduction.md",
-            ] },
-            { "comm" = [
-                "api/qttools/comm/index.md",
-                "api/qttools/comm/comm.md",
-            ] },
-            { "datastructures" = [
-                "api/qttools/datastructures/index.md",
-                "api/qttools/datastructures/dsdbsparse.md",
-                "api/qttools/datastructures/dsdbcoo.md",
-                "api/qttools/datastructures/dsdbcsr.md",
-                "api/qttools/datastructures/routines.md",
-            ] },
-            { "fft" = [
-                "api/qttools/fft/index.md",
-                "api/qttools/fft/ffts.md",
-                "api/qttools/fft/convolve.md",
-            ] },
-            { "greens_function_solver" = [
-                "api/qttools/greens_function_solver/index.md",
-                "api/qttools/greens_function_solver/solver.md",
-                "api/qttools/greens_function_solver/rgf.md",
-                "api/qttools/greens_function_solver/rgf_dist.md",
-                "api/qttools/greens_function_solver/_serinv.md",
-                "api/qttools/greens_function_solver/inv.md",
-            ] },
-            { "nevp" = [
-                "api/qttools/nevp/index.md",
-                "api/qttools/nevp/nevp.md",
-                "api/qttools/nevp/beyn.md",
-                "api/qttools/nevp/full.md",
-            ] },
-            { "profiling" = [
-                "api/qttools/profiling/index.md",
-                "api/qttools/profiling/profiler.md",
-            ] },
-            { "toeplitz" = [
-                "api/qttools/toeplitz/index.md",
-                "api/qttools/toeplitz/toeplitz.md",
-            ] },
-            { "utils" = [
-                "api/qttools/utils/index.md",
-                "api/qttools/utils/solvers_utils.md",
-                "api/qttools/utils/gpu_utils.md",
-                "api/qttools/utils/hdf5_utils.md",
-                "api/qttools/utils/mpi_utils.md",
-                "api/qttools/utils/sparse_utils.md",
-                "api/qttools/utils/inplace_utils.md",
-                "api/qttools/utils/stack_utils.md",
-            ] },
-            { "wave_function_solver" = [
-                "api/qttools/wave_function_solver/index.md",
-                "api/qttools/wave_function_solver/superlu.md",
-                "api/qttools/wave_function_solver/cudss.md",
-                "api/qttools/wave_function_solver/mumps.md",
-                "api/qttools/wave_function_solver/solver.md",
-            ] },
-
-        ] },
-        { "quatrex" = [
-            "api/quatrex/index.md",
-            { "bandstructure" = [
-                "api/quatrex/bandstructure/index.md",
-                "api/quatrex/bandstructure/contact.md",
-                "api/quatrex/bandstructure/band_edges.md",
-            ] },
-            { "core" = [
-                "api/quatrex/core/index.md",
-                "api/quatrex/core/scba.md",
-                "api/quatrex/core/qtbm.md",
-                "api/quatrex/core/observables.md",
-                "api/quatrex/core/utils.md",
-                "api/quatrex/core/constants.md",
-                "api/quatrex/core/sse.md",
-                "api/quatrex/core/statistics.md",
-                "api/quatrex/core/subsystem.md",
-            ] },
-            { "coulomb_screening" = [
-                "api/quatrex/coulomb_screening/index.md",
-                "api/quatrex/coulomb_screening/solver.md",
-                "api/quatrex/coulomb_screening/polarization.md",
-            ] },
-            { "device" = [
-                "api/quatrex/device/index.md",
-                "api/quatrex/device/device.md",
-                "api/quatrex/device/inputs.md",
-                "api/quatrex/device/contact.md",
-            ] },
-            { "electron" = [
-                "api/quatrex/electron/index.md",
-                "api/quatrex/electron/sse_photon.md",
-                "api/quatrex/electron/solver.md",
-                "api/quatrex/electron/sse_coulomb_screening.md",
-                "api/quatrex/electron/sse_fock.md",
-                "api/quatrex/electron/sse_phonon.md",
-            ] },
-            { "grid" = [
-                "api/quatrex/grid/index.md",
-                "api/quatrex/grid/energies.md",
-                "api/quatrex/grid/kpoints.md",
-            ] },
-            { "phonon" = [
-                "api/quatrex/phonon/index.md",
-                "api/quatrex/phonon/polarization.md",
-                "api/quatrex/phonon/solver.md",
-            ] },
-            { "photon" = [
-                "api/quatrex/photon/index.md",
-                "api/quatrex/photon/solver.md",
-                "api/quatrex/photon/polarization.md",
-            ] },
-            { "post_processing" = [
-                "api/quatrex/post_processing/index.md",
-                "api/quatrex/post_processing/plot_ldos.md",
-            ] },
-        ] },
-    ] },
-]
-
     [project.extra.version]
     provider = "mike"
 
@@ -282,7 +59,6 @@ nav = [
         toggle.icon = "lucide/moon"
         toggle.name = "Switch to system preference"
 
-
     [project.markdown_extensions.abbr]
     [project.markdown_extensions.admonition]
     [project.markdown_extensions.attr_list]
@@ -321,10 +97,26 @@ nav = [
     [project.markdown_extensions.pymdownx.tilde]
     [project.markdown_extensions.pymdownx.snippets]
     check_paths = true
-    [project.markdown_extensions.zensical.extensions.macros]
+    [project.plugins.macros]
     module_name = "docs/scripts/macros"
     [project.markdown_extensions.pymdownx.blocks.caption]
 
+    # This plugin handles all the navigation stuff, so the nav layout
+    # can be generated programmatically for the parameters. There is a
+    # small .nav.yml file in each folder that is used to generate the
+    # navigation for that subsection.
+    [project.plugins.awesome-nav]
+
+    # Navigation for the API docs is generated from the source code, so
+    # we don't need to specify it here.
+    [project.plugins.api-autonav]
+    modules = ["src/qttools", "src/quatrex"]
+    api_root_uri = "api"
+
+    # Since API is not generated "manually", inject API page taks using
+    # the meta plugin.
+    [project.plugins.meta]
+    [project.plugins.tags]
 
     [project.plugins.mkdocstrings.handlers.python]
     inventories = [

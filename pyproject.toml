@@ -62,7 +62,13 @@ dependencies = [
         "ipykernel",
         "ipympl",
     ]
-    docs = ["zensical", "mkdocstrings-python", "griffe", "griffe-pydantic", "tabulate"]
+    docs = [
+        "zensical>=0.1.4",
+        "mkdocstrings-python",
+        "griffe",
+        "griffe-pydantic",
+        "tabulate",
+    ]
     gpu = ["cupy>=14.1.0"]
 
     [project.urls]
@@ -163,7 +169,7 @@ platforms = ["linux-64"]
 
 # --- Documentation features -------------------------------------------
 [tool.pixi.feature.docs.pypi-dependencies]
-zensical = "*"
+zensical = ">=0.1.4"
 mkdocstrings-python = "*"
 griffe = "*"
 griffe-pydantic = "*"
@@ -226,7 +232,6 @@ description = "Lint the code with ruff."
 [tool.pixi.tasks.docs]
 cmd = """
 rm -rf docs/api/quatrex && rm -rf docs/api/qttools && rm -rf docs/user_guide/parameters \
-&& python docs/scripts/generate_api_pages.py \
 && python docs/scripts/generate_parameter_docs.py \
 && zensical
 """

@@ -1,0 +1,9 @@
+nav:
+  - Running Simulations:
+      - index.md
+      - input_data.md
+      - Command Line Interface: cli.md
+      - Simulation Parameters: parameters
+      - simulation_output.md
+  - Examples: examples
+  - Methodology: methodology

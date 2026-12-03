@@ -102,13 +102,15 @@ def scatter_add_scaled_obc(
 
 
 @nb.njit(parallel=True)
-def _add_bond_resolved_current_csr(indptr, indices, current, system_matrix, phi, alpha):
+def _add_bond_resolved_current_csr(
+    indptr, indices, current, system_matrix, phi, row_offset, alpha
+):
     N = indptr.shape[0] - 1
     m = phi.shape[1]
 
     for i in nb.prange(N):
+        row = i + row_offset
         for j in range(indptr[i], indptr[i + 1]):
-            row = i
             col = indices[j]
             system_matrix_ab = system_matrix[j]
             current_ab = current[j]
@@ -119,18 +121,20 @@ def _add_bond_resolved_current_csr(indptr, indices, current, system_matrix, phi,
                 phi_a = phi[row, k]
                 phi_b = phi[col, k]
 
-                out += phi_a.conjugate() * phi_b * system_matrix_ab
+                out += phi_a.conjugate() * phi_b
 
-            current[j] = current_ab + (alpha * out).imag
+            current[j] = current_ab + (alpha * (out * system_matrix_ab)).imag
 
 
 @nb.njit(parallel=True)
-def _add_bond_resolved_current_coo(rows, cols, current, system_matrix, phi, alpha):
+def _add_bond_resolved_current_coo(
+    rows, cols, current, system_matrix, phi, row_offset, alpha
+):
     nnz = rows.shape[0]
     m = phi.shape[1]
 
     for i in nb.prange(nnz):
-        row = rows[i]
+        row = rows[i] + row_offset
         col = cols[i]
         system_matrix_ab = system_matrix[i]
         current_ab = current[i]
@@ -141,15 +145,16 @@ def _add_bond_resolved_current_coo(rows, cols, current, system_matrix, phi, alph
             phi_a = phi[row, j]
             phi_b = phi[col, j]
 
-            out += phi_a.conjugate() * phi_b * system_matrix_ab
+            out += phi_a.conjugate() * phi_b
 
-        current[i] = current_ab + (alpha * out).imag
+        current[i] = current_ab + (alpha * (out * system_matrix_ab)).imag
 
 
 def add_bond_resolved_current(
     current: NDArray,
     system_matrix: sparse.csr_matrix | sparse.coo_matrix,
     phi: NDArray,
+    row_offset: int = 0,
     alpha: float | complex = 1.0,
 ) -> None:
     r"""Add contribution for the bond resolved current.
@@ -162,6 +167,8 @@ def add_bond_resolved_current(
         The system matrix in either CSR or COO format.
     phi : NDArray
         The wavefunction array.
+    row_offset : int, optional
+        Global row offset for the local `system_matrix` rows in `phi`.
     alpha : float | complex, optional
         The scalar multiplier for the contribution before adding it to `current`.
 
@@ -171,26 +178,44 @@ def add_bond_resolved_current(
         isinstance(system_matrix, sparse.csr_matrix)
         or isinstance(system_matrix, sparse.coo_matrix)
     ):
-        raise TypeError("system_matrix must be a cupyx sparse matrix (csr or coo).")
+        raise TypeError("system_matrix must be a scipy sparse matrix (csr or coo).")
 
     if len(current) != system_matrix.nnz:
         raise ValueError(
             "current and system_matrix must have the same number of non-zero elements."
         )
 
-    if phi.shape[0] != system_matrix.shape[0]:
+    if phi.shape[0] != system_matrix.shape[1]:
         raise ValueError(
-            "phi must have the same number of rows as the system_matrix shape."
+            "phi must have the same number of rows as the system_matrix columns."
         )
 
-    if isinstance(system_matrix, sparse.csr_matrix):
+    if isinstance(alpha, (complex, np.complexfloating)):
+        alpha = complex(alpha)
+    elif isinstance(alpha, (int, float, np.integer, np.floating)):
+        alpha = float(alpha)
+    else:
+        raise TypeError(
+            f"Unsupported type for alpha: {type(alpha)}. Must be float or complex."
+        )
 
+    if phi.dtype != np.complex128:
+        raise TypeError("phi must be of type complex128.")
+
+    if current.dtype != np.float64:
+        raise TypeError("current must be of type float64.")
+
+    if system_matrix.nnz == 0 or phi.shape[1] == 0 or alpha == 0:
+        return
+
+    if isinstance(system_matrix, sparse.csr_matrix):
         _add_bond_resolved_current_csr(
             system_matrix.indptr,
             system_matrix.indices,
             current,
             system_matrix.data,
             phi,
+            int(row_offset),
             alpha,
         )
 
@@ -201,5 +226,6 @@ def add_bond_resolved_current(
             current,
             system_matrix.data,
             phi,
+            int(row_offset),
             alpha,
         )

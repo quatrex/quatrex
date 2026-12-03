@@ -200,9 +200,6 @@ class QTBMConfig(BaseModel):
 
     """
 
-    full_current: bool = False
-    """Whether to compute the bond resolved transmission/current between neighbor atoms"""
-
 
 class SCBAConfig(BaseModel):
     """Parameters for the self-consistent Born approximation (SCBA)
@@ -1740,6 +1737,14 @@ class OutputConfig(BaseModel):
 
     """
 
+    bond_currents: bool = False
+    """Whether to compute and save the orbital-resolved bond current matrix.
+
+    !!! note
+        This is only used with the `"wf"` formalism.
+
+    """
+
     profiling_path: Path | None = None
     """The file to save the timing results to.
 
@@ -2424,6 +2429,20 @@ class PreProcessConfig(BaseModel):
     """
 
 
+class PostProcessConfig(BaseModel):
+    """Top-level configuration for all post-processing options."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # --- Post-processing options --------------------------------------
+    combine_bond_currents: bool = True
+    """Whether to combine and unsymmetrize distributed bond current
+    matrices (`orbital_current_matrix_<rank>.npz`) into a single
+    `orbital_current_matrix.npz` file when bond currents were computed.
+
+    """
+
+
 class QuatrexConfig(BaseModel):
     """Top-level simulation configuration."""
 
@@ -2500,6 +2519,10 @@ class QuatrexConfig(BaseModel):
     # --- Pre-processing options ---------------------------------------
     pre_process: PreProcessConfig = PreProcessConfig()
     """Parameters for the pre-processing options."""
+
+    # --- Post-processing options --------------------------------------
+    post_process: PostProcessConfig = PostProcessConfig()
+    """Parameters for the post-processing options."""
 
     @model_validator(mode="after")
     def resolve_config_path(self) -> Self:

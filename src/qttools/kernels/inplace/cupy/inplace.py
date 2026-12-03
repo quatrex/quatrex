@@ -3,6 +3,7 @@
 """Includes our CUDA inplace kernels."""
 
 import cupy as cp
+import numpy as np
 from cupyx.scipy import sparse
 
 from qttools import NDArray
@@ -143,6 +144,8 @@ def add_bond_resolved_current(
         The system matrix in either CSR or COO format.
     phi : NDArray
         The wavefunction array.
+    row_offset : int, optional
+        Global row offset for the local `system_matrix` rows in `phi`.
     alpha : float | complex, optional
         The scalar multiplier for the contribution before adding it to `current`.
 
@@ -161,12 +164,14 @@ def add_bond_resolved_current(
 
     if phi.shape[0] != system_matrix.shape[1]:
         raise ValueError(
-            "phi must have the same number of rows as the system_matrix shape."
+            "phi must have the same number of rows as the system_matrix columns."
         )
 
-    if isinstance(alpha, complex):
+    if isinstance(alpha, (complex, np.complexfloating, cp.complexfloating)):
         alpha = cp.complex128(alpha)
-    elif isinstance(alpha, float):
+    elif isinstance(
+        alpha, (int, float, np.integer, np.floating, cp.integer, cp.floating)
+    ):
         alpha = cp.float64(alpha)
     else:
         raise TypeError(
@@ -179,7 +184,14 @@ def add_bond_resolved_current(
     if current.dtype != cp.float64:
         raise TypeError("current must be of type float64.")
 
+    if system_matrix.nnz == 0 or phi.shape[1] == 0 or alpha == 0:
+        return
+
     if isinstance(system_matrix, sparse.csr_matrix):
+        if system_matrix.indptr.dtype != system_matrix.indices.dtype:
+            raise TypeError(
+                "system_matrix.indptr and system_matrix.indices must have the same dtype."
+            )
         index_type = system_matrix.indices.dtype.type
         blocks_per_grid = (
             system_matrix.shape[0] + (THREADS_PER_BLOCK - 1)
@@ -193,7 +205,6 @@ def add_bond_resolved_current(
                 system_matrix.indices,
                 current,
                 system_matrix.data,
-                index_type(system_matrix.nnz),
                 index_type(system_matrix.shape[0]),
                 phi,
                 index_type(phi.shape[1]),
@@ -205,6 +216,10 @@ def add_bond_resolved_current(
         )
 
     elif isinstance(system_matrix, sparse.coo_matrix):
+        if system_matrix.row.dtype != system_matrix.col.dtype:
+            raise TypeError(
+                "system_matrix.row and system_matrix.col must have the same dtype."
+            )
         index_type = system_matrix.row.dtype.type
         blocks_per_grid = (
             system_matrix.nnz + (THREADS_PER_BLOCK - 1)
@@ -218,7 +233,6 @@ def add_bond_resolved_current(
                 current,
                 system_matrix.data,
                 index_type(system_matrix.nnz),
-                index_type(system_matrix.shape[0]),
                 phi,
                 index_type(phi.shape[1]),
                 index_type(phi.strides[0] // phi.itemsize),

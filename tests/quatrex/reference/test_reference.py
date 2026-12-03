@@ -23,9 +23,25 @@ def _verify_outputs(
     # NOTE: We loop through all output files without asserting immediately. This
     # allows us to report all mismatches at once, rather than stopping at the
     # first failure.
-    for output_file in output_dir.glob("*.npy"):
+    # Verify that both directories contain the same set of .npy and .npz files.
+    for ext in ("*.npy", "*.npz"):
+        ref_files = {p.name for p in reference_output_dir.glob(ext)}
+        out_files = {p.name for p in output_dir.glob(ext)}
+        if ref_files != out_files:
+            missing = sorted(ref_files - out_files)
+            extra = sorted(out_files - ref_files)
+            if missing:
+                print(f"Missing output files ({ext}): {missing}")
+            if extra:
+                print(f"Unexpected output files ({ext}): {extra}")
+            test_failed = True
 
-        reference = np.load(reference_output_dir / output_file.name)
+    for output_file in sorted(output_dir.glob("*.npy")):
+        reference_file = reference_output_dir / output_file.name
+        if not reference_file.exists():
+            continue
+
+        reference = np.load(reference_file)
         test = np.load(output_file)
         shape_match = reference.shape == test.shape
         if not shape_match:
@@ -44,21 +60,43 @@ def _verify_outputs(
 
         test_failed |= not shape_match or not value_match
 
-    for output_file in output_dir.glob("*.npz"):
-        reference = sp.load_npz(reference_output_dir / output_file.name).tocoo()
-        test = sp.load_npz(output_file).tocoo()
+    for output_file in sorted(output_dir.glob("*.npz")):
+        reference_file = reference_output_dir / output_file.name
+        if not reference_file.exists():
+            continue
+
+        reference = sp.load_npz(reference_file).tocsr()
+        reference.sort_indices()
+        reference = reference.tocoo()
+
+        test = sp.load_npz(output_file).tocsr()
+        test.sort_indices()
+        test = test.tocoo()
+
         shape_match = reference.shape == test.shape
         if not shape_match:
             print(
                 f"Shape mismatch for '{output_file.name}': {reference.shape} vs {test.shape}"
             )
 
-        value_match = (
-            np.allclose(reference.data, test.data, rtol=rtol, atol=atol, equal_nan=True)
-            & np.allclose(reference.row, test.row, rtol=rtol, atol=atol, equal_nan=True)
-            & np.allclose(reference.col, test.col, rtol=rtol, atol=atol, equal_nan=True)
+        nnz_match = reference.nnz == test.nnz
+        if not nnz_match:
+            print(
+                f"NNZ mismatch for '{output_file.name}': {reference.nnz} vs {test.nnz}"
+            )
+
+        index_match = (
+            nnz_match
+            and np.array_equal(reference.row, test.row)
+            and np.array_equal(reference.col, test.col)
         )
-        if not value_match:
+        if nnz_match and not index_match:
+            print(f"Sparsity pattern mismatch for '{output_file.name}'.")
+
+        value_match = index_match and np.allclose(
+            reference.data, test.data, rtol=rtol, atol=atol, equal_nan=True
+        )
+        if index_match and not value_match:
             print(f"Value mismatch for '{output_file.name}':")
             print(
                 f"    Relative error: {np.linalg.norm(reference.data - test.data) / np.linalg.norm(reference.data)}"

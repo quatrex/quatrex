@@ -27,14 +27,13 @@ jobs:
         run: git lfs pull --exclude="*.h5, *.npy, *.msh"
 
       - name: Set Up Pixi
-        uses: prefix-dev/setup-pixi@v0.10.0
+        uses: prefix-dev/setup-pixi@v0.11.3
         with:
           frozen: true
           activate-environment: docs
 
-      - name: Build API and Parameter Documentation
+      - name: Build Parameter Documentation
         run: |
-          python docs/scripts/generate_api_pages.py
           python docs/scripts/generate_parameter_docs.py
 
       - name: Configure git identity

@@ -282,19 +282,18 @@ class SingleBandDensityModel(DensityModel):
             The estimated charge neutrality level.
 
         """
-        charge_neutrality_level = (
-            self.rho_sign
-            * (
+        charge_neutrality_level = np.array(potential, dtype=float, copy=True)
+        nonzero = density != 0.0
+        if np.any(nonzero):
+            charge_neutrality_level[nonzero] += self.rho_sign[nonzero] * (
                 inverse_fermi_integral(
                     self.dim / 2 - 1,
-                    np.abs(density) / self.effective_dos,
+                    np.abs(density[nonzero]) / self.effective_dos,
                     method="approximate",
                 )
                 * k_B
                 * self.temperature
             )
-            + potential
-        )
         return charge_neutrality_level
 
     def density(self, potential: NDArray) -> NDArray:
@@ -338,7 +337,8 @@ class SingleBandDensityModel(DensityModel):
 
         """
         density_derivative = (
-            -self.effective_dos
+            -np.abs(self.rho_sign)
+            * self.effective_dos
             / (k_B * self.temperature)
             * fermi_integral(
                 # NOTE: The derivative of the Fermi integral of order n

@@ -5,7 +5,6 @@
 import os
 import warnings
 from dataclasses import dataclass, field
-from typing import Any
 
 import numpy as np
 from scipy.sparse import get_index_dtype
@@ -153,116 +152,66 @@ class QTBM(TransportSolver):
                         "Using real arithmetic for the solver.",
                         flush=True,
                     )
-            bare_system_matrix_type = "real_symmetric_indefinite"
+            bare_system_matrix_dtype = xp.float64
+            bare_system_matrix_property = "symmetric_indefinite"
 
         else:
-            bare_system_matrix_type = "complex_hermitian_indefinite"
+            bare_system_matrix_dtype = xp.complex128
+            bare_system_matrix_property = "hermitian_indefinite"
 
+        solver_name = self.config.electron.solver.direct_solver
         if self.low_rank_obc:
+            system_matrix_dtype = bare_system_matrix_dtype
+            system_matrix_property = bare_system_matrix_property
             system_matrix_view = bare_system_matrix_view
-            system_matrix_type = bare_system_matrix_type
+
+            solver_cls = wave_function_solver.resolve_solver_class(
+                solver_name, comm=comm.block
+            )
+            if "upper" not in solver_cls.valid_views:
+                if comm.rank == 0:
+                    print(
+                        f"Solver '{solver_cls.__name__}' does not support "
+                        "'upper' view; falling back to full-matrix LU solve "
+                        "for low-rank OBC.",
+                        flush=True,
+                    )
+                system_matrix_view = "full"
+                system_matrix_property = "general"
         else:
+            system_matrix_dtype = xp.complex128
+            system_matrix_property = "general"
             system_matrix_view = "full"
-            system_matrix_type = "complex_nonsymmetric"
 
-        self.system_matrix_is_real = "real" in system_matrix_type
+        self.system_matrix_is_real = system_matrix_dtype == xp.float64
 
-        self._solver, self._solver_runtime_config = self._configure_solver(
-            self.config.electron.solver.direct_solver,
-            matrix_type=system_matrix_type,
+        local_rows = (
+            int(self.device.row_offsets[comm.block.rank]),
+            int(self.device.row_offsets[comm.block.rank + 1]),
+        )
+        solver_options = (
+            {"petsc_options": self.config.electron.solver.petsc_options}
+            if self.config.electron.solver.petsc_options is not None
+            else None
+        )
+        self._solver = wave_function_solver.configure_solver(
+            solver_name=solver_name,
+            matrix_dtype=system_matrix_dtype,
+            matrix_property=system_matrix_property,
             matrix_view=system_matrix_view,
-            row_offsets=self.device.row_offsets,
-            petsc_options=self.config.electron.solver.petsc_options,
+            comm=comm.block,
+            local_rows=local_rows,
+            solver_options=solver_options,
         )
 
         self._allocate_bare_system_matrix(
-            np.float64 if "real" in bare_system_matrix_type else np.complex128
+            np.float64 if bare_system_matrix_dtype == xp.float64 else np.complex128
         )
         if not self.low_rank_obc:
             self._allocate_system_matrix(
-                np.float64 if "real" in system_matrix_type else np.complex128
+                np.float64 if self.system_matrix_is_real else np.complex128
             )
         free_mempool()
-
-    @staticmethod
-    def _configure_solver(
-        solver_name: str,
-        matrix_type: str,
-        matrix_view: str,
-        row_offsets: NDArray,
-        petsc_options: dict[str, Any] | None = None,
-    ) -> tuple[wave_function_solver.WFSolver, dict]:
-        """Configures the wavefunction solver based on the config.
-
-        Parameters
-        ----------
-        solver_name : str
-            The name of the solver to use for solving the linear system.
-        matrix_type : str
-            The type of the system matrix, describing properties like
-            symmetry and definiteness.
-        matrix_view : str
-            The view of the system matrix sparsity, indicating which
-            part of the matrix to use for symmetric matrices.
-        row_offsets : NDArray
-            The row offsets partitioning the system matrix across MPI
-            ranks.
-        petsc_options : dict[str, Any], optional
-            Dictionary of PETSc options to configure the solver.
-
-        Returns
-        -------
-        tuple[WFSolver, dict]
-            A tuple containing the configured wavefunction solver
-            instance and a dictionary of runtime configuration options.
-
-        """
-        runtime_config = {
-            "reuse_analysis": True,
-            "reuse_factorization": False,
-        }
-
-        local_rows = (row_offsets[comm.block.rank], row_offsets[comm.block.rank + 1])
-
-        distributed = {
-            "cudss": wave_function_solver.cuDSS,
-            "petsc": wave_function_solver.PETSc,
-            "mock": wave_function_solver.Mock,
-            "auto": wave_function_solver.auto_select_solver,
-        }
-        serial = {
-            "mumps": wave_function_solver.MUMPS,
-            "superlu": wave_function_solver.SuperLU,
-            "pardiso": wave_function_solver.PARDISO,
-            "thomas": wave_function_solver.Thomas,
-        }
-
-        kwargs: dict[str, Any] = {
-            "matrix_type": matrix_type,
-            "matrix_view": matrix_view,
-        }
-
-        if solver_name in serial:
-            return serial[solver_name](**kwargs), runtime_config
-
-        if solver_name in distributed:
-            if solver_name in ("petsc", "auto"):
-                if petsc_options is None:
-                    raise ValueError(
-                        "PETSc options must be provided when "
-                        "potentially using the PETSc solver."
-                    )
-                kwargs["petsc_options"] = petsc_options
-            return (
-                distributed[solver_name](
-                    **kwargs,
-                    comm=comm.block,
-                    local_rows=local_rows,
-                ),
-                runtime_config,
-            )
-
-        raise ValueError(f"Unknown direct solver: {solver_name}")
 
     @profiler.profile("QTBM: Allocate bare system matrix", level="debug")
     def _allocate_bare_system_matrix(
@@ -1658,37 +1607,38 @@ class QTBM(TransportSolver):
                                 energy_ind=energy_ind,
                             )
 
-                        # Free unsymmetrized bare matrix before the linear
-                        # solve to minimize peak memory usage.
-                        del bare_system_matrix
+                        # Select the matrix to solve and free the
+                        # unsymmetrized bare matrix early when possible
+                        # to minimize peak memory usage.
+                        if self.low_rank_obc:
+                            if self._solver.matrix_view == "upper":
+                                del bare_system_matrix
+                                active_matrix = self.bare_system_matrix
+                            else:
+                                active_matrix = bare_system_matrix
+                        else:
+                            del bare_system_matrix
+                            active_matrix = self.system_matrix
 
                         # Solve for the wavefunction
-                        system_matrix = (
-                            self.system_matrix
-                            if self.solver.preferred_format == "csr"
-                            else self.system_matrix.asformat(
-                                self.solver.preferred_format
+                        system_matrix = active_matrix.tocsr()
+                        if self._solver.preferred_format != "csr":
+                            system_matrix = system_matrix.asformat(
+                                self._solver.preferred_format
                             )
-                        )
-                        if not self.solver.is_analyzed:
-                            self.solver.analyze(system_matrix)
-                        self.solver.factorize(system_matrix)
-                        phi = self.solver.solve(rhs)
 
-                        # Solve for the wavefunction
-                        # TODO: `_solver_runtime_config` should be part
-                        # of the solver initialization, not passed every
-                        # time.
                         if QTX_PROFILE_LEVEL == "debug":
                             print_memory_usage(
                                 f"Before solving the linear system {batch_start + energy_ind}",
                                 only_zero_rank=False,
                             )
-                        phi = self._solver.solve(
-                            system_matrix.tocsr(),
-                            rhs,
-                            **self._solver_runtime_config,
-                        )
+                        if not self._solver.is_analyzed:
+                            self._solver.analyze(system_matrix)
+                        self._solver.factorize(system_matrix)
+                        phi = self._solver.solve(rhs)
+
+                        if self.low_rank_obc and self._solver.matrix_view != "upper":
+                            del bare_system_matrix
 
                         if self.low_rank_obc:
                             phi = self._recover_full_rank_wavefunction(

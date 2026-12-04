@@ -6,7 +6,16 @@ from dataclasses import dataclass, field
 import pytest
 
 from qttools import xp
-from qttools.wave_function_solver import PETSc, SuperLU, Thomas, WFSolver, cuDSS
+from qttools.wave_function_solver import (
+    MUMPS,
+    PARDISO,
+    Mock,
+    PETSc,
+    SuperLU,
+    Thomas,
+    WFSolver,
+    cuDSS,
+)
 
 NUM_ROWS = [
     pytest.param(27, id="27-rows"),
@@ -30,7 +39,9 @@ def m(request: pytest.FixtureRequest) -> int:
     return request.param
 
 
+mumps_available = importlib.util.find_spec("mumps") is not None
 nvmath_available = importlib.util.find_spec("nvmath") is not None
+pardiso_available = importlib.util.find_spec("pydiso") is not None
 petsc_available = importlib.util.find_spec("petsc4py") is not None
 
 
@@ -53,6 +64,30 @@ SOLVER_SPECS = [
     ),
     pytest.param(
         WFSolverSpec(
+            solver_type=MUMPS,
+        ),
+        id="mumps",
+        marks=[
+            pytest.mark.skipif(
+                not mumps_available, reason="Requires python-mumps package"
+            ),
+            pytest.mark.skipif(xp.__name__ != "numpy", reason="Requires numpy backend"),
+        ],
+    ),
+    pytest.param(
+        WFSolverSpec(
+            solver_type=PARDISO,
+            supports_symmetric_upper=True,
+            supports_hermitian_upper=True,
+        ),
+        id="pardiso",
+        marks=[
+            pytest.mark.skipif(not pardiso_available, reason="Requires pydiso package"),
+            pytest.mark.skipif(xp.__name__ != "numpy", reason="Requires numpy backend"),
+        ],
+    ),
+    pytest.param(
+        WFSolverSpec(
             solver_type=cuDSS,
             order="F",
             supports_symmetric_upper=True,
@@ -65,6 +100,21 @@ SOLVER_SPECS = [
             ),
             pytest.mark.skipif(xp.__name__ != "cupy", reason="Requires cupy backend"),
         ],
+    ),
+    pytest.param(
+        WFSolverSpec(
+            solver_type=Mock,
+            order="F",
+            supports_symmetric_upper=(
+                (xp.__name__ == "cupy" and nvmath_available)
+                or (xp.__name__ == "numpy" and pardiso_available)
+            ),
+            supports_hermitian_upper=(
+                (xp.__name__ == "cupy" and nvmath_available)
+                or (xp.__name__ == "numpy" and pardiso_available)
+            ),
+        ),
+        id="mock",
     ),
     pytest.param(
         WFSolverSpec(

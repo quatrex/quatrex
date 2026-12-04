@@ -524,8 +524,9 @@ class SolverConfig(BaseModel):
     # TODO: The config for `wf` and `negf` should be separated.
     direct_solver: Literal[
         "superlu",
+        "mumps",
         "cudss",
-        "petsc",
+        "pardiso",
         "thomas",
         "petsc",
         "mock",
@@ -535,11 +536,14 @@ class SolverConfig(BaseModel):
 
     If set to `"auto"`, the solver is automatically chosen based on the
     active backend and available direct solver libraries (cuDSS on GPU,
-    PETSc for distributed CPU, SuperLU as fallback).
+    PETSc for distributed CPU, and PARDISO, MUMPS, or SuperLU as serial
+    CPU fallbacks).
 
     In runs with [`low_rank_obc`](qtbm#low_rank_obc) = true, the system
-    matrix will be Hermitian or even real and symmetric in gamma-only
-    simulations.
+    matrix is Hermitian or real symmetric in gamma-only simulations.
+    Solvers supporting `"upper"` triangular storage (e.g., cuDSS,
+    PARDISO, Thomas) exploit this symmetry directly, while full-view
+    LU solvers fall back to solving the expanded full matrix.
 
     The Thomas solver involves a straight-forward tiling of the system
     matrix into blocks without reordering. It is therefore important

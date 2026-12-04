@@ -14,6 +14,7 @@ from __future__ import annotations
 # for `MatCreateXXXAIJWithArrays`.
 import ctypes
 import os
+import warnings
 
 from qttools.utils.gpu_utils import get_array_module_name
 
@@ -79,6 +80,7 @@ except (ImportError, OSError):
 import numpy as np
 
 from qttools import NDArray, sparse, xp
+from qttools.comm import comm as quatrex_comm
 from qttools.comm.comm import _SubCommunicator
 from qttools.profiling import Profiler
 from qttools.wave_function_solver.solver import MATRIX_PROPERTIES, SolverState, WFSolver
@@ -207,6 +209,8 @@ class PETSc(WFSolver):
                 f"Use one of {sorted(_ALLOWED_PC_TYPES)}."
             )
 
+        self._mat_solver_type = petsc_options.get("pc_factor_mat_solver_type")
+        self._last_nrhs: int | None = None
         prefix = f"qttools_{id(self)}_"
         self._ksp = petsc.KSP().create(comm=self._mpi_comm)
         self._ksp.setOptionsPrefix(prefix)
@@ -217,19 +221,23 @@ class PETSc(WFSolver):
         self._matrix = None
 
     def _reset(self) -> None:
-        """Destroys the cached PETSc matrix and resets the KSP."""
+        """Resets the KSP and destroys the cached PETSc matrix."""
+        self._last_nrhs = None
+        if getattr(self, "_ksp", None) is not None:
+            self._ksp.reset()
         if getattr(self, "_matrix", None) is not None:
             self._matrix.destroy()
             self._matrix = None
-        if getattr(self, "_ksp", None) is not None:
-            self._ksp.reset()
 
     def close(self) -> None:
         """Destroys all PETSc resources held by the solver."""
-        self._reset()
+        self._last_nrhs = None
         if getattr(self, "_ksp", None) is not None:
             self._ksp.destroy()
             self._ksp = None
+        if getattr(self, "_matrix", None) is not None:
+            self._matrix.destroy()
+            self._matrix = None
         self._state = SolverState.UNINITIALIZED
 
     def __del__(self) -> None:
@@ -237,8 +245,10 @@ class PETSc(WFSolver):
 
     def _create_petsc_csr(self, a: sparse.csr_matrix) -> petsc.Mat:
         """Creates a PETSc matrix from a CSR matrix."""
+        petsc_int_dtype = xp.dtype(petsc.IntType)
         n_local, n = a.shape
-        rows = xp.repeat(xp.arange(n_local, dtype=a.indptr.dtype), xp.diff(a.indptr))
+        rows = xp.repeat(xp.arange(n_local, dtype=petsc_int_dtype), xp.diff(a.indptr))
+        indices = a.indices.astype(petsc_int_dtype, copy=False)
 
         sizes = (n, n)
         if self._local_rows is not None:
@@ -257,7 +267,7 @@ class PETSc(WFSolver):
             mat.handle,
             a.data.size,
             _get_data_pointer(rows),
-            _get_data_pointer(a.indices),
+            _get_data_pointer(indices),
         )
         libpetsc.MatSetValuesCOO(
             mat.handle,
@@ -295,16 +305,22 @@ class PETSc(WFSolver):
         """Assembles the PETSc matrix and runs KSP/PC factorization."""
         if not sparse.isspmatrix_csr(a):
             raise ValueError("Matrix a must be in CSR format.")
-        if a.indptr.dtype != petsc.IntType:
-            raise ValueError(
-                f"Data type of a.indptr ({a.indptr.dtype}) does not match "
-                f"PETSc int type ({petsc.IntType})."
-            )
-        if a.indices.dtype != petsc.IntType:
-            raise ValueError(
-                f"Data type of a.indices ({a.indices.dtype}) does not match "
-                f"PETSc int type ({petsc.IntType})."
-            )
+
+        petsc_int_dtype = xp.dtype(petsc.IntType)
+        for name, arr in (("indptr", a.indptr), ("indices", a.indices)):
+            if arr.dtype != petsc_int_dtype:
+                if not xp.can_cast(arr.dtype, petsc_int_dtype, casting="safe"):
+                    raise ValueError(
+                        f"Data type of a.{name} ({arr.dtype}) cannot be safely "
+                        f"cast to PETSc int type ({petsc_int_dtype})."
+                    )
+                if quatrex_comm.rank == 0:
+                    warnings.warn(
+                        f"Data type of a.{name} ({arr.dtype}) does not match "
+                        f"PETSc int type ({petsc_int_dtype}); upcasting to "
+                        f"{petsc_int_dtype}.",
+                        UserWarning,
+                    )
 
         with profiler.profile_range(
             label="PETSc: factorization", level="default", comm=self._comm
@@ -314,6 +330,19 @@ class PETSc(WFSolver):
             self._matrix = self._create_petsc_csr(a.copy())
             self._ksp.setOperators(self._matrix)
             self._ksp.setUp()
+
+    def _mat_solve(self, b: np.ndarray, x: np.ndarray) -> None:
+        """Executes a single PETSc ``KSP.matSolve`` on Fortran-ordered host arrays."""
+        rhs = solution = None
+        try:
+            rhs = self._create_petsc_array(b)
+            solution = self._create_petsc_array(x)
+            self._ksp.matSolve(rhs, solution)
+        finally:
+            if rhs is not None:
+                rhs.destroy()
+            if solution is not None:
+                solution.destroy()
 
     def _solve(self, b: NDArray) -> NDArray:
         """Solves the factorized system for ``b`` using PETSc."""
@@ -333,17 +362,35 @@ class PETSc(WFSolver):
                 transferred = True
 
             x = np.empty_like(b, order="F")
+            nrhs = b.shape[1]
 
-            rhs = solution = None
-            try:
-                rhs = self._create_petsc_array(b)
-                solution = self._create_petsc_array(x)
-                self._ksp.matSolve(rhs, solution)
-            finally:
-                if rhs is not None:
-                    rhs.destroy()
-                if solution is not None:
-                    solution.destroy()
+            if self._distributed and self._mat_solver_type == "superlu_dist":
+                # Workaround for SuperLU_DIST caching nrhs-sized buffers in
+                # SolveStruct across KSP.matSolve calls on the same factors.
+                if self._last_nrhs is None:
+                    self._last_nrhs = nrhs
+                if nrhs == self._last_nrhs:
+                    self._mat_solve(b, x)
+                else:
+                    batch = self._last_nrhs
+                    for start in range(0, nrhs, batch):
+                        stop = min(start + batch, nrhs)
+                        width = stop - start
+                        if width == batch:
+                            b_chunk = np.asfortranarray(b[:, start:stop])
+                            x_chunk = np.empty_like(b_chunk, order="F")
+                            self._mat_solve(b_chunk, x_chunk)
+                            x[:, start:stop] = x_chunk
+                        else:
+                            b_pad = np.zeros(
+                                (b.shape[0], batch), dtype=b.dtype, order="F"
+                            )
+                            b_pad[:, :width] = b[:, start:stop]
+                            x_pad = np.empty_like(b_pad, order="F")
+                            self._mat_solve(b_pad, x_pad)
+                            x[:, start:stop] = x_pad[:, :width]
+            else:
+                self._mat_solve(b, x)
 
             if transferred:
                 x = xp.asarray(x)

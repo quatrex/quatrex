@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
+import scipy.sparse as sps
 from scipy.sparse import get_index_dtype
 
 from qttools import NDArray, sparse, wave_function_solver, xp
@@ -19,7 +20,7 @@ from qttools.kernels import inplace
 from qttools.kernels.linalg.kron import kron_matmul
 from qttools.profiling import Profiler
 from qttools.profiling.profiler import QTX_PROFILE_LEVEL
-from qttools.utils.gpu_utils import free_mempool
+from qttools.utils.gpu_utils import free_mempool, get_host
 from qttools.utils.memory_utils import print_memory_usage
 from qttools.utils.mpi_utils import get_local_slice
 from quatrex.contact.qtbm import OBCResult, QTBMContact
@@ -51,16 +52,19 @@ class Observables:
     excess_hole_density : NDArray, optional
         Orbital-resolved excess hole density.
 
+    bond_currents : NDArray, optional
+        Bond current values for each bond (couple of orbitals) in the device, if full current calculation is enabled.
     """
 
     electron_ldos: dict[QTBMContact, NDArray] = field(default_factory=dict)
     transmissions: dict[tuple[QTBMContact, QTBMContact], NDArray] = field(
         default_factory=dict
     )
-
     contact_currents: dict[tuple[QTBMContact, QTBMContact], NDArray] | None = None
     excess_electron_density: NDArray = None
     excess_hole_density: NDArray = None
+
+    bond_currents: NDArray | None = None
 
 
 class QTBM(TransportSolver):
@@ -105,9 +109,13 @@ class QTBM(TransportSolver):
 
         # Get the electron energies.
         self.electron_energies = get_electron_energies(config)
+        dEp = xp.diff(self.electron_energies, append=self.electron_energies[-1])
+        dEn = xp.diff(self.electron_energies, prepend=self.electron_energies[0])
+        energy_weights = 0.5 * (dEp + dEn)
 
         # Get the local slice of the electron energies
         self.local_energies = get_local_slice(self.electron_energies, comm.stack)
+        self.local_energy_weights = get_local_slice(energy_weights, comm.stack)
 
         # Look for all the combinations of contacts
         if self.config.outputs.transmission:
@@ -182,6 +190,13 @@ class QTBM(TransportSolver):
             self._allocate_system_matrix(
                 np.float64 if "real" in system_matrix_type else np.complex128
             )
+
+        if self.config.outputs.bond_currents:
+            self.observables.bond_currents = xp.zeros(
+                (self.bare_system_matrix.nnz,),
+                dtype=xp.float64,
+            )
+
         free_mempool()
 
     @staticmethod
@@ -566,7 +581,7 @@ class QTBM(TransportSolver):
     def _add_quantity_to_bare(
         self,
         matrices: dict[tuple[int, int, int], DCSX],
-        kpoint: xp.complex128,
+        kpoint: tuple[float, float, float],
         prefactor=1.0,
     ) -> None:
         """Adds a quantity (Hamiltonian or overlap) to the bare system
@@ -579,7 +594,7 @@ class QTBM(TransportSolver):
         matrices : dict[tuple[int, int, int], DCSX]
             Dictionary of matrices (Hamiltonian or overlap) indexed by
             lattice vector indices.
-        kpoint : np.complex128
+        kpoint : tuple[float, float, float]
             The k-point for which the quantity is being added.
         prefactor : float, optional
             A prefactor to scale the quantity being added. Default is
@@ -618,18 +633,18 @@ class QTBM(TransportSolver):
     @profiler.profile("QTBM: Assemble system matrix", level="default")
     def _assemble_bare_system_matrix(
         self,
-        kpoint: xp.complex128,
-        energy: xp.float64,
+        kpoint: tuple[float, float, float],
+        energy: float,
     ) -> None:
         """Assembles the bare system matrix for a given k-point and
         energy index.
 
         Parameters
         ----------
-        kpoint : np.complex128
+        kpoint : tuple[float, float, float]
             The k-point for which the system matrix is being
             constructed.
-        energy : np.float64
+        energy : float
             The energy value for which to construct the system matrix.
 
         """
@@ -1159,13 +1174,73 @@ class QTBM(TransportSolver):
             comm.block.bcast(out, root=contact_out.root_rank)
             transmission[kpoint_ind, global_energy_ind] = out[0]
 
+    def _update_bond_currents(
+        self,
+        phi: NDArray,
+        injection_slices: dict,
+        global_energy_ind: int,
+        kpoint: tuple[float, float, float],
+    ):
+        """Updates the upper-triangular bond currents observable.
+
+        Parameters
+        ----------
+        phi : NDArray
+            Wavefunction solution matrix. Each column represents a
+            wavefunction for a specific injection mode.
+        injection_slices : dict
+            Dictionary of slices for each contact where each slice
+            corresponds to the contact's injection modes.
+        global_energy_ind : int
+            Energy index in the local energy array for storing results.
+        kpoint : tuple[float, float, float]
+            The local k-point value for the current calculation.
+
+        """
+        energy = self.local_energies[global_energy_ind]
+        was_none = not self.bare_system_matrix.is_allocated
+        if was_none:
+            self.bare_system_matrix.allocate_data()
+            self._assemble_bare_system_matrix(energy=energy, kpoint=kpoint)
+
+        phi = comm.block.all_gather_v(phi, axis=0)
+        bare_coo = self.bare_system_matrix.tocoo()
+        row_offset = int(self.device.row_offsets[comm.block.rank])
+
+        for contact in self.device.contacts:
+            mu = contact.fermi_level - contact.voltage
+            # Factor: 2 (spin) * 2 (from 2*Im) * w_E (trapezoid) * (e /
+            # h) / N_k * f(E - mu)
+            alpha = (
+                4
+                * self.local_energy_weights[global_energy_ind]
+                * (e / h)
+                / self.device.num_kpoints
+                * fermi_dirac(
+                    energy - mu,
+                    contact.temperature,
+                )
+            ).item()
+
+            input_phi = phi[:, injection_slices[contact]]
+            inplace.add_bond_resolved_current(
+                self.observables.bond_currents,
+                bare_coo,
+                input_phi,
+                row_offset,
+                alpha,
+            )
+
+        if was_none:
+            self.bare_system_matrix.free_data()
+
     def _compute_ldos(
         self,
         phi: NDArray,
         injection_slices: dict,
         global_energy_ind: int,
         obc_results: dict[QTBMContact, OBCResult],
-        kpoint: float,
+        kpoint: tuple[float, float, float],
         kpoint_ind: int,
     ):
         r"""Computes density of states.
@@ -1183,7 +1258,7 @@ class QTBM(TransportSolver):
         obc_results : dict[QTBMContact, OBCResult]
             Dictionary of OBC results for each contact, containing
             injection and reflection data.
-        kpoint : float
+        kpoint : tuple[float, float, float]
             The local k-point value for the current calculation.
         kpoint_ind : int
             Index of the current k-point being processed.
@@ -1289,7 +1364,7 @@ class QTBM(TransportSolver):
         local_energy_ind: int,
         global_energy_ind: int,
         obc_results: dict[QTBMContact, OBCResult],
-        kpoint: float,
+        kpoint: tuple[float, float, float],
         kpoint_ind: int,
     ):
         r"""Computes transport observables.
@@ -1348,6 +1423,15 @@ class QTBM(TransportSolver):
                     kpoint_ind,
                 )
 
+            if self.config.outputs.bond_currents:
+                # Compute the bond currents
+                self._update_bond_currents(
+                    phi,
+                    injection_slices,
+                    global_energy_ind,
+                    kpoint,
+                )
+
     def _compute_current(self):
         """Computes the electron current from the transmission data."""
 
@@ -1390,11 +1474,10 @@ class QTBM(TransportSolver):
 
     def _write_outputs(self):
         """Writes the computed observables to output files."""
-        if comm.rank == 0:
+        output_dir = self.config.output_dir
 
-            output_dir = self.config.output_dir
-            if not os.path.exists(self.config.output_dir):
-                os.mkdir(self.config.output_dir)
+        if comm.rank == 0:
+            os.makedirs(output_dir, exist_ok=True)
 
             if self.config.outputs.transmission:
                 for (
@@ -1454,6 +1537,29 @@ class QTBM(TransportSolver):
                         if self.config.qtbm.atom_resolved_outputs
                         else self.observables.excess_hole_density
                     ),
+                )
+
+        comm.block.barrier()
+        if self.config.outputs.bond_currents:
+            if comm.stack.rank == 0:
+                data = get_host(self.observables.bond_currents)
+                row_ind = get_host(self.bare_system_matrix.row_ind)
+                col_ind = get_host(self.bare_system_matrix.col_ind)
+
+                out = sps.csr_matrix(
+                    (data, (row_ind, col_ind)),
+                    shape=(
+                        int(
+                            self.device.row_offsets[comm.block.rank + 1]
+                            - self.device.row_offsets[comm.block.rank]
+                        ),
+                        self.device.num_orbitals,
+                    ),
+                )
+
+                sps.save_npz(
+                    f"{output_dir}/orbital_current_matrix_{comm.block.rank}.npz",
+                    out,
                 )
 
     def _compute_excess_charge_densities(self):
@@ -1743,8 +1849,16 @@ class QTBM(TransportSolver):
                 self.observables.excess_electron_density,
                 self.observables.excess_hole_density,
             ) = self._compute_excess_charge_densities()
+        if self.config.outputs.bond_currents:
+            # Reduce the bond currents across all stack processes to get the total bond currents
+            temp = xp.empty_like(self.observables.bond_currents)
+            comm.stack.all_reduce(self.observables.bond_currents, temp)
+            self.observables.bond_currents = temp
 
+        comm.barrier()
         self._write_outputs()
+
+        comm.barrier()
 
         if comm.rank == 0:
             print("QTBM calculation complete", flush=True)

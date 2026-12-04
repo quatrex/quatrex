@@ -159,6 +159,11 @@ class CSX:
             raise ValueError("Column indices have not been allocated yet.")
         self._col_ind[...] = value
 
+    @property
+    def is_allocated(self) -> bool:
+        """Returns whether the local data array is allocated."""
+        return self._data is not None
+
     def allocate_data(self) -> None:
         """Allocates the local data array."""
         if self._data is None:

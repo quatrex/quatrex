@@ -139,6 +139,15 @@ class WFSolver(ABC):
                 f"matrix dtype, got '{matrix_dtype}'."
             )
 
+        if matrix_property == "symmetric_positive_definite" and xp.issubdtype(
+            matrix_dtype, xp.complexfloating
+        ):
+            raise ValueError(
+                f"Matrix property '{matrix_property}' requires a real "
+                f"matrix dtype, got '{matrix_dtype}'. Use "
+                "'hermitian_positive_definite' for complex matrices."
+            )
+
         self._distributed = (
             comm is not None and comm.size > 1 and local_rows is not None
         )
@@ -187,6 +196,7 @@ class WFSolver(ABC):
                 f"Data type of a ({a.dtype}) does not match the solver's "
                 f"matrix_dtype ({self.matrix_dtype})."
             )
+        self._state = SolverState.UNINITIALIZED
         self._analyze(a)
         self._state = SolverState.ANALYZED
 
@@ -212,6 +222,7 @@ class WFSolver(ABC):
                 f"Data type of a ({a.dtype}) does not match the solver's "
                 f"matrix_dtype ({self.matrix_dtype})."
             )
+        self._state = SolverState.ANALYZED
         self._factorize(a)
         self._state = SolverState.FACTORIZED
 

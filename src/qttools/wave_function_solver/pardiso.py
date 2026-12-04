@@ -11,113 +11,127 @@ except ImportError:
     pardiso_available = False
 
 from qttools import NDArray, sparse, xp
+from qttools.comm.comm import _SubCommunicator
 from qttools.profiling import Profiler
-from qttools.wave_function_solver.solver import WFSolver
+from qttools.wave_function_solver.solver import MATRIX_PROPERTIES, SolverState, WFSolver
 
 profiler = Profiler()
 
+_PARDISO_MATRIX_TYPES: dict[tuple[bool, str], str] = {
+    (False, "general"): "real_nonsymmetric",
+    (False, "symmetric_positive_definite"): "real_symmetric_positive_definite",
+    (False, "symmetric_indefinite"): "real_symmetric_indefinite",
+    (True, "general"): "complex_nonsymmetric",
+    (True, "symmetric_indefinite"): "complex_symmetric",
+    (True, "hermitian_positive_definite"): "complex_hermitian_positive_definite",
+    (True, "hermitian_indefinite"): "complex_hermitian_indefinite",
+}
+
 
 class PARDISO(WFSolver):
-    """Wave function solver using PARDISO for sparse matrix solving.
+    """Wave function solver using Intel MKL PARDISO for sparse direct solves.
 
     Parameters
     ----------
-    matrix_type : str, optional
-        The type of the system matrix. Must be one of the valid PARDISO
-        matrix types. Default is 'complex_nonsymmetric'.
+    matrix_dtype : xp.dtype or type or str, optional
+        The data type of the system matrix (``float64`` or
+        ``complex128``). Default is ``xp.dtype("complex128")``.
+    matrix_property : str, optional
+        Symmetry and definiteness property of the system matrix. Default
+        is ``"general"``.
     matrix_view : str, optional
-        The view of the matrix. Valid options are 'default' and 'up'.
-        The 'up' view is a hint to the user to use the upper triangular
-        part of the matrix, which is required for symmetric matrices.
-        Default is 'default', meaning the full matrix is used.
+        Sparsity view of the system matrix (``"full"`` for general
+        matrices, ``"upper"`` for symmetric/Hermitian matrices). Default
+        is ``"full"``.
+    comm : _SubCommunicator, optional
+        Communicator (only single-rank supported).
+    local_rows : tuple[int, int], optional
+        Local row range (only single-rank supported).
     verbose : bool, optional
         If True, enable verbose output from PARDISO. Default is False.
 
     """
 
+    supports_analysis: bool = True
+    supports_factorization: bool = True
+    supports_distributed: bool = False
+    preferred_format: str = "csr"
+    valid_dtypes: tuple[xp.dtype, ...] = (xp.dtype("float64"), xp.dtype("complex128"))
+    valid_properties: tuple[str, ...] = MATRIX_PROPERTIES
+    valid_views: tuple[str, ...] = ("full", "upper")
+
     def __init__(
         self,
-        matrix_type: str | None = None,
-        matrix_view: str | None = None,
+        matrix_dtype: xp.dtype | type | str = xp.complex128,
+        matrix_property: str = "general",
+        matrix_view: str = "full",
+        comm: _SubCommunicator | None = None,
+        local_rows: tuple[int, int] | None = None,
         verbose: bool = False,
     ) -> None:
         """Initializes the PARDISO wave function solver."""
         if not pardiso_available:
             raise ImportError(
-                "python-pardiso is not available. "
-                "Please install it to use this solver."
+                "pydiso is not available. Please install it to use this solver."
             )
         if xp.__name__ != "numpy":
             raise ValueError("PARDISO solver requires numpy backend.")
 
-        if matrix_type is not None and matrix_type not in MATRIX_TYPES:
-            raise ValueError(
-                f"Invalid matrix type '{matrix_type}'. "
-                f"Valid options are: {list(MATRIX_TYPES.keys())}"
-            )
-        self.matrix_type = matrix_type
+        super().__init__(
+            matrix_dtype=matrix_dtype,
+            matrix_property=matrix_property,
+            matrix_view=matrix_view,
+            comm=comm,
+            local_rows=local_rows,
+        )
 
-        if matrix_view is not None and matrix_view not in ["full", "upper"]:
-            # NOTE: The matrix view option is not explicitely passed to
-            # PARDISO. For matrices with symmetric structure, the solver
-            # always uses the upper triangular part, so this is just a
-            # hint to the user.
+        if self.matrix_property != "general" and self.matrix_view != "upper":
             raise ValueError(
-                f"Invalid view '{matrix_view}'. "
-                f"Valid options are 'full' or 'upper'."
+                "Invalid matrix_view: 'full' is not valid for symmetric or "
+                "Hermitian matrices in PARDISO solver. Use 'upper' instead."
             )
 
+        is_complex = bool(xp.issubdtype(self.matrix_dtype, xp.complexfloating))
+        pardiso_type = _PARDISO_MATRIX_TYPES.get((is_complex, self.matrix_property))
+        if pardiso_type is None or pardiso_type not in MATRIX_TYPES:
+            raise ValueError(
+                f"Unsupported combination of matrix_dtype='{self.matrix_dtype}' "
+                f"and matrix_property='{self.matrix_property}' for PARDISO."
+            )
+
+        self._pardiso_matrix_type = pardiso_type
         self.verbose = verbose
-
         self._context = None
 
-    @profiler.profile("PARDISO solve", level="default")
-    def solve(
-        self,
-        a: sparse.spmatrix,
-        b: NDArray,
-        reuse_analysis: bool = False,
-        reuse_factorization: bool = False,
-    ) -> NDArray:
-        """Solves the sparse linear system a @ x = b using PARDISO.
-
-        Parameters
-        ----------
-        a : sparse.spmatrix
-            The sparse system matrix.
-        b : NDArray
-            The right-hand side vector.
-        reuse_analysis : bool, optional
-            Whether to reuse the symbolic factorization from a previous
-            solve, by default False. This is useful when solving
-            multiple linear systems with the same sparsity pattern but
-            different numerical values.
-        reuse_factorization : bool, optional
-            Whether to reuse the numerical factorization from a previous
-            solve, by default False. This can only be True if
-            reuse_analysis is also True. Note that this must only be
-            True if the matrix values have not changed since the last
-            factorization.
-
-        Returns
-        -------
-        x : NDArray
-            The solution vector.
-
-        """
-        if reuse_factorization and not reuse_analysis:
-            raise ValueError(
-                "Cannot reuse total factorization without reusing symbolic factorization."
+    def _analyze(self, a: sparse.spmatrix) -> None:
+        """Performs symbolic analysis of ``a`` using PARDISO."""
+        with profiler.profile_range("PARDISO: analysis", level="default"):
+            self._reset()
+            self._context = MKLPardisoSolver(
+                a,
+                matrix_type=self._pardiso_matrix_type,
+                factor=False,
+                verbose=self.verbose,
             )
 
-        if self._context is None or not reuse_analysis:
-            with profiler.profile_range("PARDISO: analysis", level="default"):
-                self._context = MKLPardisoSolver(
-                    a, matrix_type=self.matrix_type, factor=False, verbose=self.verbose
-                )
+    def _factorize(self, a: sparse.spmatrix) -> None:
+        """Performs numerical factorization of ``a`` using PARDISO."""
+        with profiler.profile_range("PARDISO: factorization", level="default"):
+            self._context.refactor(a)
 
-        if not self._context._factored or not reuse_factorization:
-            with profiler.profile_range("PARDISO: factorization", level="default"):
-                self._context.refactor(a)
-
+    @profiler.profile("PARDISO: solve", level="default")
+    def _solve(self, b: NDArray) -> NDArray:
+        """Solves the factorized system for ``b`` using PARDISO."""
         return self._context.solve(b)
+
+    def _reset(self) -> None:
+        """Releases the cached PARDISO solver context."""
+        if getattr(self, "_context", None) is not None:
+            if hasattr(self._context, "close"):
+                self._context.close()
+            self._context = None
+
+    def close(self) -> None:
+        """Releases all PARDISO resources held by the solver."""
+        self._reset()
+        self._state = SolverState.UNINITIALIZED

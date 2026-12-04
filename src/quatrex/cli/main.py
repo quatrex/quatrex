@@ -144,7 +144,7 @@ def _resolve_config_path(config: Path | None) -> Path:
 
     Parameters
     ----------
-    config : Optional[Path]
+    config : Path | None
         The user-provided configuration path, which can be:
         - None: No argument provided, look for default config in working directory.
         - A file path: Use this as the config file.
@@ -333,7 +333,7 @@ def pre_process(
 @quatrex_cli.command()
 def post_process(
     config: Annotated[
-        Optional[Path],
+        Path | None,
         typer.Argument(
             ...,
             help="Path to the quatrex TOML configuration file.",
@@ -419,7 +419,7 @@ def mesh(
 
     secho_header()
 
-    from quatrex.electrostatics.meshing import DeviceMesh
+    from quatrex.meshing.meshing import DeviceMesh
 
     # Trigger mesh generation and visualization.
     device_mesh = DeviceMesh(config)

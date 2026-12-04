@@ -11,6 +11,7 @@ from quatrex.core.config import QuatrexConfig
 from quatrex.core.constants import k_B
 from quatrex.core.transport import TransportSolver
 from quatrex.device import SchroedingerDevice
+from quatrex.electrostatics.assembly import initialize_mesh
 
 profiler = Profiler()
 
@@ -27,8 +28,32 @@ class Schroedinger(TransportSolver):
         self.energies: NDArray | None = None
         self.wavefunctions: NDArray | None = None
         self._current_overlap: sparse.spmatrix | None = None
+        self._interior_proj: sparse.csr_matrix | None = None
 
         self.solver = sparse.linalg.spsolve
+
+        if self.config.material_model == "effective-mass":
+            dim = (
+                config.device.geometry.dimensionality
+                if (config.device and config.device.geometry)
+                else 3
+            )
+
+            sk_mesh, _ = initialize_mesh(device.mesh, dim=dim)
+            boundary_nodes = sk_mesh.boundary_nodes()
+            interior_nodes = np.setdiff1d(np.arange(self.num_orbitals), boundary_nodes)
+            if interior_nodes.size == 0:
+                raise ValueError(
+                    "No interior mesh nodes remain after applying Dirichlet boundary conditions."
+                )
+            n_int = len(interior_nodes)
+            self._interior_proj = sparse.csr_matrix(
+                (
+                    xp.ones(n_int, dtype=xp.float64),
+                    (xp.arange(n_int), xp.asarray(interior_nodes)),
+                ),
+                shape=(n_int, self.num_orbitals),
+            )
 
     def _assemble_system_operator(
         self,
@@ -93,6 +118,10 @@ class Schroedinger(TransportSolver):
         else:
             sigma = -0.5
 
+        P = self._interior_proj
+        hamiltonian = P @ hamiltonian @ P.T
+        overlap = P @ overlap @ P.T
+
         schifted_matrix = (hamiltonian - sigma * overlap).tocsc()
         overlap = overlap.tocsr()
         lu = sparse.linalg.splu(schifted_matrix)
@@ -100,8 +129,10 @@ class Schroedinger(TransportSolver):
         def matvec(x: NDArray) -> NDArray:
             return lu.solve(overlap @ x)
 
+        n_dofs = hamiltonian.shape[0]
+
         operator = sparse.linalg.LinearOperator(
-            shape=(self.num_orbitals, self.num_orbitals),
+            shape=(n_dofs, n_dofs),
             matvec=matvec,
             dtype=schifted_matrix.dtype,
         )
@@ -248,6 +279,8 @@ class Schroedinger(TransportSolver):
                 angle = xp.angle(psi[max_idx])
                 psi = psi * xp.exp(-1j * angle)
                 v[:, j] = psi
+
+            v = self._interior_proj.T @ v
 
             energies.append(w)
             wavefunctions.append(v)

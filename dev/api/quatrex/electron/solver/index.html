@@ -1,4 +1,6 @@
 
+
+
 <!doctype html>
 <html lang="en" class="no-js">
   <head>
@@ -13,7 +15,9 @@
         <link rel="canonical" href="https://quatrex.github.io/quatrex/dev/api/quatrex/electron/solver/">
       
       
-        <link rel="prev" href="../sse_photon/">
+      
+      
+        <link rel="prev" href="../">
       
       
         <link rel="next" href="../sse_coulomb_screening/">
@@ -23,7 +27,7 @@
       
       
       <link rel="icon" href="../../../../assets/logo/favicon.svg">
-      <meta name="generator" content="zensical-0.0.53">
+      <meta name="generator" content="zensical-0.1.4">
     
     
       
@@ -34,12 +38,13 @@
       
         
       
-      <link rel="stylesheet" href="../../../../assets/stylesheets/modern/main.20815dad.min.css">
+      <link rel="stylesheet" href="../../../../assets/stylesheets/modern/main.5cb9f1ba.min.css">
       
         
           
         
-        <link rel="stylesheet" href="../../../../assets/stylesheets/modern/palette.dfe2e883.min.css">
+        <link rel="stylesheet" href="../../../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
       
       
 
@@ -81,14 +86,11 @@
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
     <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
-    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
     <div data-md-component="skip">
-      
-        
-        <a href="#solver" class="md-skip">
-          Skip to content
-        </a>
-      
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
     </div>
     <div data-md-component="announce">
       
@@ -107,9 +109,10 @@
       <img id="logo_dark" src="../../../../assets/logo/logo_dark.svg" alt="logo" />
 <img id="logo_light" src="../../../../assets/logo/logo_light.svg" alt="logo" />
     </a>
-    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+    <label class="md-header__button md-icon" for="__drawer">
       
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
     </label>
     <div class="md-header__title" data-md-component="header-title">
       <div class="md-header__ellipsis">
@@ -171,9 +174,10 @@
     
       
       
-        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+        <label class="md-header__button md-icon" for="__search">
           
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
         </label>
         <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
   <button type="button" class="md-search__button">
@@ -479,18 +483,19 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   Getting Started
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+                  
   
   
   
@@ -514,10 +519,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -541,10 +546,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -568,10 +573,11 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
@@ -625,18 +631,19 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   User Guide
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+                  
   
   
   
@@ -680,7 +687,7 @@
   <span class="md-ellipsis">
     
   
-  Running Transport Simulations
+  Running Simulations
 
     
   </span>
@@ -696,20 +703,21 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_1_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_1">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-  Running Transport Simulations
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_1">
+              <span class="md-nav__icon md-icon"></span>
               
-            
+  
+  Running Simulations
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
@@ -733,10 +741,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -760,10 +768,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -773,6 +781,8 @@
       
         
           
+        
+      
         
       
         
@@ -841,20 +851,21 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_1_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_1_4">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   Simulation Parameters
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
@@ -878,10 +889,37 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user_guide/parameters/pre_process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Preprocessing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
   
   
   
@@ -905,10 +943,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -932,10 +970,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -959,10 +997,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -986,10 +1024,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1013,10 +1051,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1040,10 +1078,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1067,10 +1105,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1094,10 +1132,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1106,180 +1144,6 @@
     
       
         
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_1_4_11" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_1_4_11" id="__nav_3_1_4_11_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Subsystems
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_1_4_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_1_4_11">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-  Subsystems
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/electron/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Electron
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/coulomb_screening/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Coulomb Screening
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/phonon/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Phonon
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/photon/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Photon
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
       
         
       
@@ -1310,7 +1174,7 @@
   <span class="md-ellipsis">
     
   
-  Boundary Conditions
+  Subsystems
 
     
   </span>
@@ -1320,31 +1184,32 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_1_4_12_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_1_4_12">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_1_4_12_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_1_4_12">
+              <span class="md-nav__icon md-icon"></span>
+              
   
-  Boundary Conditions
+  Subsystems
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/obc/" class="md-nav__link">
+      <a href="../../../../user_guide/parameters/electron/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  OBC
+  Electron
 
     
   </span>
@@ -1355,23 +1220,23 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/lyapunov/" class="md-nav__link">
+      <a href="../../../../user_guide/parameters/coulomb_screening/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Lyapunov
+  Coulomb Screening
 
     
   </span>
@@ -1382,23 +1247,23 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/memoizer/" class="md-nav__link">
+      <a href="../../../../user_guide/parameters/phonon/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Memoizer
+  Phonon
 
     
   </span>
@@ -1409,28 +1274,52 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user_guide/parameters/photon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Photon
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
     
-      
-        
-      
-        
       
         
       
@@ -1461,7 +1350,7 @@
   <span class="md-ellipsis">
     
   
-  Device Geometry
+  Boundary Conditions
 
     
   </span>
@@ -1471,31 +1360,32 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_1_4_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_1_4_13">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_1_4_13_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_1_4_13">
+              <span class="md-nav__icon md-icon"></span>
+              
   
-  Device Geometry
+  Boundary Conditions
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/geometry/" class="md-nav__link">
+      <a href="../../../../user_guide/parameters/obc/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Geometry
+  OBC
 
     
   </span>
@@ -1506,23 +1396,23 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/region/" class="md-nav__link">
+      <a href="../../../../user_guide/parameters/lyapunov/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Region
+  Lyapunov
 
     
   </span>
@@ -1533,87 +1423,23 @@
     </li>
   
 
-              
-            
+                
               
                 
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_1_4_13_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_1_4_13_3" id="__nav_3_1_4_13_3_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Shapes
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="5" aria-labelledby="__nav_3_1_4_13_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_1_4_13_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-  Shapes
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/box/" class="md-nav__link">
+      <a href="../../../../user_guide/parameters/memoizer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Box
+  Memoizer
 
     
   </span>
@@ -1624,223 +1450,25 @@
     </li>
   
 
-              
-            
-              
                 
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/cylinder/" class="md-nav__link">
+              
+            </ul>
+          </nav>
         
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Cylinder
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/rectangle/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Rectangle
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/tube/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Tube
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/shape_union/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Union
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/shape_difference/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Difference
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
       
     </li>
   
 
-              
-            
+                
               
                 
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/volume_properties/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Volume Properties
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../../user_guide/parameters/surface_properties/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Surface Properties
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
+                  
   
   
   
   
     
     
-      
-        
       
         
       
@@ -1875,6 +1503,424 @@
   <span class="md-ellipsis">
     
   
+  Device Geometry
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_1_4_14_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_1_4_14">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Device Geometry
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user_guide/parameters/geometry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Geometry
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user_guide/parameters/region/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Region
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_1_4_14_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_1_4_14_3" id="__nav_3_1_4_14_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Shapes
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="5" aria-labelledby="__nav_3_1_4_14_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_1_4_14_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Shapes
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user_guide/parameters/box/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Box
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user_guide/parameters/cylinder/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Cylinder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user_guide/parameters/rectangle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rectangle
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user_guide/parameters/tube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tube
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user_guide/parameters/shape_union/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Union
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user_guide/parameters/shape_difference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Difference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user_guide/parameters/volume_properties/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Volume Properties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user_guide/parameters/surface_properties/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Surface Properties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_1_4_15" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_1_4_15" id="__nav_3_1_4_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
   Performance
 
     
@@ -1885,18 +1931,19 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_1_4_14_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_1_4_14">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_1_4_15_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_1_4_15">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   Performance
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+                  
   
   
   
@@ -1920,10 +1967,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1947,10 +1994,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1974,10 +2021,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2001,10 +2048,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2028,10 +2075,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2055,26 +2102,28 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2098,18 +2147,19 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2163,20 +2213,21 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_2">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   Examples
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
@@ -2200,18 +2251,19 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2273,20 +2325,21 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   Methodology
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
@@ -2310,10 +2363,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2360,18 +2413,19 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3_3">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_3">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   Boundary Conditions
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+                  
   
   
   
@@ -2395,10 +2449,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2422,10 +2476,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2449,18 +2503,19 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2484,10 +2539,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2511,10 +2566,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2538,18 +2593,20 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
@@ -2643,20 +2700,21 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_5">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   API Reference
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
@@ -2666,6 +2724,8 @@
       
         
           
+        
+      
         
       
         
@@ -2731,20 +2791,21 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_2">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   qttools
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
@@ -2804,340 +2865,21 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_2_2">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   boundary_conditions
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
-  
-  
-  
-  
-    
-    
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_2_2" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../../qttools/boundary_conditions/lyapunov/" class="md-nav__link ">
-              
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  lyapunov
-
-    
-  </span>
-  
-  
-
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_5_2_2_2" id="__nav_5_2_2_2_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_2_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_2_2_2">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-  lyapunov
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
               
                 
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/boundary_conditions/lyapunov/lyapunov/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  lyapunov
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/boundary_conditions/lyapunov/doubling/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  doubling
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/boundary_conditions/lyapunov/spectral/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  spectral
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_2_3" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../../qttools/boundary_conditions/obc/" class="md-nav__link ">
-              
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  obc
-
-    
-  </span>
-  
-  
-
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_5_2_2_3" id="__nav_5_2_2_3_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_2_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_2_2_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-  obc
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/boundary_conditions/obc/obc/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  obc
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/boundary_conditions/obc/sancho_rubio/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  sancho_rubio
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/boundary_conditions/obc/spectral/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  spectral
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
+                  
   
   
   
@@ -3161,10 +2903,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3188,18 +2930,10 @@
     </li>
   
 
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3209,6 +2943,341 @@
       
         
           
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_2_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../qttools/boundary_conditions/lyapunov/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  lyapunov
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2_2_4" id="__nav_5_2_2_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  lyapunov
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/boundary_conditions/lyapunov/doubling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  doubling
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/boundary_conditions/lyapunov/lyapunov/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  lyapunov
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/boundary_conditions/lyapunov/spectral/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  spectral
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_2_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../qttools/boundary_conditions/obc/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  obc
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2_2_5" id="__nav_5_2_2_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  obc
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/boundary_conditions/obc/obc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  obc
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/boundary_conditions/obc/sancho_rubio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  sancho_rubio
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/boundary_conditions/obc/spectral/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  spectral
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
         
       
         
@@ -3253,20 +3322,21 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_2_3">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   comm
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
@@ -3290,18 +3360,46 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/comm/utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  utils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3311,6 +3409,12 @@
       
         
           
+        
+      
+        
+      
+        
+      
         
       
         
@@ -3361,33 +3465,34 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_2_4">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   datastructures
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../qttools/datastructures/dsdbsparse/" class="md-nav__link">
+      <a href="../../../qttools/datastructures/csx/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  dsdbsparse
+  csx
 
     
   </span>
@@ -3398,10 +3503,64 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/datastructures/csx_routines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  csx_routines
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/datastructures/dcsx/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  dcsx
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
   
   
   
@@ -3425,10 +3584,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3452,10 +3611,37 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/datastructures/dsdbsparse/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  dsdbsparse
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
   
   
   
@@ -3479,18 +3665,19 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3546,47 +3733,21 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_2_5">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   fft
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/fft/ffts/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ffts
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
               
                 
+                  
   
   
   
@@ -3610,18 +3771,46 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/fft/ffts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ffts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3631,8 +3820,6 @@
       
         
           
-        
-      
         
       
         
@@ -3683,128 +3870,21 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_2_6">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   greens_function_solver
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/greens_function_solver/solver/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  solver
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
               
                 
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/greens_function_solver/rgf/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  rgf
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/greens_function_solver/rgf_dist/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  rgf_dist
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/greens_function_solver/_serinv/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  _serinv
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
+                  
   
   
   
@@ -3828,18 +3908,100 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/greens_function_solver/rgf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  rgf
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/greens_function_solver/rgf_dist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  rgf_dist
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/greens_function_solver/solver/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  solver
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3849,6 +4011,8 @@
       
         
           
+        
+      
         
       
         
@@ -3874,14 +4038,14 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../../qttools/nevp/" class="md-nav__link ">
+            <a href="../../../qttools/kernels/" class="md-nav__link ">
               
   
   
   <span class="md-ellipsis">
     
   
-  nevp
+  kernels
 
     
   </span>
@@ -3897,33 +4061,34 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_2_7">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-  nevp
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_7">
+              <span class="md-nav__icon md-icon"></span>
               
-            
+  
+  kernels
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../qttools/nevp/nevp/" class="md-nav__link">
+      <a href="../../../qttools/kernels/operator/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  nevp
+  operator
 
     
   </span>
@@ -3934,23 +4099,165 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_7_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../qttools/kernels/datastructure/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  datastructure
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2_7_3" id="__nav_5_2_7_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_7_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_7_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  datastructure
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_7_3_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../qttools/kernels/datastructure/cupy/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  cupy
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2_7_3_2" id="__nav_5_2_7_3_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="5" aria-labelledby="__nav_5_2_7_3_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_7_3_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  cupy
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../qttools/nevp/beyn/" class="md-nav__link">
+      <a href="../../../qttools/kernels/datastructure/cupy/dsdbcoo/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  beyn
+  dsdbcoo
 
     
   </span>
@@ -3961,23 +4268,23 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../qttools/nevp/full/" class="md-nav__link">
+      <a href="../../../qttools/kernels/datastructure/cupy/dsdbcsr/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  full
+  dsdbcsr
 
     
   </span>
@@ -3988,18 +4295,287 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/kernels/datastructure/cupy/dsdbsparse/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  dsdbsparse
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_7_3_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../qttools/kernels/datastructure/numba/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  numba
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2_7_3_3" id="__nav_5_2_7_3_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="5" aria-labelledby="__nav_5_2_7_3_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_7_3_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  numba
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/kernels/datastructure/numba/dsdbcoo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  dsdbcoo
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/kernels/datastructure/numba/dsdbcsr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  dsdbcsr
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/kernels/datastructure/numba/dsdbsparse/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  dsdbsparse
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_7_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../qttools/kernels/inplace/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  inplace
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2_7_4" id="__nav_5_2_7_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_7_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_7_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  inplace
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
   
   
   
@@ -4026,18 +4602,497 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_7_4_2" >
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../../qttools/profiling/" class="md-nav__link ">
+            <a href="../../../qttools/kernels/inplace/cupy/" class="md-nav__link ">
               
   
   
   <span class="md-ellipsis">
     
   
-  profiling
+  cupy
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2_7_4_2" id="__nav_5_2_7_4_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="5" aria-labelledby="__nav_5_2_7_4_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_7_4_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  cupy
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/kernels/inplace/cupy/inplace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  inplace
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_7_4_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../qttools/kernels/inplace/numba/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  numba
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2_7_4_3" id="__nav_5_2_7_4_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="5" aria-labelledby="__nav_5_2_7_4_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_7_4_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  numba
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/kernels/inplace/numba/inplace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  inplace
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_7_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../qttools/kernels/linalg/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  linalg
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2_7_5" id="__nav_5_2_7_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_7_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_7_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  linalg
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/kernels/linalg/eig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  eig
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/kernels/linalg/eigvalsh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  eigvalsh
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/kernels/linalg/inv/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  inv
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/kernels/linalg/kron/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  kron
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/kernels/linalg/qr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  qr
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/kernels/linalg/svd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  svd
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../qttools/nevp/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  nevp
 
     
   </span>
@@ -4053,33 +5108,34 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_2_8">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-  profiling
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_8">
+              <span class="md-nav__icon md-icon"></span>
               
-            
+  
+  nevp
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../qttools/profiling/profiler/" class="md-nav__link">
+      <a href="../../../qttools/nevp/beyn/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  profiler
+  beyn
 
     
   </span>
@@ -4090,18 +5146,73 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/nevp/full/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  full
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/nevp/nevp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  nevp
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4132,14 +5243,14 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../../qttools/toeplitz/" class="md-nav__link ">
+            <a href="../../../qttools/profiling/" class="md-nav__link ">
               
   
   
   <span class="md-ellipsis">
     
   
-  toeplitz
+  profiling
 
     
   </span>
@@ -4155,33 +5266,34 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_2_9">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-  toeplitz
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_9">
+              <span class="md-nav__icon md-icon"></span>
               
-            
+  
+  profiling
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../qttools/toeplitz/toeplitz/" class="md-nav__link">
+      <a href="../../../qttools/profiling/profiler/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  toeplitz
+  profiler
 
     
   </span>
@@ -4192,18 +5304,19 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4213,16 +5326,6 @@
       
         
           
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
         
       
         
@@ -4246,14 +5349,14 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../../qttools/utils/" class="md-nav__link ">
+            <a href="../../../qttools/toeplitz/" class="md-nav__link ">
               
   
   
   <span class="md-ellipsis">
     
   
-  utils
+  toeplitz
 
     
   </span>
@@ -4269,33 +5372,34 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_2_10">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-  utils
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_10">
+              <span class="md-nav__icon md-icon"></span>
               
-            
+  
+  toeplitz
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../qttools/utils/solvers_utils/" class="md-nav__link">
+      <a href="../../../qttools/toeplitz/circulant/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  solvers_utils
+  circulant
 
     
   </span>
@@ -4306,23 +5410,23 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../qttools/utils/gpu_utils/" class="md-nav__link">
+      <a href="../../../qttools/toeplitz/toeplitz/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  gpu_utils
+  toeplitz
 
     
   </span>
@@ -4333,153 +5437,19 @@
     </li>
   
 
-              
-            
-              
                 
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/utils/hdf5_utils/" class="md-nav__link">
+              
+            </ul>
+          </nav>
         
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  hdf5_utils
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/utils/mpi_utils/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  mpi_utils
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/utils/sparse_utils/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  sparse_utils
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/utils/inplace_utils/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  inplace_utils
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../qttools/utils/stack_utils/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  stack_utils
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4489,6 +5459,14 @@
       
         
           
+        
+      
+        
+      
+        
+      
+        
+      
         
       
         
@@ -4516,6 +5494,315 @@
         
           
           <div class="md-nav__link md-nav__container">
+            <a href="../../../qttools/utils/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  utils
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2_11" id="__nav_5_2_11_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_11_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_11">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  utils
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/utils/gpu_utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  gpu_utils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/utils/hdf5_utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  hdf5_utils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/utils/inplace_utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  inplace_utils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/utils/memory_utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  memory_utils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/utils/mpi_utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  mpi_utils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/utils/solvers_utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  solvers_utils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/utils/sparse_utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  sparse_utils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/utils/stack_utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  stack_utils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_12" >
+        
+          
+          <div class="md-nav__link md-nav__container">
             <a href="../../../qttools/wave_function_solver/" class="md-nav__link ">
               
   
@@ -4533,39 +5820,40 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_2_11" id="__nav_5_2_11_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_2_12" id="__nav_5_2_12_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_2_11">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_12_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_12">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   wave_function_solver
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../qttools/wave_function_solver/superlu/" class="md-nav__link">
+      <a href="../../../qttools/wave_function_solver/auto_select/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  superlu
+  auto_select
 
     
   </span>
@@ -4576,10 +5864,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4603,10 +5891,37 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/wave_function_solver/mock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  mock
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
   
   
   
@@ -4630,10 +5945,64 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/wave_function_solver/pardiso/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  pardiso
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/wave_function_solver/petsc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  petsc
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
   
   
   
@@ -4657,26 +6026,82 @@
     </li>
   
 
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
+                
               
                 
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/wave_function_solver/superlu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  superlu
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../qttools/wave_function_solver/thomas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  thomas
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
   
   
     
@@ -4688,6 +6113,14 @@
       
         
           
+        
+      
+        
+      
+        
+      
+        
+      
         
       
         
@@ -4751,20 +6184,21 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_5_3">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_5_3">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   quatrex
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
@@ -4820,47 +6254,21 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_3_2">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_3_2">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   bandstructure
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../bandstructure/contact/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  contact
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
               
                 
+                  
   
   
   
@@ -4884,18 +6292,46 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../bandstructure/contact/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  contact
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4905,20 +6341,6 @@
       
         
           
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
         
       
         
@@ -4940,14 +6362,14 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../core/" class="md-nav__link ">
+            <a href="../../cli/" class="md-nav__link ">
               
   
   
   <span class="md-ellipsis">
     
   
-  core
+  cli
 
     
   </span>
@@ -4963,33 +6385,34 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_3_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-  core
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_3_3">
+              <span class="md-nav__icon md-icon"></span>
               
-            
+  
+  cli
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../core/scba/" class="md-nav__link">
+      <a href="../../cli/main/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  scba
+  main
 
     
   </span>
@@ -5000,207 +6423,19 @@
     </li>
   
 
-              
-            
-              
                 
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../core/qtbm/" class="md-nav__link">
+              
+            </ul>
+          </nav>
         
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  qtbm
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../core/observables/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  observables
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../core/utils/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  utils
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../core/constants/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  constants
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../core/sse/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  sse
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../core/statistics/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  statistics
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../core/subsystem/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  subsystem
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5210,8 +6445,6 @@
       
         
           
-        
-      
         
       
         
@@ -5233,14 +6466,14 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../coulomb_screening/" class="md-nav__link ">
+            <a href="../../config/" class="md-nav__link ">
               
   
   
   <span class="md-ellipsis">
     
   
-  coulomb_screening
+  config
 
     
   </span>
@@ -5256,33 +6489,34 @@
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_3_4">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-  coulomb_screening
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_3_4">
+              <span class="md-nav__icon md-icon"></span>
               
-            
+  
+  config
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../coulomb_screening/solver/" class="md-nav__link">
+      <a href="../../config/merge/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  solver
+  merge
 
     
   </span>
@@ -5293,45 +6527,19 @@
     </li>
   
 
-              
-            
-              
                 
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../coulomb_screening/polarization/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  polarization
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5341,6 +6549,8 @@
       
         
           
+        
+      
         
       
         
@@ -5366,6 +6576,724 @@
         
           
           <div class="md-nav__link md-nav__container">
+            <a href="../../contact/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  contact
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_3_5" id="__nav_5_3_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_3_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  contact
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contact/base/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  base
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contact/discovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  discovery
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contact/qtbm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  qtbm
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contact/scba/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  scba
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../core/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  core
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_3_6" id="__nav_5_3_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_3_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  core
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../core/config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  config
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../core/constants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  constants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../core/observables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  observables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../core/qtbm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  qtbm
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../core/scba/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  scba
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../core/scsp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  scsp
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../core/sse/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  sse
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../core/statistics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  statistics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../core/subsystem/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  subsystem
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../core/transport/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  transport
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../core/utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  utils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../coulomb_screening/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  coulomb_screening
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_3_7" id="__nav_5_3_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_3_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  coulomb_screening
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../coulomb_screening/polarization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  polarization
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../coulomb_screening/solver/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  solver
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
             <a href="../../device/" class="md-nav__link ">
               
   
@@ -5383,39 +7311,40 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_3_5" id="__nav_5_3_5_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_3_8" id="__nav_5_3_8_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_3_5">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_3_8">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   device
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../device/device.md" class="md-nav__link">
+      <a href="../../device/base/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  none
+  base
 
     
   </span>
@@ -5426,10 +7355,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5453,23 +7382,23 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../device/contact.md" class="md-nav__link">
+      <a href="../../device/qtbm/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  none
+  qtbm
 
     
   </span>
@@ -5480,18 +7409,46 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../device/scba/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  scba
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
     
@@ -5528,7 +7485,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3_6" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3_9" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -5549,53 +7506,27 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_3_6" id="__nav_5_3_6_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_3_9" id="__nav_5_3_9_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_6_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_5_3_6">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_9_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_5_3_9">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   electron
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../sse_photon/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  sse_photon
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
               
                 
+                  
   
   
     
@@ -5658,17 +7589,6 @@
       On this page
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#quatrex.electron.solver" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code class="doc-symbol doc-symbol-toc doc-symbol-module"></code>&nbsp;solver
-      </span>
-    </span>
-  </a>
-  
-</li>
       
         <li class="md-nav__item">
   <a href="#quatrex.electron.solver.SystemMatrix" class="md-nav__link">
@@ -5805,10 +7725,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5832,10 +7752,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5859,10 +7779,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5886,18 +7806,46 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sse_photon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  sse_photon
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5907,6 +7855,18 @@
       
         
           
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
         
       
         
@@ -5926,7 +7886,304 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../electrostatics/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  electrostatics
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_3_10" id="__nav_5_3_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_3_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  electrostatics
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../electrostatics/assembly/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  assembly
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../electrostatics/density_response/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  density_response
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../electrostatics/electrostatics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  electrostatics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../electrostatics/fermi_integrals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  fermi_integrals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../electrostatics/geometry_config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  geometry_config
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../electrostatics/meshing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  meshing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../electrostatics/mixer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  mixer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../electrostatics/solver/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  solver
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3_11" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -5947,26 +8204,27 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_3_7" id="__nav_5_3_7_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_3_11" id="__nav_5_3_11_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_3_7">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_11_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_3_11">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   grid
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
@@ -5990,10 +8248,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -6017,18 +8275,46 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../grid/utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  utils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -6057,138 +8343,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3_8" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../phonon/index.md" class="md-nav__link ">
-              
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  phonon
-
-    
-  </span>
-  
-  
-
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_5_3_8" id="__nav_5_3_8_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_3_8">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-  phonon
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../phonon/polarization.md" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  none
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../phonon/solver.md" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  none
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-      
-        
-          
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3_12" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -6209,53 +8364,27 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_3_9" id="__nav_5_3_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_3_12" id="__nav_5_3_12_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_3_9">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_12_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_3_12">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   photon
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../photon/solver/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  solver
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
               
                 
+                  
   
   
   
@@ -6279,18 +8408,46 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../photon/solver/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  solver
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -6317,7 +8474,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3_13" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -6338,26 +8495,27 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_3_10" id="__nav_5_3_10_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_3_13" id="__nav_5_3_13_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_3_10">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_13_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_3_13">
+              <span class="md-nav__icon md-icon"></span>
+              
   
   post_processing
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
@@ -6381,26 +8539,191 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
+                
               
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3_14" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../pre_processsing/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  pre_processsing
+
+    
+  </span>
+  
+  
+
+            </a>
             
-          </ul>
-        </nav>
+              
+              <label class="md-nav__link " for="__nav_5_3_14" id="__nav_5_3_14_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_3_14_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_3_14">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  pre_processsing
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pre_processsing/contact_bandstructure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  contact_bandstructure
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pre_processsing/contact_fermi_level/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  contact_fermi_level
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pre_processsing/pre_process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  pre_process
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
@@ -6445,17 +8768,6 @@
       On this page
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#quatrex.electron.solver" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code class="doc-symbol doc-symbol-toc doc-symbol-module"></code>&nbsp;solver
-      </span>
-    </span>
-  </a>
-  
-</li>
       
         <li class="md-nav__item">
   <a href="#quatrex.electron.solver.SystemMatrix" class="md-nav__link">
@@ -6597,20 +8909,21 @@
             <div class="md-content" data-md-component="content">
               
               <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
                 
                   
-  
-  
-
-
-<h1 id="solver">solver<a class="headerlink" href="#solver" title="Permanent link">#</a></h1>
 
 
 <div class="doc doc-object doc-module">
 
 
 
-<a id="quatrex.electron.solver"></a>
+<h1 id="quatrex.electron.solver" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-module"></code>            <span class="doc doc-object-name doc-module-name">quatrex.electron.solver</span>
+
+
+<a href="#quatrex.electron.solver" class="headerlink" title="Permanent link">#</a></h1>
+
     <div class="doc doc-contents first">
 
         <p>Includes the electron solver.</p>
@@ -6627,21 +8940,21 @@
 <p><span class="doc-section-title">Classes:</span></p>
     <ul>
         <li class="doc-section-item field-body">
-          <b><code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;SystemMatrix&lt;/span&gt;" href="./#quatrex.electron.solver.SystemMatrix">SystemMatrix</a></code></b>
+          <b><code><a class="autorefs autorefs-internal" title="            SystemMatrix (quatrex.electron.solver.SystemMatrix)" href="./#quatrex.electron.solver.SystemMatrix">SystemMatrix</a></code></b>
           –
           <div class="doc-md-description">
             <p>Class representing the system matrix for the electron solver.</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
-          <b><code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;SystemMatrixBlockIndexer&lt;/span&gt;" href="./#quatrex.electron.solver.SystemMatrixBlockIndexer">SystemMatrixBlockIndexer</a></code></b>
+          <b><code><a class="autorefs autorefs-internal" title="            SystemMatrixBlockIndexer (quatrex.electron.solver.SystemMatrixBlockIndexer)" href="./#quatrex.electron.solver.SystemMatrixBlockIndexer">SystemMatrixBlockIndexer</a></code></b>
           –
           <div class="doc-md-description">
             <p>Block indexer for the System Matrix.</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
-          <b><code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;ElectronSolver&lt;/span&gt;" href="./#quatrex.electron.solver.ElectronSolver">ElectronSolver</a></code></b>
+          <b><code><a class="autorefs autorefs-internal" title="            ElectronSolver (quatrex.electron.solver.ElectronSolver)" href="./#quatrex.electron.solver.ElectronSolver">ElectronSolver</a></code></b>
           –
           <div class="doc-md-description">
             <p>Solves the electron dynamics.</p>
@@ -6655,14 +8968,14 @@
 <p><span class="doc-section-title">Functions:</span></p>
     <ul>
           <li class="doc-section-item field-body">
-            <b><code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-function&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;meir_wingreen_current&lt;/span&gt;" href="./#quatrex.electron.solver.meir_wingreen_current">meir_wingreen_current</a></code></b>
+            <b><code><a class="autorefs autorefs-internal" title="            meir_wingreen_current (quatrex.electron.solver.meir_wingreen_current)" href="./#quatrex.electron.solver.meir_wingreen_current">meir_wingreen_current</a></code></b>
             –
             <div class="doc-md-description">
               <p>Closure for computing the Meir-Wingreen current.</p>
             </div>
           </li>
           <li class="doc-section-item field-body">
-            <b><code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-function&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;device_current&lt;/span&gt;" href="./#quatrex.electron.solver.device_current">device_current</a></code></b>
+            <b><code><a class="autorefs autorefs-internal" title="            device_current (quatrex.electron.solver.device_current)" href="./#quatrex.electron.solver.device_current">device_current</a></code></b>
             –
             <div class="doc-md-description">
               <p>Closure for computing the device current.</p>
@@ -6693,7 +9006,7 @@
 
 
 <a href="#quatrex.electron.solver.SystemMatrix" class="headerlink" title="Permanent link">#</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">SystemMatrix</span><span class="p">(</span><span class="n">stack_shape</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">,</span> <span class="n">stack_index</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">,</span> <span class="n">energies</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">,</span> <span class="n">hamiltonian</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span><span class="p">,</span> <span class="n">overlap</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sse_lesser</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sse_greater</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sse_retarded_hermitian</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">potential</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">SystemMatrix</span><span class="p">(</span><span class="n">stack_shape</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">,</span> <span class="n">stack_index</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">,</span> <span class="n">energies</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">,</span> <span class="n">hamiltonian</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span><span class="p">,</span> <span class="n">overlap</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sse_lesser</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sse_greater</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sse_retarded_hermitian</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">potential</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -6733,7 +9046,7 @@
         </li>
         <li class="doc-section-item field-body">
             <b><code>hamiltonian</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></code>)
+              (<code><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></code>)
           –
           <div class="doc-md-description">
             <p>The Hamiltonian matrix.</p>
@@ -6741,7 +9054,7 @@
         </li>
         <li class="doc-section-item field-body">
             <b><code>overlap</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
+              (<code><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
                   <code>None</code>
 )
           –
@@ -6751,7 +9064,7 @@
         </li>
         <li class="doc-section-item field-body">
             <b><code>sse_lesser</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
+              (<code><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
                   <code>None</code>
 )
           –
@@ -6761,7 +9074,7 @@
         </li>
         <li class="doc-section-item field-body">
             <b><code>sse_greater</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
+              (<code><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
                   <code>None</code>
 )
           –
@@ -6771,7 +9084,7 @@
         </li>
         <li class="doc-section-item field-body">
             <b><code>sse_retarded_hermitian</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
+              (<code><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
                   <code>None</code>
 )
           –
@@ -6805,7 +9118,7 @@
 <p><span class="doc-section-title">Methods:</span></p>
     <ul>
           <li class="doc-section-item field-body">
-            <b><code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-method&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;__getattr__&lt;/span&gt;" href="./#quatrex.electron.solver.SystemMatrix.__getattr__">__getattr__</a></code></b>
+            <b><code><a class="autorefs autorefs-internal" title="            __getattr__ (quatrex.electron.solver.SystemMatrix.__getattr__)" href="./#quatrex.electron.solver.SystemMatrix.__getattr__">__getattr__</a></code></b>
             –
             <div class="doc-md-description">
               <p>Delegates attribute access to the Hamiltonian if the</p>
@@ -6819,12 +9132,12 @@
 <p><span class="doc-section-title">Attributes:</span></p>
     <ul>
         <li class="doc-section-item field-body">
-          <b><code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-attribute&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-attribute-name&quot;&gt;dtype&lt;/span&gt;
+          <b><code><a class="autorefs autorefs-internal" title="            dtype
 
 
-  &lt;span class=&quot;doc doc-labels&quot;&gt;
-      &lt;small class=&quot;doc doc-label doc-label-property&quot;&gt;&lt;code&gt;property&lt;/code&gt;&lt;/small&gt;
-  &lt;/span&gt;" href="./#quatrex.electron.solver.SystemMatrix.dtype">dtype</a></code></b>
+  
+      property
+   (quatrex.electron.solver.SystemMatrix.dtype)" href="./#quatrex.electron.solver.SystemMatrix.dtype">dtype</a></code></b>
               (<code><span title="qttools.xp.dtype">dtype</span></code>)
           –
           <div class="doc-md-description">
@@ -6910,7 +9223,7 @@ attribute is in the _DELEGATED list.</p>
 
 
 <a href="#quatrex.electron.solver.SystemMatrixBlockIndexer" class="headerlink" title="Permanent link">#</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">SystemMatrixBlockIndexer</span><span class="p">(</span><span class="n">stack_shape</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">,</span> <span class="n">energies</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">,</span> <span class="n">hamiltonian</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span><span class="p">,</span> <span class="n">overlap</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sse_lesser</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sse_greater</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sse_retarded_hermitian</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">potential</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">stack_index</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span> <span class="o">=</span> <span class="p">(</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis">Ellipsis</a></span><span class="p">,))</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">SystemMatrixBlockIndexer</span><span class="p">(</span><span class="n">stack_shape</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">,</span> <span class="n">energies</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">,</span> <span class="n">hamiltonian</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span><span class="p">,</span> <span class="n">overlap</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sse_lesser</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sse_greater</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sse_retarded_hermitian</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span> <span class="o">|</span> <span class="n"><span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">potential</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">stack_index</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span> <span class="o">=</span> <span class="p">(</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis">Ellipsis</a></span><span class="p">,))</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -6942,7 +9255,7 @@ attribute is in the _DELEGATED list.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>hamiltonian</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></code>)
+              (<code><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span></code>)
           –
           <div class="doc-md-description">
             <p>The Hamiltonian matrix.</p>
@@ -6950,7 +9263,7 @@ attribute is in the _DELEGATED list.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>overlap</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
+              (<code><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
                   <code>None</code>
 )
           –
@@ -6960,7 +9273,7 @@ attribute is in the _DELEGATED list.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>sse_lesser</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
+              (<code><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
                   <code>None</code>
 )
           –
@@ -6970,7 +9283,7 @@ attribute is in the _DELEGATED list.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>sse_greater</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
+              (<code><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
                   <code>None</code>
 )
           –
@@ -6980,7 +9293,7 @@ attribute is in the _DELEGATED list.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>sse_retarded_hermitian</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
+              (<code><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a> | <span title="qttools.datastructures.dsdbsparse._DStackView">_DStackView</span> | None</code>, default:
                   <code>None</code>
 )
           –
@@ -7024,14 +9337,14 @@ attribute is in the _DELEGATED list.</p>
 <p><span class="doc-section-title">Methods:</span></p>
     <ul>
           <li class="doc-section-item field-body">
-            <b><code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-method&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;__getitem__&lt;/span&gt;" href="./#quatrex.electron.solver.SystemMatrixBlockIndexer.__getitem__">__getitem__</a></code></b>
+            <b><code><a class="autorefs autorefs-internal" title="            __getitem__ (quatrex.electron.solver.SystemMatrixBlockIndexer.__getitem__)" href="./#quatrex.electron.solver.SystemMatrixBlockIndexer.__getitem__">__getitem__</a></code></b>
             –
             <div class="doc-md-description">
               <p>Gets the requested block from the system matrix.</p>
             </div>
           </li>
           <li class="doc-section-item field-body">
-            <b><code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-method&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;__setitem__&lt;/span&gt;" href="./#quatrex.electron.solver.SystemMatrixBlockIndexer.__setitem__">__setitem__</a></code></b>
+            <b><code><a class="autorefs autorefs-internal" title="            __setitem__ (quatrex.electron.solver.SystemMatrixBlockIndexer.__setitem__)" href="./#quatrex.electron.solver.SystemMatrixBlockIndexer.__setitem__">__setitem__</a></code></b>
             –
             <div class="doc-md-description">
               <p>Sets the requested block in the data structure.</p>
@@ -7137,12 +9450,12 @@ attribute is in the _DELEGATED list.</p>
 
 
 <a href="#quatrex.electron.solver.ElectronSolver" class="headerlink" title="Permanent link">#</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">ElectronSolver</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n"><span title="quatrex.core.config.QuatrexConfig">QuatrexConfig</span></span><span class="p">,</span> <span class="n">device</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;SCBADevice&lt;/span&gt;" href="../../device/#quatrex.device.SCBADevice">SCBADevice</a></span><span class="p">,</span> <span class="n">energies</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">)</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">ElectronSolver</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            QuatrexConfig (quatrex.core.config.QuatrexConfig)" href="../../core/config/#quatrex.core.config.QuatrexConfig">QuatrexConfig</a></span><span class="p">,</span> <span class="n">device</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            SCBADevice (quatrex.device.SCBADevice)" href="../../device/#quatrex.device.SCBADevice">SCBADevice</a></span><span class="p">,</span> <span class="n">energies</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">)</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
             <p class="doc doc-class-bases">
-              Bases: <code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;SubsystemSolver&lt;/span&gt;" href="../../core/subsystem/#quatrex.core.subsystem.SubsystemSolver">SubsystemSolver</a></code></p>
+              Bases: <code><a class="autorefs autorefs-internal" title="            SubsystemSolver (quatrex.core.subsystem.SubsystemSolver)" href="../../core/subsystem/#quatrex.core.subsystem.SubsystemSolver">SubsystemSolver</a></code></p>
 
 
 
@@ -7153,7 +9466,7 @@ attribute is in the _DELEGATED list.</p>
     <ul>
         <li class="doc-section-item field-body">
             <b><code>config</code></b>
-              (<code><span title="quatrex.core.config.QuatrexConfig">QuatrexConfig</span></code>)
+              (<code><a class="autorefs autorefs-internal" title="            QuatrexConfig (quatrex.core.config.QuatrexConfig)" href="../../core/config/#quatrex.core.config.QuatrexConfig">QuatrexConfig</a></code>)
           –
           <div class="doc-md-description">
             <p>The quatrex simulation configuration.</p>
@@ -7161,7 +9474,7 @@ attribute is in the _DELEGATED list.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>device</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;SCBADevice&lt;/span&gt;" href="../../device/#quatrex.device.SCBADevice">SCBADevice</a></code>)
+              (<code><a class="autorefs autorefs-internal" title="            SCBADevice (quatrex.device.SCBADevice)" href="../../device/#quatrex.device.SCBADevice">SCBADevice</a></code>)
           –
           <div class="doc-md-description">
             <p>The device for which to solve the subsystem.</p>
@@ -7191,7 +9504,7 @@ attribute is in the _DELEGATED list.</p>
 <p><span class="doc-section-title">Methods:</span></p>
     <ul>
           <li class="doc-section-item field-body">
-            <b><code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-method&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;solve&lt;/span&gt;" href="./#quatrex.electron.solver.ElectronSolver.solve">solve</a></code></b>
+            <b><code><a class="autorefs autorefs-internal" title="            solve (quatrex.electron.solver.ElectronSolver.solve)" href="./#quatrex.electron.solver.ElectronSolver.solve">solve</a></code></b>
             –
             <div class="doc-md-description">
               <p>Solves for the electron Green's function.</p>
@@ -7223,7 +9536,7 @@ attribute is in the _DELEGATED list.</p>
 
 
 <a href="#quatrex.electron.solver.ElectronSolver.solve" class="headerlink" title="Permanent link">#</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">solve</span><span class="p">(</span><span class="n">sse_lesser</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span><span class="p">,</span> <span class="n">sse_greater</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span><span class="p">,</span> <span class="n">sse_retarded_hermitian</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span><span class="p">,</span> <span class="n">out</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span><span class="p">,</span> <span class="o">...</span><span class="p">])</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">solve</span><span class="p">(</span><span class="n">sse_lesser</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span><span class="p">,</span> <span class="n">sse_greater</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span><span class="p">,</span> <span class="n">sse_retarded_hermitian</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span><span class="p">,</span> <span class="n">out</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span><span class="p">,</span> <span class="o">...</span><span class="p">])</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -7235,7 +9548,7 @@ attribute is in the _DELEGATED list.</p>
     <ul>
         <li class="doc-section-item field-body">
             <b><code>sse_lesser</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></code>)
+              (<code><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></code>)
           –
           <div class="doc-md-description">
             <p>The lesser self-energy.</p>
@@ -7243,7 +9556,7 @@ attribute is in the _DELEGATED list.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>sse_greater</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></code>)
+              (<code><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></code>)
           –
           <div class="doc-md-description">
             <p>The greater self-energy.</p>
@@ -7251,7 +9564,7 @@ attribute is in the _DELEGATED list.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>sse_retarded_hermitian</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></code>)
+              (<code><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></code>)
           –
           <div class="doc-md-description">
             <p>The hermitian part of the retarded self-energy.</p>
@@ -7259,7 +9572,7 @@ attribute is in the _DELEGATED list.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>out</code></b>
-              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a>[<a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a>, ...]</code>)
+              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a>[<a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a>, ...]</code>)
           –
           <div class="doc-md-description">
             <p>The output matrices. The order is (lesser, greater,
@@ -7290,12 +9603,12 @@ retarded).</p>
 
 
 <a href="#quatrex.electron.solver.meir_wingreen_current" class="headerlink" title="Permanent link">#</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">meir_wingreen_current</span><span class="p">(</span><span class="n">out</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" title="collections.abc.Callable" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a></span><span class="p">[[</span><span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;BackSubstitutionContext&lt;/span&gt;
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">meir_wingreen_current</span><span class="p">(</span><span class="n">out</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" title="collections.abc.Callable" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a></span><span class="p">[[</span><span class="n"><a class="autorefs autorefs-internal" title="            BackSubstitutionContext
 
 
-  &lt;span class=&quot;doc doc-labels&quot;&gt;
-      &lt;small class=&quot;doc doc-label doc-label-dataclass&quot;&gt;&lt;code&gt;dataclass&lt;/code&gt;&lt;/small&gt;
-  &lt;/span&gt;" href="../../../qttools/greens_function_solver/solver/#qttools.greens_function_solver.solver.BackSubstitutionContext">BackSubstitutionContext</a></span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span>
+  
+      dataclass
+   (qttools.greens_function_solver.solver.BackSubstitutionContext)" href="../../../qttools/greens_function_solver/solver/#qttools.greens_function_solver.solver.BackSubstitutionContext">BackSubstitutionContext</a></span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -7334,12 +9647,12 @@ includes current between each layer and from/to the leads.</p>
 
 
 <a href="#quatrex.electron.solver.device_current" class="headerlink" title="Permanent link">#</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">device_current</span><span class="p">(</span><span class="n">out</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">,</span> <span class="n">a_hat</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" title="collections.abc.Callable" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a></span><span class="p">[[</span><span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;BackSubstitutionContext&lt;/span&gt;
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">device_current</span><span class="p">(</span><span class="n">out</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">,</span> <span class="n">a_hat</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" title="collections.abc.Callable" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a></span><span class="p">[[</span><span class="n"><a class="autorefs autorefs-internal" title="            BackSubstitutionContext
 
 
-  &lt;span class=&quot;doc doc-labels&quot;&gt;
-      &lt;small class=&quot;doc doc-label doc-label-dataclass&quot;&gt;&lt;code&gt;dataclass&lt;/code&gt;&lt;/small&gt;
-  &lt;/span&gt;" href="../../../qttools/greens_function_solver/solver/#qttools.greens_function_solver.solver.BackSubstitutionContext">BackSubstitutionContext</a></span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span>
+  
+      dataclass
+   (qttools.greens_function_solver.solver.BackSubstitutionContext)" href="../../../qttools/greens_function_solver/solver/#qttools.greens_function_solver.solver.BackSubstitutionContext">BackSubstitutionContext</a></span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -7365,7 +9678,7 @@ includes current between each layer.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>a_hat</code></b>
-              (<code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;DSDBSparse&lt;/span&gt;" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></code>)
+              (<code><a class="autorefs autorefs-internal" title="            DSDBSparse (qttools.datastructures.DSDBSparse)" href="../../../qttools/datastructures/#qttools.datastructures.DSDBSparse">DSDBSparse</a></code>)
           –
           <div class="doc-md-description">
             <p>Bare system matrix. This is the system matrix without any
@@ -7437,7 +9750,7 @@ self-energy contributions.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../sse_photon/" class="md-footer__link md-footer__link--prev" aria-label="Previous: sse_photon">
+          <a href="../" class="md-footer__link md-footer__link--prev" aria-label="Previous: electron">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -7447,7 +9760,7 @@ self-energy contributions.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                sse_photon
+                electron
               </div>
             </div>
           </a>
@@ -7493,7 +9806,7 @@ self-energy contributions.</p>
 </footer>
       
     </div>
-    <div class="md-dialog" data-md-component="dialog">
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
       <div class="md-dialog__inner md-typeset"></div>
     </div>
     
@@ -7501,10 +9814,15 @@ self-energy contributions.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate":null,"base":"../../../..","features":["navigation.footer","navigation.indexes","navigation.sections","navigation.tabs","navigation.top","navigation.tracking","content.code.copy","content.code.annotate"],"search":"../../../../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"provider":"mike"}}</script>
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../../../..","features":["navigation.footer","navigation.indexes","navigation.sections","navigation.tabs","navigation.top","navigation.tracking","content.code.copy","content.code.annotate"],"redirect":null,"search":"../../../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"provider":"mike"}}</script>
     
     
-      <script src="../../../../assets/javascripts/bundle.69c251d7.min.js"></script>
+      <script src="../../../../assets/javascripts/bundle.ef37db6d.min.js"></script>
+      
       
         <script src="../../../../javascript/mathjax.js"></script>
       

@@ -2,6 +2,7 @@
 
 
 import inspect
+import json
 import re
 from pathlib import Path
 from typing import get_args, get_origin
@@ -9,6 +10,70 @@ from typing import get_args, get_origin
 import griffe
 from pydantic import BaseModel
 from tabulate import tabulate
+
+# Topic grouping of the parameter pages. Leaves are (title, page stem);
+# sections are (title, [children]). Stems are the snake_case section
+# names the generator already derives from the class names.
+nav_layout = [
+    ("quatrex", "quatrex"),
+    ("Preprocessing", "pre_process"),
+    ("Device", "device"),
+    ("Contact", "contact"),
+    ("SCSP", "scsp"),
+    ("Electrostatics", "electrostatics"),
+    ("SCBA", "scba"),
+    ("QTBM", "qtbm"),
+    ("Solver", "solver"),
+    ("Output", "output"),
+    (
+        "Subsystems",
+        [
+            ("Electron", "electron"),
+            ("Coulomb Screening", "coulomb_screening"),
+            ("Phonon", "phonon"),
+            ("Photon", "photon"),
+        ],
+    ),
+    (
+        "Boundary Conditions",
+        [
+            ("OBC", "obc"),
+            ("Lyapunov", "lyapunov"),
+            ("Memoizer", "memoizer"),
+        ],
+    ),
+    (
+        "Device Geometry",
+        [
+            ("Geometry", "geometry"),
+            ("Region", "region"),
+            (
+                "Shapes",
+                [
+                    ("Box", "box"),
+                    ("Cylinder", "cylinder"),
+                    ("Rectangle", "rectangle"),
+                    ("Tube", "tube"),
+                    ("Union", "shape_union"),
+                    ("Difference", "shape_difference"),
+                ],
+            ),
+            ("Volume Properties", "volume_properties"),
+            ("Surface Properties", "surface_properties"),
+        ],
+    ),
+    (
+        "Performance",
+        [
+            ("Compute", "compute"),
+            ("Convolve", "convolve"),
+            ("NEVP", "nevp"),
+            ("Lyapunov Compute", "lyapunov_compute"),
+            ("Band Edge", "band_edge"),
+            ("Comm", "comm"),
+        ],
+    ),
+]
 
 frontmatter_tag = """---
 tags:
@@ -158,9 +223,15 @@ def generate_model_hierarchy(
     return "\n".join(lines)
 
 
-def generate_parameter_docs():
+def generate_parameter_docs() -> set[str]:
     """Generate markdown documentation for all config classes in the
     quatrex.core.config module.
+
+    Returns
+    -------
+    set[str]
+        A set of config section names corresponding to the generated
+        documentation files.
 
     """
 
@@ -182,6 +253,7 @@ def generate_parameter_docs():
 
     # Generate a markdown file for each config class, and add an entry to
     # the index page.
+    sections = set()
     for class_member in class_members.values():
 
         config_section = (
@@ -189,6 +261,7 @@ def generate_parameter_docs():
             .lower()
             .removesuffix("_config")
         )
+        sections.add(config_section)
 
         doc_entries = []
         doc_info = [["Name", "Type", "Default"]]
@@ -242,6 +315,77 @@ def generate_parameter_docs():
             print(frontmatter_tag, file=f)
             f.write(class_doc)
 
+    return sections
+
+
+def _emit_nav(
+    entries: list[tuple],
+    available: set[str],
+    used: set[str],
+    depth: int = 1,
+) -> list[str]:
+    """Render layout entries as YAML lines, skipping missing pages.
+
+    Parameters
+    ----------
+    entries : list of tuple
+        The layout entries to render. Each entry is a tuple of (title,
+        target), where target is either a page stem or a list of child
+        entries.
+    available : set of str
+        The set of available page stems that have been generated.
+    used : set of str
+        The set of page stems that have already been used in the
+        navigation.
+    depth : int, optional
+        The current depth in the navigation hierarchy, used for
+        indentation.
+
+    Returns
+    -------
+    list of str
+        The rendered YAML lines for the navigation entries.
+
+    """
+    pad = "  " * depth
+    lines = []
+    for title, target in entries:
+        if isinstance(target, list):
+            children = _emit_nav(target, available, used, depth + 2)
+            if children:
+                lines.append(f"{pad}- {json.dumps(title)}:")
+                lines.extend(children)
+        elif target in available:
+            used.add(target)
+            lines.append(f"{pad}- {json.dumps(title)}: {target}.md")
+        else:
+            print(f"warning: page '{target}' was not generated")
+    return lines
+
+
+def write_nav(available: set[str]):
+    """Write parameters/.nav.yml from the layout and generated pages.
+
+    Parameters
+    ----------
+    available : set of str
+        The set of available page stems that have been generated.
+
+    """
+    used = set()
+    lines = ["nav:", "  - index.md"]
+    lines += _emit_nav(nav_layout, available, used)
+
+    # Pages not in the layout (e.g. a new config class) still show up,
+    # at the end, so nothing is silently missing from the docs.
+    leftovers = sorted(available - used)
+    for stem in leftovers:
+        print(f"warning: '{stem}' is not in nav, appending at the end")
+        title = stem.replace("_", " ").title()
+        lines.append(f"  - {json.dumps(title)}: {stem}.md")
+
+    (parameters_dir / ".nav.yml").write_text("\n".join(lines) + "\n")
+
 
 if __name__ == "__main__":
     # Set up the index page for the parameters section.
@@ -263,4 +407,5 @@ if __name__ == "__main__":
 
         print("## Parameter Overview\n", file=f)
 
-    generate_parameter_docs()
+    sections = generate_parameter_docs()
+    write_nav(sections)

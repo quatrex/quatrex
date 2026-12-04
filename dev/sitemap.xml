@@ -4,159 +4,6 @@
         <loc>https://quatrex.github.io/quatrex/dev/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/getting_started/what_is_quatrex/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/getting_started/installation/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/getting_started/first_simulation/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/input_data/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/cli/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/quatrex/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/device/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/contact/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/scsp/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/electrostatics/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/scba/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/qtbm/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/solver/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/output/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/electron/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/coulomb_screening/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/phonon/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/photon/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/obc/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/lyapunov/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/memoizer/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/geometry/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/region/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/box/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/cylinder/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/rectangle/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/tube/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/shape_union/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/shape_difference/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/volume_properties/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/surface_properties/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/compute/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/convolve/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/nevp/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/lyapunov_compute/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/band_edge/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/comm/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/simulation_output/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/examples/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/examples/cnt/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/quantum_transport/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/obc/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/nevp/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/lyapunov/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/qtbm/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/negf/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/electrostatics/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/contributing/</loc>
-      </url>
-      <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/</loc>
       </url>
       <url>
@@ -166,13 +13,16 @@
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/boundary_conditions/</loc>
       </url>
       <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/boundary_conditions/boundary_system/</loc>
+      </url>
+      <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/boundary_conditions/lyapunov/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/boundary_conditions/lyapunov/lyapunov/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/boundary_conditions/lyapunov/doubling/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/boundary_conditions/lyapunov/doubling/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/boundary_conditions/lyapunov/lyapunov/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/boundary_conditions/lyapunov/spectral/</loc>
@@ -190,9 +40,6 @@
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/boundary_conditions/obc/spectral/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/boundary_conditions/boundary_system/</loc>
-      </url>
-      <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/boundary_conditions/system_reduction/</loc>
       </url>
       <url>
@@ -202,10 +49,19 @@
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/comm/comm/</loc>
       </url>
       <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/comm/utils/</loc>
+      </url>
+      <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/datastructures/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/datastructures/dsdbsparse/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/datastructures/csx/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/datastructures/csx_routines/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/datastructures/dcsx/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/datastructures/dsdbcoo/</loc>
@@ -214,22 +70,25 @@
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/datastructures/dsdbcsr/</loc>
       </url>
       <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/datastructures/dsdbsparse/</loc>
+      </url>
+      <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/datastructures/routines/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/fft/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/fft/ffts/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/fft/convolve/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/fft/convolve/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/fft/ffts/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/greens_function_solver/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/greens_function_solver/solver/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/greens_function_solver/inv/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/greens_function_solver/rgf/</loc>
@@ -238,22 +97,88 @@
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/greens_function_solver/rgf_dist/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/greens_function_solver/_serinv/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/greens_function_solver/solver/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/greens_function_solver/inv/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/datastructure/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/datastructure/cupy/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/datastructure/cupy/dsdbcoo/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/datastructure/cupy/dsdbcsr/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/datastructure/cupy/dsdbsparse/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/datastructure/numba/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/datastructure/numba/dsdbcoo/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/datastructure/numba/dsdbcsr/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/datastructure/numba/dsdbsparse/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/inplace/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/inplace/cupy/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/inplace/cupy/inplace/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/inplace/numba/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/inplace/numba/inplace/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/linalg/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/linalg/eig/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/linalg/eigvalsh/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/linalg/inv/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/linalg/kron/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/linalg/qr/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/linalg/svd/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/kernels/operator/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/nevp/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/nevp/nevp/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/nevp/beyn/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/nevp/full/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/nevp/nevp/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/profiling/</loc>
@@ -265,13 +190,13 @@
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/toeplitz/</loc>
       </url>
       <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/toeplitz/circulant/</loc>
+      </url>
+      <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/toeplitz/toeplitz/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/utils/</loc>
-      </url>
-      <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/utils/solvers_utils/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/utils/gpu_utils/</loc>
@@ -280,13 +205,19 @@
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/utils/hdf5_utils/</loc>
       </url>
       <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/utils/inplace_utils/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/utils/memory_utils/</loc>
+      </url>
+      <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/utils/mpi_utils/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/utils/sparse_utils/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/utils/solvers_utils/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/utils/inplace_utils/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/utils/sparse_utils/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/utils/stack_utils/</loc>
@@ -295,16 +226,31 @@
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/wave_function_solver/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/wave_function_solver/superlu/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/wave_function_solver/auto_select/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/wave_function_solver/cudss/</loc>
       </url>
       <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/wave_function_solver/mock/</loc>
+      </url>
+      <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/wave_function_solver/mumps/</loc>
       </url>
       <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/wave_function_solver/pardiso/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/wave_function_solver/petsc/</loc>
+      </url>
+      <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/qttools/wave_function_solver/solver/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/wave_function_solver/superlu/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/qttools/wave_function_solver/thomas/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/</loc>
@@ -313,28 +259,58 @@
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/bandstructure/</loc>
       </url>
       <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/bandstructure/band_edges/</loc>
+      </url>
+      <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/bandstructure/contact/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/bandstructure/band_edges/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/cli/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/cli/main/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/config/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/config/merge/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/contact/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/contact/base/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/contact/discovery/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/contact/qtbm/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/contact/scba/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/scba/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/config/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/qtbm/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/constants/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/observables/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/utils/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/qtbm/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/constants/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/scba/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/scsp/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/sse/</loc>
@@ -346,25 +322,37 @@
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/subsystem/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/coulomb_screening/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/transport/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/coulomb_screening/solver/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/core/utils/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/coulomb_screening/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/coulomb_screening/polarization/</loc>
       </url>
       <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/coulomb_screening/solver/</loc>
+      </url>
+      <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/device/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/device/base/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/device/inputs/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electron/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/device/qtbm/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electron/sse_photon/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/device/scba/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electron/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electron/solver/</loc>
@@ -379,6 +367,36 @@
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electron/sse_phonon/</loc>
       </url>
       <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electron/sse_photon/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electrostatics/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electrostatics/assembly/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electrostatics/density_response/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electrostatics/electrostatics/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electrostatics/fermi_integrals/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electrostatics/geometry_config/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electrostatics/meshing/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electrostatics/mixer/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/electrostatics/solver/</loc>
+      </url>
+      <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/grid/</loc>
       </url>
       <url>
@@ -388,18 +406,195 @@
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/grid/kpoints/</loc>
       </url>
       <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/grid/utils/</loc>
+      </url>
+      <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/photon/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/photon/solver/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/photon/polarization/</loc>
       </url>
       <url>
-        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/photon/polarization/</loc>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/photon/solver/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/post_processing/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/post_processing/plot_ldos/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/pre_processsing/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/pre_processsing/contact_bandstructure/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/pre_processsing/contact_fermi_level/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/pre_processsing/pre_process/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/contributing/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/getting_started/first_simulation/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/getting_started/installation/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/getting_started/what_is_quatrex/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/cli/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/examples/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/examples/cnt/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/examples/mos2/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/examples/silicon/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/input_data/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/electrostatics/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/lyapunov/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/negf/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/nevp/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/obc/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/qtbm/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/methodology/quantum_transport/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/band_edge/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/box/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/comm/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/compute/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/contact/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/convolve/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/coulomb_screening/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/cylinder/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/device/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/electron/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/electrostatics/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/geometry/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/lyapunov/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/lyapunov_compute/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/memoizer/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/nevp/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/obc/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/output/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/phonon/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/photon/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/pre_process/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/qtbm/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/quatrex/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/rectangle/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/region/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/scba/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/scsp/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/shape_difference/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/shape_union/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/solver/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/surface_properties/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/tube/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/volume_properties/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/simulation_output/</loc>
       </url>
 </urlset>

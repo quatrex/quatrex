@@ -28,7 +28,8 @@ _SOLVER_REGISTRY: dict[str, type[WFSolver]] = {
 
 
 def _select_distributed_solver_class() -> type[WFSolver]:
-    """Selects the best wave function solver class for distributed execution."""
+    """Selects the best wave function solver class for distributed
+    execution."""
     if not (cudss_available or petsc_available):
         raise ValueError(
             "Distributed execution requires cuDSS or PETSc to be available."
@@ -48,7 +49,8 @@ def _select_non_distributed_solver_class(
     matrix_property: str | None = None,
     matrix_view: str | None = None,
 ) -> type[WFSolver]:
-    """Selects the best wave function solver class for serial execution."""
+    """Selects the best wave function solver class for serial
+    execution."""
     if xp.__name__ == "cupy":
         if cudss_available:
             return cuDSS
@@ -81,18 +83,19 @@ def resolve_solver_class(
     solver_name: str,
     comm: _SubCommunicator | None = None,
 ) -> type[WFSolver]:
-    """Resolves the concrete solver class that will handle matrix solves.
+    """Resolves the concrete solver class that will handle matrix
+    solves.
 
-    For ``"auto"``, this returns the solver class that auto-selection
-    will pick for the active backend and communicator size. For
-    ``"mock"``, this returns the underlying serial solver class that
-    ``Mock`` delegates to so callers can inspect its supported views and
+    For `"auto"`, this returns the solver class that auto-selection will
+    pick for the active backend and communicator size. For `"mock"`,
+    this returns the underlying serial solver class that `Mock`
+    delegates to so callers can inspect its supported views and
     properties.
 
     Parameters
     ----------
     solver_name : str
-        Name of the direct solver or ``"auto"``.
+        Name of the direct solver or `"auto"`.
     comm : _SubCommunicator, optional
         Communicator used to determine whether execution is distributed.
 
@@ -120,7 +123,8 @@ def _select_distributed_solver(
     inputs: dict[str, Any],
     solver_options: dict[str, Any],
 ) -> WFSolver:
-    """Selects and instantiates the best distributed wave function solver."""
+    """Selects and instantiates the best distributed wave function
+    solver."""
     solver_cls = _select_distributed_solver_class()
     if quatrex_comm.rank == 0:
         print(
@@ -175,26 +179,25 @@ def configure_solver(
     Parameters
     ----------
     solver_name : str
-        Name of the direct solver: ``"cudss"``, ``"mock"``, ``"mumps"``,
-        ``"pardiso"``, ``"petsc"``, ``"superlu"``, ``"thomas"``, or
-        ``"auto"``.
+        Name of the direct solver: `"cudss"`, `"mock"`, `"mumps"`,
+        `"pardiso"`, `"petsc"`, `"superlu"`, `"thomas"`, or `"auto"`.
     matrix_dtype : xp.dtype or type or str, optional
         The data type of the system matrix. Default is
-        ``xp.dtype("complex128")``.
+        `xp.dtype("complex128")`.
     matrix_property : str, optional
         Symmetry and definiteness property of the system matrix. Default
-        is ``"general"``.
+        is `"general"`.
     matrix_view : str, optional
-        Sparsity view of the system matrix. Default is ``"full"``.
+        Sparsity view of the system matrix. Default is `"full"`.
     comm : _SubCommunicator, optional
         Communicator for distributed solves. Must be provided together
-        with ``local_rows``.
+        with `local_rows`.
     local_rows : tuple[int, int], optional
-        Exclusive ``(start_row, end_row)`` range owned by this rank.
-        Must be provided together with ``comm``.
+        Exclusive `(start_row, end_row)` range owned by this rank. Must
+        be provided together with `comm`.
     solver_options : dict[str, Any], optional
         Additional backend-specific keyword arguments (for example,
-        ``{"petsc_options": {...}}`` or ``{"overwrite_b": True}``).
+        `{"petsc_options": {...}}` or `{"overwrite_b": True}`).
 
     Returns
     -------

@@ -32,18 +32,18 @@ class Mock(WFSolver):
     ----------
     matrix_dtype : xp.dtype or type or str, optional
         The data type of the system matrix. Default is
-        ``xp.dtype("complex128")``.
+        `xp.dtype("complex128")`.
     matrix_property : str, optional
         Symmetry and definiteness property of the system matrix. Default
-        is ``"general"``.
+        is `"general"`.
     matrix_view : str, optional
-        Sparsity view of the system matrix. Default is ``"full"``.
+        Sparsity view of the system matrix. Default is `"full"`.
     comm : _SubCommunicator, optional
         The communicator for distributed solves. Must be provided
-        together with ``local_rows``.
+        together with `local_rows`.
     local_rows : tuple[int, int], optional
-        Exclusive ``(start_row, end_row)`` range owned by this rank for
-        distributed solves. Must be provided together with ``comm``.
+        Exclusive `(start_row, end_row)` range owned by this rank for
+        distributed solves. Must be provided together with `comm`.
 
     """
 
@@ -116,12 +116,14 @@ class Mock(WFSolver):
         )
 
     def _factorize(self, a: sparse.spmatrix) -> None:
-        """Gathers and factorizes the system matrix with the serial solver."""
+        """Gathers and factorizes the system matrix with the serial
+        solver."""
         a_global = self._gather_matrix(a)
         fmt = self._solver.preferred_format
         if a_global.format != fmt:
             a_global = a_global.asformat(fmt)
-        # Re-analyze on each factorize because gathered buffers have new addresses.
+        # Re-analyze on each factorize because gathered buffers have new
+        # addresses.
         self._solver.analyze(a_global)
         self._solver.factorize(a_global)
 

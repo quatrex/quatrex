@@ -102,36 +102,36 @@ class cuDSS(WFSolver):
 
     For distributed solves, the user must provide a communicator and the
     local row distribution. The communicator must be compatible with the
-    cuDSS communication layer, which can be set via the ``CUDSS_COMM_LIB``
+    cuDSS communication layer, which can be set via the `CUDSS_COMM_LIB`
     environment variable. The local row distribution is specified as a
-    tuple of the form ``(start_row, end_row)`` for each process.
+    tuple of the form `(start_row, end_row)` for each process.
 
-    Note that even though cuDSS MGMN mode takes ``end_row`` to be
+    Note that even though cuDSS MGMN mode takes `end_row` to be
     inclusive, we use the exclusive convention in this solver to be
     consistent with Python slicing.
 
-    To reuse symbolic analysis across multiple :meth:`factorize` calls,
-    the ``indptr`` and ``indices`` device buffers of the CSR matrix must
-    remain at the same memory addresses as when :meth:`analyze` was
-    called (only ``a.data`` values may change).
+    To reuse symbolic analysis across multiple `factorize` calls, the
+    `indptr` and `indices` device buffers of the CSR matrix must remain
+    at the same memory addresses as when `analyze` was called (only
+    `a.data` values may change).
 
     Parameters
     ----------
     matrix_dtype : xp.dtype or type or str, optional
         The data type of the system matrix. Default is
-        ``xp.dtype("complex128")``.
+        `xp.dtype("complex128")`.
     matrix_property : str, optional
         Symmetry and definiteness property of the system matrix. Default
-        is ``"general"``.
+        is `"general"`.
     matrix_view : str, optional
-        Sparsity view of the system matrix (``"full"``, ``"upper"``, or
-        ``"lower"``). Default is ``"full"``.
+        Sparsity view of the system matrix (`"full"`, `"upper"`, or
+        `"lower"`). Default is `"full"`.
     comm : _SubCommunicator, optional
         The communicator for distributed solves. Must be provided
-        together with ``local_rows``.
+        together with `local_rows`.
     local_rows : tuple[int, int], optional
-        Exclusive ``(start_row, end_row)`` range owned by this rank for
-        distributed solves. Must be provided together with ``comm``.
+        Exclusive `(start_row, end_row)` range owned by this rank for
+        distributed solves. Must be provided together with `comm`.
 
     """
 
@@ -182,8 +182,9 @@ class cuDSS(WFSolver):
         self._indptr_ptr = None
         self._indices_ptr = None
         self._nrows_global = None
-        # Keep Python references to the GPU buffers backing _matrix_handle
-        # so CuPy's memory pool cannot reclaim them between phases.
+        # Keep Python references to the GPU buffers backing
+        # _matrix_handle so CuPy's memory pool cannot reclaim them
+        # between phases.
         self._indptr = None
         self._indices = None
         self._data = None
@@ -251,7 +252,8 @@ class cuDSS(WFSolver):
             cudss.set_threading_layer(self._solver_handle, threading_lib)
 
     def _reset(self) -> None:
-        """Destroys the cached cuDSS matrix descriptor and buffer refs."""
+        """Destroys the cached cuDSS matrix descriptor and buffer
+        refs."""
         if getattr(self, "_matrix_handle", None) is not None:
             cudss.matrix_destroy(self._matrix_handle)
             self._matrix_handle = None
@@ -263,7 +265,8 @@ class cuDSS(WFSolver):
         self._data = None
 
     def close(self) -> None:
-        """Frees all cuDSS solver handles and internal data structures."""
+        """Frees all cuDSS solver handles and internal data
+        structures."""
         self._reset()
         if hasattr(self, "_solver_data") and self._solver_data is not None:
             cudss.data_destroy(self._solver_handle, self._solver_data)
@@ -280,7 +283,8 @@ class cuDSS(WFSolver):
         self.close()
 
     def _validate_csr(self, a: sparse.spmatrix) -> None:
-        """Validates that ``a`` is a CuPy CSR matrix with int32 indices."""
+        """Validates that `a` is a CuPy CSR matrix with int32
+        indices."""
         if get_array_module_name(a) != "cupyx":
             raise ValueError(
                 "System matrix a must be a CuPy sparse CSR matrix on the GPU. "
@@ -296,7 +300,7 @@ class cuDSS(WFSolver):
             )
 
     def _create_cudss_csr(self, a: sparse.csr_matrix) -> int:
-        """Creates a new cuDSS CSR descriptor for ``a``."""
+        """Creates a new cuDSS CSR descriptor for `a`."""
         # NOTE: We assume that the matrix is always square and in the
         # case of a distributed matrix, partitioned along the rows.
         nrows = ncols = a.shape[1]
@@ -355,7 +359,7 @@ class cuDSS(WFSolver):
         synchronize_current_stream()
 
     def _analyze(self, a: sparse.csr_matrix) -> None:
-        """Performs symbolic factorization of the CSR matrix ``a``."""
+        """Performs symbolic factorization of the CSR matrix `a`."""
         self._validate_csr(a)
 
         with profiler.profile_range(
@@ -395,7 +399,7 @@ class cuDSS(WFSolver):
                 print(message, flush=True)
 
     def _factorize(self, a: sparse.csr_matrix) -> None:
-        """Performs numerical factorization of the CSR matrix ``a``."""
+        """Performs numerical factorization of the CSR matrix `a`."""
         self._validate_csr(a)
 
         if a.indptr.data.ptr != self._indptr_ptr:
@@ -419,7 +423,7 @@ class cuDSS(WFSolver):
             self._execute_phase(cudss.Phase.FACTORIZATION, self._matrix_handle, 0, 0)
 
     def _solve(self, b: NDArray) -> NDArray:
-        """Solves the factorized linear system for ``b``."""
+        """Solves the factorized linear system for `b`."""
         if get_array_module_name(b) != "cupy":
             raise ValueError(
                 "Right-hand side b must be a CuPy array on the GPU. "

@@ -29,20 +29,21 @@ _PARDISO_MATRIX_TYPES: dict[tuple[bool, str], str] = {
 
 
 class PARDISO(WFSolver):
-    """Wave function solver using Intel MKL PARDISO for sparse direct solves.
+    """Wave function solver using Intel MKL PARDISO for sparse direct
+    solves.
 
     Parameters
     ----------
     matrix_dtype : xp.dtype or type or str, optional
-        The data type of the system matrix (``float64`` or
-        ``complex128``). Default is ``xp.dtype("complex128")``.
+        The data type of the system matrix (`float64` or `complex128`).
+        Default is `xp.dtype("complex128")`.
     matrix_property : str, optional
         Symmetry and definiteness property of the system matrix. Default
-        is ``"general"``.
+        is `"general"`.
     matrix_view : str, optional
-        Sparsity view of the system matrix (``"full"`` for general
-        matrices, ``"upper"`` for symmetric/Hermitian matrices). Default
-        is ``"full"``.
+        Sparsity view of the system matrix (`"full"` for general
+        matrices, `"upper"` for symmetric/Hermitian matrices). Default
+        is `"full"`.
     comm : _SubCommunicator, optional
         Communicator (only single-rank supported).
     local_rows : tuple[int, int], optional
@@ -94,6 +95,10 @@ class PARDISO(WFSolver):
         is_complex = bool(xp.issubdtype(self.matrix_dtype, xp.complexfloating))
         pardiso_type = _PARDISO_MATRIX_TYPES.get((is_complex, self.matrix_property))
         if pardiso_type is None or pardiso_type not in MATRIX_TYPES:
+            # NOTE: The matrix view option is not explicitely passed to
+            # PARDISO. For matrices with symmetric structure, the solver
+            # always uses the upper triangular part, so this is just a
+            # hint to the user.
             raise ValueError(
                 f"Unsupported combination of matrix_dtype='{self.matrix_dtype}' "
                 f"and matrix_property='{self.matrix_property}' for PARDISO."
@@ -104,7 +109,7 @@ class PARDISO(WFSolver):
         self._context = None
 
     def _analyze(self, a: sparse.spmatrix) -> None:
-        """Performs symbolic analysis of ``a`` using PARDISO."""
+        """Performs symbolic analysis of `a` using PARDISO."""
         with profiler.profile_range("PARDISO: analysis", level="default"):
             self._reset()
             self._context = MKLPardisoSolver(
@@ -115,13 +120,13 @@ class PARDISO(WFSolver):
             )
 
     def _factorize(self, a: sparse.spmatrix) -> None:
-        """Performs numerical factorization of ``a`` using PARDISO."""
+        """Performs numerical factorization of `a` using PARDISO."""
         with profiler.profile_range("PARDISO: factorization", level="default"):
             self._context.refactor(a)
 
     @profiler.profile("PARDISO: solve", level="default")
     def _solve(self, b: NDArray) -> NDArray:
-        """Solves the factorized system for ``b`` using PARDISO."""
+        """Solves the factorized system for `b` using PARDISO."""
         return self._context.solve(b)
 
     def _reset(self) -> None:

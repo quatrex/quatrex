@@ -77,9 +77,10 @@ def check_pointers_equal(arr1: NDArray, arr2: NDArray):
 def get_host(arr: NDArray, out: None | NDArray = None) -> NDArray:
     """Returns the host array of the given array.
 
-    Note: special behaviour if numpy is used:
-    If out is not set, then the returned array is the same as the input
-    and the pointers alias.
+    Note
+    ----
+    Special behaviour if numpy is used: If out is not set, then the
+    returned array is the same as the input and the pointers alias.
 
     Parameters
     ----------
@@ -105,9 +106,10 @@ def get_host(arr: NDArray, out: None | NDArray = None) -> NDArray:
 def get_device(arr: NDArray, out: None | NDArray = None) -> NDArray:
     """Returns the device array of the given array.
 
-    Note: special behaviour if cupy is used:
-    If out is not set, then the returned array is the same as the input
-    and the pointers alias.
+    Note
+    ----
+    Special behaviour if cupy is used: If out is not set, then the
+    returned array is the same as the input and the pointers alias.
 
     Parameters
     ----------
@@ -147,11 +149,11 @@ def get_any_location(
     arr : NDArray
         The array to convert.
     output_module : str
-        The desired location.
-        The location can be either "numpy" or "cupy".
+        The desired location. The location can be either "numpy" or
+        "cupy".
     use_pinned_memory : bool, optional
-        Whether to use pinnend memory if cupy is used.
-        Default is `True`.
+        Whether to use pinnend memory if cupy is used. Default is
+        `True`.
 
     Returns
     -------
@@ -184,7 +186,8 @@ def get_any_location(
         and output_module == "numpy"
         and xp.__name__ == "cupy"
     ):
-        # Fix issue that for get/asnumpy, both arrays need to be contiguous
+        # Fix issue that for get/asnumpy, both arrays need to be
+        # contiguous
         arr_in = xp.ascontiguousarray(arr)
         arr_out = empty_like_pinned(arr_in)
 
@@ -192,8 +195,8 @@ def get_any_location(
         return get_host(arr_in, arr_out)
     elif output_module == "cupy":
         arr_out = get_device(arr_in, arr_out)
-        # IF pinnend memory is used,
-        # then the h2d copy is asynchronous and we need to synchronize
+        # IF pinnend memory is used, then the h2d copy is asynchronous
+        # and we need to synchronize
         synchronize_current_stream()
         return arr_out
     else:
@@ -215,9 +218,8 @@ def empty_pinned(
     dtype : data-type, optional
         Desired data-type for the array. Default is `float`.
     order : {'C', 'F'}, optional
-        Whether to store multi-dimensional data in row-major
-        (C-style) or column-major (Fortran-style) order in memory.
-        Default is 'C'.
+        Whether to store multi-dimensional data in row-major (C-style)
+        or column-major (Fortran-style) order in memory. Default is 'C'.
 
     Returns
     -------
@@ -249,9 +251,8 @@ def zeros_pinned(
     dtype : data-type, optional
         The desired data-type for the array. Default is `float`.
     order : {'C', 'F'}, optional
-        Whether to store multi-dimensional data in row-major
-        (C-style) or column-major (Fortran-style) order in memory.
-        Default is 'C'.
+        Whether to store multi-dimensional data in row-major (C-style)
+        or column-major (Fortran-style) order in memory. Default is 'C'.
 
     Returns
     -------
@@ -274,21 +275,22 @@ def empty_like_pinned(
     order: str = "K",
     shape: int | tuple[int, ...] = None,
 ):
-    """Returns a new array with the same shape and type as a given array.
+    """Returns a new array with the same shape and type as a given
+    array.
     The array is allocated in pinned memory if using cupy.
 
     Parameters
     ----------
     a : NDArray
-        The shape and data-type of `a` define these same attributes of the
-        returned array.
+        The shape and data-type of `a` define these same attributes of
+        the returned array.
     dtype : data-type, optional
         Overrides the data type of the result.
     order : {'C', 'F', 'A', 'K'}, optional
-        Overrides the memory layout of the
-        result. ``'C'`` means C-order, ``'F'`` means F-order, ``'A'`` means
-        ``'F'`` if ``a`` is Fortran contiguous, ``'C'`` otherwise.
-        ``'K'`` means match the layout of ``a`` as closely as possible.
+        Overrides the memory layout of the result. `'C'` means C-order,
+        `'F'` means F-order, `'A'` means `'F'` if `a` is Fortran
+        contiguous, `'C'` otherwise. `'K'` means match the layout of `a`
+        as closely as possible.
     shape : int or tuple of ints, optional
         Overrides the shape of the result.
 
@@ -313,21 +315,22 @@ def zeros_like_pinned(
     order: str = "K",
     shape: int | tuple[int, ...] = None,
 ):
-    """Returns an array of zeros with the same shape and type as a given array.
+    """Returns an array of zeros with the same shape and type as a given
+    array.
     The array is allocated in pinned memory if using cupy.
 
     Parameters
     ----------
     a : NDArray
-        The shape and data-type of `a` define these same attributes of the
-        returned array.
+        The shape and data-type of `a` define these same attributes of
+        the returned array.
     dtype : data-type, optional
         Overrides the data type of the result.
     order : {'C', 'F', 'A', 'K'}, optional
-        Overrides the memory layout of the
-        result. ``'C'`` means C-order, ``'F'`` means F-order, ``'A'`` means
-        ``'F'`` if ``a`` is Fortran contiguous, ``'C'`` otherwise.
-        ``'K'`` means match the layout of ``a`` as closely as possible.
+        Overrides the memory layout of the result. `'C'` means C-order,
+        `'F'` means F-order, `'A'` means `'F'` if `a` is Fortran
+        contiguous, `'C'` otherwise. `'K'` means match the layout of `a`
+        as closely as possible.
     shape : int or tuple of ints, optional
         Overrides the shape of the result.
 

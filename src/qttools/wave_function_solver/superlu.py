@@ -27,20 +27,20 @@ class SuperLU(WFSolver):
     or GPU.
 
     SuperLU does not expose a separate symbolic analysis phase;
-    :meth:`analyze` is a no-op that transitions the solver state to
-    :attr:`~qttools.wave_function_solver.solver.SolverState.ANALYZED`.
+    `analyze` is a no-op that transitions the solver state to
+    `SolverState.ANALYZED`.
 
     Parameters
     ----------
     matrix_dtype : xp.dtype or type or str, optional
         The data type of the system matrix. Default is
-        ``xp.dtype("complex128")``.
+        `xp.dtype("complex128")`.
     matrix_property : str, optional
         Symmetry and definiteness property of the system matrix. Default
-        is ``"general"``.
+        is `"general"`.
     matrix_view : str, optional
         Sparsity view of the system matrix. SuperLU only supports
-        ``"full"``. Default is ``"full"``.
+        `"full"`. Default is `"full"`.
     comm : _SubCommunicator, optional
         Communicator (only single-rank supported).
     local_rows : tuple[int, int], optional
@@ -75,13 +75,13 @@ class SuperLU(WFSolver):
         self._lu = None
 
     def _factorize(self, a: sparse.spmatrix) -> None:
-        """Computes the LU decomposition of ``a``."""
+        """Computes the LU decomposition of `a`."""
         with profiler.profile_range("SuperLU: factorization", level="default"):
             self._lu = linalg.splu(a)
 
     @profiler.profile("SuperLU: solve", level="default")
     def _solve(self, b: NDArray) -> NDArray:
-        """Solves the factorized system for ``b``."""
+        """Solves the factorized system for `b`."""
         return self._lu.solve(b)
 
     def _reset(self) -> None:

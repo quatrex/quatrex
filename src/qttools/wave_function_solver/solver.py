@@ -38,33 +38,33 @@ class WFSolver(ABC):
 
     Solvers follow an explicit three-phase lifecycle:
 
-    1. :meth:`analyze`: symbolic analysis / ordering of the sparsity
-       pattern (a no-op for solvers without a separate analysis phase).
-    2. :meth:`factorize`: numerical factorization (or matrix binding for
+    1. `analyze`: symbolic analysis / ordering of the sparsity pattern
+       (a no-op for solvers without a separate analysis phase).
+    2. `factorize`: numerical factorization (or matrix binding for
        solvers without a standalone factorization phase).
-    3. :meth:`solve`: triangular / back-substitution solve for one or
-       more right-hand sides.
+    3. `solve`: triangular / back-substitution solve for one or more
+       right-hand sides.
 
-    Calling :meth:`factorize` before :meth:`analyze`, or :meth:`solve`
-    before :meth:`factorize`, raises a :class:`RuntimeError`.
+    Calling `factorize` before `analyze`, or `solve` before `factorize`,
+    raises a `RuntimeError`.
 
     Parameters
     ----------
     matrix_dtype : xp.dtype or type or str, optional
         The data type of the system matrix. Default is
-        ``xp.dtype("complex128")``.
+        `xp.dtype("complex128")`.
     matrix_property : str, optional
         Symmetry and definiteness property of the system matrix. Must be
-        one of :data:`MATRIX_PROPERTIES`. Default is ``"general"``.
+        one of :data:`MATRIX_PROPERTIES`. Default is `"general"`.
     matrix_view : str, optional
-        Sparsity view of the system matrix (``"full"``, ``"upper"``, or
-        ``"lower"``). Default is ``"full"``.
+        Sparsity view of the system matrix (`"full"`, `"upper"`, or
+        `"lower"`). Default is `"full"`.
     comm : _SubCommunicator, optional
         The communicator for distributed solves. Must be provided
-        together with ``local_rows``.
+        together with `local_rows`.
     local_rows : tuple[int, int], optional
-        Exclusive ``(start_row, end_row)`` range owned by this rank for
-        distributed solves. Must be provided together with ``comm``.
+        Exclusive `(start_row, end_row)` range owned by this rank for
+        distributed solves. Must be provided together with `comm`.
 
     """
 
@@ -181,9 +181,9 @@ class WFSolver(ABC):
     def analyze(self, a: sparse.spmatrix) -> None:
         """Performs symbolic analysis of the sparse system matrix.
 
-        Calling ``analyze`` invalidates any previous numerical
+        Calling `analyze` invalidates any previous numerical
         factorization and transitions the solver to
-        :attr:`SolverState.ANALYZED`.
+        `SolverState.ANALYZED`.
 
         Parameters
         ----------
@@ -203,8 +203,8 @@ class WFSolver(ABC):
     def factorize(self, a: sparse.spmatrix) -> None:
         """Performs numerical factorization of the sparse system matrix.
 
-        Requires :meth:`analyze` to have been called first. Transitions
-        the solver to :attr:`SolverState.FACTORIZED`.
+        Requires `analyze` to have been called first. Transitions the
+        solver to `SolverState.FACTORIZED`.
 
         Parameters
         ----------
@@ -227,20 +227,20 @@ class WFSolver(ABC):
         self._state = SolverState.FACTORIZED
 
     def solve(self, b: NDArray) -> NDArray:
-        """Solves the factorized sparse linear system for ``b``.
+        """Solves the factorized sparse linear system for `b`.
 
-        Requires :meth:`factorize` to have been called first.
+        Requires `factorize` to have been called first.
 
         Parameters
         ----------
         b : NDArray
-            Right-hand side vector or matrix of shape ``(n,)`` or
-            ``(n, m)``.
+            Right-hand side vector or matrix of shape `(n,)` or `(n,
+            m)`.
 
         Returns
         -------
         x : NDArray
-            Solution array with the same shape as ``b``.
+            Solution array with the same shape as `b`.
 
         """
         if not self.is_factorized:

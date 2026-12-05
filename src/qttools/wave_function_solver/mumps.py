@@ -22,29 +22,29 @@ class MUMPS(WFSolver):
     """Wave function solver using MUMPS for sparse matrix solving.
 
     This solver uses MUMPS to solve sparse linear systems on the CPU.
-    Symbolic analysis is performed in :meth:`analyze` and reused across
-    subsequent :meth:`factorize` calls until :meth:`analyze` or
-    :meth:`reset` is called again.
+    Symbolic analysis is performed in `analyze` and reused across
+    subsequent `factorize` calls until `analyze` or `reset` is called
+    again.
 
     Parameters
     ----------
     matrix_dtype : xp.dtype or type or str, optional
         The data type of the system matrix. Default is
-        ``xp.dtype("complex128")``.
+        `xp.dtype("complex128")`.
     matrix_property : str, optional
         Symmetry and definiteness property of the system matrix. MUMPS
-        currently only supports ``"general"``. Default is ``"general"``.
+        currently only supports `"general"`. Default is `"general"`.
     matrix_view : str, optional
         Sparsity view of the system matrix. MUMPS currently only
-        supports ``"full"``. Default is ``"full"``.
+        supports `"full"`. Default is `"full"`.
     comm : _SubCommunicator, optional
         Communicator (only single-rank supported).
     local_rows : tuple[int, int], optional
         Local row range (only single-rank supported).
     ordering : str, optional
         The ordering method to use for the matrix factorization. Valid
-        options are ``'amd'``, ``'amf'``, ``'scotch'``, ``'pord'``,
-        ``'metis'``, ``'qamd'``, and ``'auto'``. Default is ``'metis'``.
+        options are `'amd'`, `'amf'`, `'scotch'`, `'pord'`, `'metis'`,
+        `'qamd'`, and `'auto'`. Default is `'metis'`.
     verbose : bool, optional
         If True, enable verbose output from MUMPS. Default is False.
 
@@ -96,20 +96,20 @@ class MUMPS(WFSolver):
         self._context = None
 
     def _analyze(self, a: sparse.spmatrix) -> None:
-        """Performs symbolic analysis of ``a`` using MUMPS."""
+        """Performs symbolic analysis of `a` using MUMPS."""
         with profiler.profile_range("MUMPS: analysis", level="default"):
             self._reset()
             self._context = mumps.Context(verbose=self.verbose)
             self._context.analyze(a, ordering=self.ordering)
 
     def _factorize(self, a: sparse.spmatrix) -> None:
-        """Performs numerical factorization of ``a`` using MUMPS."""
+        """Performs numerical factorization of `a` using MUMPS."""
         with profiler.profile_range("MUMPS: factorization", level="default"):
             self._context.factor(a, ordering=self.ordering, reuse_analysis=True)
 
     @profiler.profile("MUMPS: solve", level="default")
     def _solve(self, b: NDArray) -> NDArray:
-        """Solves the factorized system for ``b`` using MUMPS."""
+        """Solves the factorized system for `b` using MUMPS."""
         return self._context.solve(b)
 
     def _reset(self) -> None:

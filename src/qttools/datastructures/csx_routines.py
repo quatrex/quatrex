@@ -75,7 +75,11 @@ def make_canonical_coo(
 
     """
     # Sort the indices and data to get the canonical format
-    sort_idx = xp.lexsort(xp.stack((col_ind, row_ind)))
+    _col_ind = col_ind.get()
+    _row_ind = row_ind.get()
+
+    sort_idx = np.lexsort(np.stack((_col_ind, _row_ind)))
+    sort_idx = xp.array(sort_idx)
 
     row_ind = row_ind[sort_idx]
     col_ind = col_ind[sort_idx]

@@ -133,28 +133,28 @@ class QTBM(TransportSolver):
         # Check if we can use real arithmetic for the system matrix
         # and solvers (only possible for reduced method with real
         # Hamiltonian and no k-point shift)
-        if (
-            not self.device.are_matrices_complex
-            and self.config.device.kpoint_grid == (1, 1, 1)
-            and self.config.device.kpoint_shift == (0, 0, 0)
-        ):
-            if comm.rank == 0:
-                print(
-                    "REAL SYSTEM MATRIX OPTIMIZATION ENABLED:\n"
-                    "Using real arithmetic for the bare system matrix.",
-                    flush=True,
-                )
-                if self.low_rank_obc:
-                    print(
-                        "Using real arithmetic for the solver.",
-                        flush=True,
-                    )
-            bare_system_matrix_dtype = xp.dtype("float64")
-            bare_system_matrix_property = "symmetric_indefinite"
+        # if (
+        #     not self.device.are_matrices_complex
+        #     and self.config.device.kpoint_grid == (1, 1, 1)
+        #     and self.config.device.kpoint_shift == (0, 0, 0)
+        # ):
+        #     if comm.rank == 0:
+        #         print(
+        #             "REAL SYSTEM MATRIX OPTIMIZATION ENABLED:\n"
+        #             "Using real arithmetic for the bare system matrix.",
+        #             flush=True,
+        #         )
+        #         if self.low_rank_obc:
+        #             print(
+        #                 "Using real arithmetic for the solver.",
+        #                 flush=True,
+        #             )
+        #     bare_system_matrix_dtype = xp.dtype("float64")
+        #     bare_system_matrix_property = "symmetric_indefinite"
 
-        else:
-            bare_system_matrix_dtype = xp.dtype("complex128")
-            bare_system_matrix_property = "hermitian_indefinite"
+        # else:
+        bare_system_matrix_dtype = xp.dtype("complex128")
+        bare_system_matrix_property = "hermitian_indefinite"
 
         if self.low_rank_obc:
             system_matrix_dtype = bare_system_matrix_dtype
@@ -1405,14 +1405,16 @@ class QTBM(TransportSolver):
                         elif "upper" in self._solver.valid_views():
                             system_matrix = self.bare_system_matrix
                         else:
-                            with profiler.profile_range(
-                                label="QTBM: unsymmetrize",
-                                level="debug",
-                                comm=comm.block,
-                            ):
-                                system_matrix = (
-                                    self.bare_system_matrix.expand_symmetry()
-                                )
+                            # with profiler.profile_range(
+                            #     label="QTBM: unsymmetrize",
+                            #     level="debug",
+                            #     comm=comm.block,
+                            # ):
+                            #     system_matrix = (
+                            #         self.bare_system_matrix.expand_symmetry()
+                            #     )
+
+                            system_matrix = bare_system_matrix
 
                         # Solve for the wavefunction
                         if QTX_PROFILE_LEVEL == "debug":
@@ -1420,6 +1422,28 @@ class QTBM(TransportSolver):
                                 f"Before solving the linear system {batch_start + energy_ind}",
                                 only_zero_rank=False,
                             )
+
+                        # tmp = system_matrix.tocsr().get()
+                        # import matplotlib.pyplot as plt
+                        # plt.spy(tmp, markersize=0.1)
+                        # plt.savefig(f"system_matrix_{comm.rank}.png", dpi=300)
+                        # del tmp
+
+                        # comm.block.barrier()
+
+                        # import cupy as cp
+                        # cp.cuda.Device().synchronize()
+                        # cp.get_default_memory_pool().free_all_blocks()
+                        # cp.get_default_pinned_memory_pool().free_all_blocks()
+
+                        # # TODO: debug test
+                        # rhs = rhs[:,0:1]
+                        # nnz = system_matrix.tocsr().nnz
+
+                        # total_nnz = comm.block._mpi_comm.allreduce(nnz)
+
+                        # print(comm.rank, " nnz, nnz/(2**31) ", nnz, nnz/(2**31), total_nnz, total_nnz/(2**31), flush=True)
+
                         phi = self._solver.solve(
                             system_matrix.tocsr(),
                             rhs,

@@ -50,6 +50,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <nvtx3/nvToolsExt.h>
 
 #include "StrumpackSparseSolver.h"
 
@@ -436,12 +437,15 @@ int qt_solve(void *hp, int mode, long long n, long long m_loc,
     STRUMPACK_RETURN_CODE sc;
 
     static const char *mode_names[] = {"DOFACT", "SamePattern", "FACTORED"};
-
+    nvtxRangePushA("qt_solve::memset_phase");
     memset(h->phase, 0, sizeof(h->phase));
+    nvtxRangePop();
 
+    nvtxRangePushA("qt_solve::check_mode");
     if (mode == QT_FACTORED) {
         if (!h->factored || !h->have_A) return QT_ERR_NOFACTOR;
     } else {
+        nvtxRangePushA("qt_solve::check_pattern");
         if (mode == QT_SAMEPATTERN && h->factored) {
             int bad = h->n != n || h->m_loc != m_loc ||
                       h->fst_row != fst_row || h->nnz_loc != nnz_loc ||
@@ -455,31 +459,47 @@ int qt_solve(void *hp, int mode, long long n, long long m_loc,
         } else {
             mode = QT_DOFACT;
         }
+        nvtxRangePop();
 
+        nvtxRangePushA("qt_solve::delete_factors");
         if (mode == QT_DOFACT && h->factored) {
             STRUMPACK_delete_factors(h->S);
             h->factored = 0;
         }
+        nvtxRangePop();
+
+        nvtxRangePushA("qt_solve::store_A");
 
         rc = store_A(h, n, m_loc, fst_row, nnz_loc, nzval, colind, rowptr);
+        nvtxRangePop();
         if (rc) return rc;
 
         if (mode == QT_DOFACT) {
+            nvtxRangePushA("qt_solve::build_dist");
             rc = build_dist(h);
+            nvtxRangePop();
             if (rc) return rc;
+            nvtxRangePushA("qt_solve::set_A");
             STRUMPACK_set_distributed_csr_matrix(
                 h->S, local_rows_ptr(h), h->rowptr, h->colind, h->nzval,
                 h->dist, h->symmetric_pattern);
+            nvtxRangePop();
         } else {
             /* Same pattern => same distribution; dist was kept from the
              * DOFACT call... but store_A released it, so rebuild. */
+            nvtxRangePushA("qt_solve::build_dist");
             rc = build_dist(h);
+            nvtxRangePop();
             if (rc) return rc;
+            nvtxRangePushA("qt_solve::update_A");
             STRUMPACK_update_distributed_csr_matrix_values(
                 h->S, local_rows_ptr(h), h->rowptr, h->colind, h->nzval,
                 h->dist, h->symmetric_pattern);
+            nvtxRangePop();
         }
     }
+    nvtxRangePop();
+    nvtxRangePushA("qt_solve::solve");
 
     if (h->verbose >= 2 && h->rank == 0) {
         printf("[qt_strumpack] enter solve mode=%s n=%lld nrhs=%d\n",
@@ -491,6 +511,7 @@ int qt_solve(void *hp, int mode, long long n, long long m_loc,
     int info = 0;
 
     if (mode != QT_FACTORED) {
+        nvtxRangePushA("qt_solve::reorder_factor");
         double t0 = MPI_Wtime();
         if (mode == QT_DOFACT) {
             sc = STRUMPACK_reorder(h->S);
@@ -500,6 +521,8 @@ int qt_solve(void *hp, int mode, long long n, long long m_loc,
             }
         }
         h->phase[QT_PH_REORDER] = MPI_Wtime() - t0;
+        nvtxRangePop();
+        nvtxRangePushA("qt_solve::factor");
 
         t0 = MPI_Wtime();
         sc = STRUMPACK_factor(h->S);
@@ -511,6 +534,7 @@ int qt_solve(void *hp, int mode, long long n, long long m_loc,
             return (int)sc;
         }
         h->factored = 1;
+        nvtxRangePop();
     }
 
     {
@@ -560,5 +584,6 @@ int qt_solve(void *hp, int mode, long long n, long long m_loc,
             fflush(stdout);
         }
     }
+    nvtxRangePop();
     return info;
 }

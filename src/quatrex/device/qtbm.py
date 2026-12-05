@@ -202,6 +202,7 @@ class QTBMDevice(BaseDevice):
 
         for dic in [self.hamiltonians, self.overlap_matrices]:
             for r, mat in dic.items():
+                mat = mat.tocoo()
                 row_inds = mat.row
                 col_inds = mat.col
                 data = mat.data

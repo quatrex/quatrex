@@ -252,11 +252,11 @@ class Strumpack(WFSolver):
                     f"{errors.get(rc, f'error {rc}')}."
                 )
 
-    def _get_handle(self, is_complex: bool, n: int, nnz_local: int) -> int:
+    def _get_handle(self, is_complex: bool, n: int, nnz_global: int) -> int:
         handle = self._handles.get(is_complex)
         if handle is None:
-            # Collective: all ranks agree on the index width.
-            nnz_global = int(self._mpi_comm.allreduce(int(nnz_local)))
+            # Collective: all ranks agree on the index width (nnz_global is
+            # already the allreduced value, so every rank sees the same).
             use64 = max(n, nnz_global) >= 2**31 - 1
 
             # Collective over the communicator.
@@ -370,9 +370,14 @@ class Strumpack(WFSolver):
                     a = a.copy()
                     a.sort_indices()
 
-                handle = self._get_handle(is_complex, n, a.nnz)
+                # Global nnz: all ranks must agree on the index width, and the
+                # overflow check must be collective-consistent (a rank-local
+                # raise would leave the other ranks hanging in a collective).
+                nnz_global = int(self._mpi_comm.allreduce(int(a.nnz)))
+
+                handle = self._get_handle(is_complex, n, nnz_global)
                 int_dtype = self._int_dtype[is_complex]
-                if int_dtype is np.int32 and max(n, a.nnz) >= 2**31 - 1:
+                if int_dtype is np.int32 and max(n, nnz_global) >= 2**31 - 1:
                     raise OverflowError(
                         "Problem too large for the 32-bit STRUMPACK handle created at "
                         "the first solve."

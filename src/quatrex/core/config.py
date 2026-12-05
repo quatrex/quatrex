@@ -554,7 +554,7 @@ class SolverConfig(BaseModel):
 
     """
 
-    order: Literal["nested_dissection"] | None = "nested_dissection"
+    order: Literal["nested_dissection", "none"] | None = "nested_dissection"
     """The order to use for the system matrix.
 
     If `None`, no reordering is applied. If `"nested_dissection"`, the
@@ -653,6 +653,13 @@ class SolverConfig(BaseModel):
                     "UseMatsolve": True,
                     "args": "--sp_enable_replace_tiny_pivots --sp_amalgamation_threshold 2 --sp_dense_tile_size 1024",
                 }
+
+        return self
+
+    @model_validator(mode="after")
+    def _check_order(self):
+        if self.order == "none":
+            self.order = None
 
         return self
 
@@ -1130,7 +1137,7 @@ class ContactConfig(BaseModel):
 
     """
 
-    num_kpoints_transport: int = 50
+    num_kpoints_transport: int = 7
     """Number of k-points to use for contact band structure calculation.
 
     This is used when automatically determining the Fermi level of the

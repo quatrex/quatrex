@@ -1,10 +1,6 @@
-# Copyright (c) 2024-2026 ETH Zurich and the authors of the quatrex package.
-
-"""Includes an own nested dissection algorithm."""
-
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import scipy.sparse as sp
@@ -27,6 +23,8 @@ class Block:
     # orbital range in the NEW ordering
     orb_start: int = 0
     orb_stop: int = 0
+    children: list[int] = field(default_factory=list)
+    parent: int = -1
 
 
 @dataclass
@@ -137,11 +135,12 @@ def atom_graph_from_cutoff(
 def nested_dissection_orbitals(
     atom_coordinates: NDArray,
     orbitals_per_atom: NDArray,
-    max_depth: int,
+    max_depth: int | None = None,
     matrices: list | None = None,
     cutoff: float | None = None,
     plane_tol: float = 1e-3,
     block_order: str = "geometric",
+    max_leaf_orbitals: int = 1024,
 ) -> NDResult:
     """Nested dissection ordering of orbitals.
 
@@ -151,11 +150,13 @@ def nested_dissection_orbitals(
         The coordinates of the atoms.
     orbitals_per_atom : NDArray
         The number of orbitals per atom.
-    max_depth : int
-        The maximum depth of the nested dissection tree.
+    max_depth : int, optional
+        The maximum depth of the nested dissection tree. If None, the
+        tree is grown until leaf blocks have at most `max_leaf_orbitals`
+        orbitals. Default is None.
     matrices : list of array-like, optional
-        The matrices to use for the atom graph. If not
-        provided, `cutoff` must be provided.
+        The matrices to use for the atom graph. If not provided,
+        `cutoff` must be provided.
     cutoff : float, optional
         The cutoff distance for the atom graph. If not provided,
         `matrices` must be provided.
@@ -164,6 +165,10 @@ def nested_dissection_orbitals(
     block_order : str, optional
         The ordering of atoms inside each block. Can be "geometric",
         "rcm", or "none". Default is "geometric".
+    max_leaf_orbitals : int, optional
+        The maximum number of orbitals in a leaf block. If a block has
+        more orbitals than this, it will be split further. Default is
+        1024.
 
     Returns
     -------
@@ -254,19 +259,30 @@ def nested_dissection_orbitals(
 
     blocks: list[Block] = []
 
-    def _recurse(atoms, depth):
-        if depth < max_depth and len(atoms) >= 2:
+    def _recurse(atoms, depth) -> int:
+        can_split = (
+            len(atoms) >= 2
+            and (max_depth is None or depth < max_depth)
+            and orbitals_per_atom[atoms].sum() > max_leaf_orbitals
+        )
+        if can_split:
             left, right = _split(atoms)
             left, right, sep = _separate(left, right)
             if len(left) > 0 and len(right) > 0:
-                _recurse(left, depth + 1)
-                _recurse(right, depth + 1)
-                if len(sep) > 0:
-                    blocks.append(Block("separator", depth, _order_block(sep)))
-                return
+                lc = _recurse(left, depth + 1)
+                rc = _recurse(right, depth + 1)
+                # always emit the separator, even if empty, so the tree stays binary
+                blocks.append(
+                    Block("separator", depth, _order_block(sep), children=[lc, rc])
+                )
+                return len(blocks) - 1
         blocks.append(Block("leaf", depth, _order_block(atoms)))
+        return len(blocks) - 1
 
     _recurse(np.arange(num_atoms), 0)
+    for i, b in enumerate(blocks):
+        for c in b.children:
+            blocks[c].parent = i
 
     atom_perm = np.concatenate([b.atoms for b in blocks])
     orb_start = np.concatenate([[0], np.cumsum(orbitals_per_atom)[:-1]])

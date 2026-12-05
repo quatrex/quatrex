@@ -548,7 +548,7 @@ class QTBMContact(BaseContact):
         m_origin = allgather_csx(
             m_origin,
             self.comm,
-            axis=0.0,
+            axis=0,
         )
 
         # Allgather_csx concatenates rows in rank order. Contact

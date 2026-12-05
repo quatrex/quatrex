@@ -5,6 +5,7 @@
 import re
 from pathlib import Path
 
+import numpy as np
 import scipy.sparse as sps
 
 from qttools.comm import comm
@@ -68,6 +69,25 @@ def combine_bond_currents(config: QuatrexConfig) -> Path | None:
         raise ValueError(
             f"Combined bond current matrix must be square, got shape {j_upper.shape}."
         )
+
+    if config.electron.solver.order == "nested_dissection":
+        perm_path = output_dir / "orbital_perm.npy"
+        if not perm_path.exists():
+            raise FileNotFoundError(
+                f"Nested dissection ordering is configured, but permutation "
+                f"file '{perm_path}' was not found."
+            )
+        orbital_perm = np.load(perm_path)
+        if orbital_perm.shape != (j_upper.shape[0],):
+            raise ValueError(
+                f"Expected orbital permutation of shape ({j_upper.shape[0]},), "
+                f"got {orbital_perm.shape}."
+            )
+        j_coo = j_upper.tocoo()
+        j_upper = sps.coo_matrix(
+            (j_coo.data, (orbital_perm[j_coo.row], orbital_perm[j_coo.col])),
+            shape=j_upper.shape,
+        ).tocsr()
 
     j_full = (j_upper - j_upper.T).tocsr()
     j_full.sort_indices()

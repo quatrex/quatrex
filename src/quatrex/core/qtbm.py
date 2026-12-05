@@ -1496,6 +1496,15 @@ class QTBM(TransportSolver):
 
         comm.block.barrier()
         if self.config.outputs.bond_currents:
+            if (
+                comm.rank == 0
+                and self.config.electron.solver.order == "nested_dissection"
+            ):
+                np.save(
+                    f"{output_dir}/orbital_perm.npy",
+                    self.device.nd_result.orbital_perm,
+                )
+
             if comm.stack.rank == 0:
                 data = get_host(self.observables.bond_currents)
                 row_ind = get_host(self.bare_system_matrix.row_ind)
@@ -1734,13 +1743,15 @@ class QTBM(TransportSolver):
                                 energy_ind=energy_ind,
                             )
 
-                        # Free unsymmetrized bare matrix before the linear
-                        # solve to minimize peak memory usage.
-                        del bare_system_matrix
-
                         if not self.low_rank_obc:
+                            # Free unsymmetrized bare matrix before the linear
+                            # solve to minimize peak memory usage.
+                            del bare_system_matrix
                             system_matrix = self.system_matrix
                         elif "upper" in self._solver.valid_views():
+                            # Free unsymmetrized bare matrix before the linear
+                            # solve to minimize peak memory usage.
+                            del bare_system_matrix
                             system_matrix = self.bare_system_matrix
                         else:
                             # with profiler.profile_range(

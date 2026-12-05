@@ -16,3 +16,8 @@ mpicc -O2 -fPIC -shared strumpack_shim.c -o libqt_strumpack_shim.so \
 export STRUMPACK_DIR=/ritom/scratch/cscs/amaeder/iwcn_width_scaling/STRUMPACK/install
 mpicc -O2 -fPIC -shared strumpack_shim.c -o libqt_strumpack_shim.so \
   -I$STRUMPACK_DIR/include -L$STRUMPACK_DIR/lib -L$STRUMPACK_DIR/lib64 -lstrumpack -Wl,-rpath,$STRUMPACK_DIR/lib -Wl,-rpath,$STRUMPACK_DIR/lib64
+
+mpicc -O2 -fPIC -shared strumpack_shim.c -o libqt_strumpack_shim.so \
+  -I$STRUMPACK_DIR/include -I$CUDA_HOME/include -I$CUDA_HOME/targets/sbsa-linux/include \
+  -L$STRUMPACK_DIR/lib -L$STRUMPACK_DIR/lib64 -lstrumpack \
+  -Wl,-rpath,$STRUMPACK_DIR/lib -Wl,-rpath,$STRUMPACK_DIR/lib64

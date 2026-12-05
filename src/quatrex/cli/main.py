@@ -348,6 +348,7 @@ def post_process(
         from quatrex.post_processing import post_process as main
 
         config = parse_config(config)
+        config.compute.comm.block_comm_size = 1
         setup_context(config)
 
         secho_header()
@@ -356,7 +357,7 @@ def post_process(
             limits=config.compute.blas_num_threads,
             user_api=config.compute.threadpool_api,
         ):
-            pprint(threadpool_info()) if comm.rank == 0 else None
+            print(pformat(threadpool_info()), flush=True) if comm.rank == 0 else None
             main(config)
 
     except Exception as e:

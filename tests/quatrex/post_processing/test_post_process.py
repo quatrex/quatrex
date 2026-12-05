@@ -14,11 +14,13 @@ def _make_mock_config(
     output_dir: Path,
     bond_currents: bool = True,
     combine: bool = True,
+    order: str | None = "none",
 ):
     return SimpleNamespace(
         output_dir=output_dir,
         outputs=SimpleNamespace(bond_currents=bond_currents),
         post_process=SimpleNamespace(combine_bond_currents=combine),
+        electron=SimpleNamespace(solver=SimpleNamespace(order=order)),
     )
 
 
@@ -73,3 +75,46 @@ def test_post_process_skips_when_disabled(
     # Should succeed without requiring any files to exist.
     post_process(config)
     assert not (tmp_path / "orbital_current_matrix.npz").exists()
+
+
+@pytest.mark.mpi_skip()
+def test_combine_bond_currents_nested_dissection(tmp_path: Path):
+    """Test that combine_bond_currents() restores the original orbital
+    ordering when nested dissection was used."""
+    rng = np.random.default_rng(123)
+    n = 30
+    row_offsets = [0, 10, 22, n]
+
+    # Build a random antisymmetric matrix in the original ordering.
+    raw = sps.random(n, n, density=0.3, format="csr", random_state=rng)
+    orig_upper = sps.triu(raw, k=1, format="csr")
+    expected_full = (orig_upper - orig_upper.T).tocsr()
+    expected_full.sort_indices()
+
+    # Permute into nested dissection ordering and keep upper triangle.
+    orbital_perm = rng.permutation(n)
+    permuted_full = expected_full[orbital_perm, :][:, orbital_perm].tocsr()
+    permuted_upper = sps.triu(permuted_full, k=1, format="csr")
+
+    for rank in range(len(row_offsets) - 1):
+        block = permuted_upper[row_offsets[rank] : row_offsets[rank + 1], :]
+        sps.save_npz(tmp_path / f"orbital_current_matrix_{rank}.npz", block)
+
+    config = _make_mock_config(
+        tmp_path, bond_currents=True, combine=True, order="nested_dissection"
+    )
+
+    # Missing orbital_perm.npy should raise FileNotFoundError.
+    with pytest.raises(FileNotFoundError, match="orbital_perm.npy"):
+        combine_bond_currents(config)
+
+    # With orbital_perm.npy saved, the original ordering is recovered.
+    np.save(tmp_path / "orbital_perm.npy", orbital_perm)
+    out_path = combine_bond_currents(config)
+
+    assert out_path == tmp_path / "orbital_current_matrix.npz"
+    loaded = sps.load_npz(out_path).tocsr()
+    assert loaded.shape == (n, n)
+    assert np.allclose(loaded.toarray(), expected_full.toarray())
+    assert np.max(np.abs((loaded + loaded.T).toarray())) == 0.0
+    assert np.max(np.abs(loaded.diagonal())) == 0.0

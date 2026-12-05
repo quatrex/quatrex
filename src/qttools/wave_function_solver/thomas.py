@@ -29,32 +29,31 @@ profiler = Profiler()
 class Thomas(WFSolver):
     """Wave function solver using the block Thomas algorithm.
 
-    :meth:`analyze` discovers the contiguous block-tridiagonal structure
-    from the sparsity graph of ``a``. Because block Thomas couples
-    forward elimination with the right-hand side, :meth:`factorize`
-    binds ``a`` without performing a standalone numerical factorization,
-    and :meth:`solve` executes forward elimination and backward
-    substitution.
+    `analyze` discovers the contiguous block-tridiagonal structure from
+    the sparsity graph of `a`. Because block Thomas couples forward
+    elimination with the right-hand side, `factorize` binds `a` without
+    performing a standalone numerical factorization, and `solve`
+    executes forward elimination and backward substitution.
 
     Parameters
     ----------
     matrix_dtype : xp.dtype or type or str, optional
         The data type of the system matrix. Default is
-        ``xp.dtype("complex128")``.
+        `xp.dtype("complex128")`.
     matrix_property : str, optional
         Symmetry and definiteness property of the system matrix. Default
-        is ``"general"``.
+        is `"general"`.
     matrix_view : str, optional
-        Sparsity view of the system matrix (``"full"`` for general
-        matrices, ``"upper"`` for symmetric/Hermitian matrices). Default
-        is ``"full"``.
+        Sparsity view of the system matrix (`"full"` for general
+        matrices, `"upper"` for symmetric/Hermitian matrices). Default
+        is `"full"`.
     comm : _SubCommunicator, optional
         Communicator (only single-rank supported).
     local_rows : tuple[int, int], optional
         Local row range (only single-rank supported).
     overwrite_b : bool, optional
-        Whether to overwrite ``b`` in-place during :meth:`solve`.
-        Default is ``False``.
+        Whether to overwrite `b` in-place during `solve`. Default is
+        `False`.
 
     """
 
@@ -124,7 +123,7 @@ class Thomas(WFSolver):
 
     @profiler.profile("Thomas: analysis", level="default")
     def _analyze(self, a: sparse.csr_matrix) -> None:
-        """Finds contiguous block-tridiagonal structure of ``a``."""
+        """Finds contiguous block-tridiagonal structure of `a`."""
         if not sparse.isspmatrix_csr(a):
             raise ValueError(
                 f"Thomas solver requires a CSR matrix, got {type(a).__name__}."
@@ -169,7 +168,8 @@ class Thomas(WFSolver):
 
     @profiler.profile("Thomas: forward elimination", level="default")
     def _forward_elimination(self, a: sparse.csr_matrix, b: NDArray) -> list[NDArray]:
-        """Runs the forward elimination phase of the block Thomas algorithm."""
+        """Runs the forward elimination phase of the block Thomas
+        algorithm."""
         num_blocks = len(self._block_slices)
         schur_complements = []
         a_ = partial(self._get_block, a)
@@ -203,7 +203,8 @@ class Thomas(WFSolver):
     def _backward_substitution(
         self, schur_complements: list[NDArray], b: NDArray
     ) -> None:
-        """Runs the backward substitution phase of the block Thomas algorithm."""
+        """Runs the backward substitution phase of the block Thomas
+        algorithm."""
         for i in range(len(self._block_slices) - 2, -1, -1):
             b[self._block_slices[i]] -= (
                 schur_complements[i] @ b[self._block_slices[i + 1]]
@@ -211,7 +212,7 @@ class Thomas(WFSolver):
 
     @profiler.profile("Thomas: solve", level="default")
     def _solve(self, b: NDArray) -> NDArray:
-        """Solves ``a @ x = b`` using the block Thomas algorithm."""
+        """Solves `a @ x = b` using the block Thomas algorithm."""
         if self._a.shape[0] != b.shape[0]:
             raise ValueError("Dimension mismatch between a and b.")
 

@@ -4,14 +4,13 @@
 
 from __future__ import annotations
 
-# NOTE: petsc4py does not provide a direct way to access the
-# underlying PETSc C library, so we use ctypes to load it manually.
-# Specifically, we want to access the `MatSetPreallocationCOO` and
-# `MatSetValuesCOO` functions, which allow us to set up a matrix in
-# COO format directly on the GPU. Other construction methods (e.g.,
-# `MatSetValues`) would require transferring the matrix to the CPU
-# first, and then back to the GPU, which is not so nice. Same story
-# for `MatCreateXXXAIJWithArrays`.
+# NOTE: petsc4py does not provide a direct way to access the underlying
+# PETSc C library, so we use ctypes to load it manually. Specifically,
+# we want to access the `MatSetPreallocationCOO` and `MatSetValuesCOO`
+# functions, which allow us to set up a matrix in COO format directly on
+# the GPU. Other construction methods (e.g., `MatSetValues`) would
+# require transferring the matrix to the CPU first, and then back to the
+# GPU, which is not so nice. Same story for `MatCreateXXXAIJWithArrays`.
 import ctypes
 import os
 import warnings
@@ -106,7 +105,8 @@ def _get_data_pointer(arr: NDArray) -> ctypes.c_void_p:
 
 
 def _get_petsc_mat_type(distributed: bool, dense: bool) -> str:
-    """Resolves the PETSc matrix type based on backend and distribution."""
+    """Resolves the PETSc matrix type based on backend and
+    distribution."""
     prefix = "mpi" if distributed else "seq"
 
     if dense:
@@ -125,28 +125,46 @@ class PETSc(WFSolver):
     """Wavefunction solver using PETSc for sparse direct solves.
 
     For distributed solves, the user must provide a communicator and the
-    local row distribution ``(start_row, end_row)``.
+    local row distribution `(start_row, end_row)`.
+
+    Note that PETSc assumes that vectors always have a contiguous range
+    of vector entries stored on each MPI rank. Rank 0 will always own
+    the first `local_rows[1]` entries, rank 1 will own the next
+    `local_rows[1] - local_rows[0]` entries, and so on. The user must
+    ensure that the local row distribution is consistent with this
+    assumption.
+
+    Note
+    ----
+    petsc4py can be built against multiple different architectures. The
+    specific PETSc architecture to be used at runtime can be set using
+    the `PETSC_ARCH` environment variable.
 
     Parameters
     ----------
     matrix_dtype : xp.dtype or type or str, optional
         The data type of the system matrix. Must match PETSc's compiled
-        ``ScalarType``. Default is ``xp.dtype("complex128")``.
+        `ScalarType`. Default is `xp.dtype("complex128")`.
     matrix_property : str, optional
         Symmetry and definiteness property of the system matrix. Default
-        is ``"general"``.
+        is `"general"`.
     matrix_view : str, optional
         Sparsity view of the system matrix. PETSc only supports
-        ``"full"``. Default is ``"full"``.
+        `"full"`. Default is `"full"`.
     comm : _SubCommunicator, optional
         The communicator for distributed solves. Must be provided
-        together with ``local_rows``.
+        together with `local_rows`.
     local_rows : tuple[int, int], optional
-        Exclusive ``(start_row, end_row)`` range owned by this rank for
-        distributed solves. Must be provided together with ``comm``.
+        Exclusive `(start_row, end_row)` range owned by this rank for
+        distributed solves. Must be provided together with `comm`.
     petsc_options : dict, optional
         Dictionary of PETSc options. Defaults to
-        :data:`DEFAULT_PETSC_OPTIONS`.
+        `DEFAULT_PETSC_OPTIONS`. This can be used to set options like
+        the solver type, preconditioner, and tolerances. To select an
+        external direct solver, something like `{ksp_type: "preonly",
+        "pc_type": "lu", "pc_factor_mat_solver_type": "superlu_dist"}`
+        can be used. See the PETSc documentation for more details on
+        available options.
 
     """
 
@@ -278,7 +296,7 @@ class PETSc(WFSolver):
         return mat
 
     def _create_petsc_array(self, arr: NDArray) -> petsc.Mat:
-        """Creates a dense PETSc matrix wrapping ``arr``."""
+        """Creates a dense PETSc matrix wrapping `arr`."""
         sizes = arr.shape
         if self._distributed:
             num_local_rows = self._local_rows[1] - self._local_rows[0]
@@ -332,7 +350,8 @@ class PETSc(WFSolver):
             self._ksp.setUp()
 
     def _mat_solve(self, b: np.ndarray, x: np.ndarray) -> None:
-        """Executes a single PETSc ``KSP.matSolve`` on Fortran-ordered host arrays."""
+        """Executes a single PETSc `KSP.matSolve` on Fortran-ordered
+        host arrays."""
         rhs = solution = None
         try:
             rhs = self._create_petsc_array(b)
@@ -345,7 +364,7 @@ class PETSc(WFSolver):
                 solution.destroy()
 
     def _solve(self, b: NDArray) -> NDArray:
-        """Solves the factorized system for ``b`` using PETSc."""
+        """Solves the factorized system for `b` using PETSc."""
         with profiler.profile_range(
             label="PETSc: solve", level="default", comm=self._comm
         ):
@@ -365,8 +384,9 @@ class PETSc(WFSolver):
             nrhs = b.shape[1]
 
             if self._distributed and self._mat_solver_type == "superlu_dist":
-                # Workaround for SuperLU_DIST caching nrhs-sized buffers in
-                # SolveStruct across KSP.matSolve calls on the same factors.
+                # Workaround for SuperLU_DIST caching nrhs-sized buffers
+                # in SolveStruct across KSP.matSolve calls on the same
+                # factors.
                 if self._last_nrhs is None:
                     self._last_nrhs = nrhs
                 if nrhs == self._last_nrhs:

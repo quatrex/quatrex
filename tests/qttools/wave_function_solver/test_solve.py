@@ -62,7 +62,7 @@ def _assemble_system(
     matrix_property: str = "general",
     matrix_view: str = "full",
 ) -> tuple[sparse.spmatrix, sparse.spmatrix, NDArray]:
-    """Assembles a sparse linear system ``(a_full, a_view, b)``."""
+    """Assembles a sparse linear system `(a_full, a_view, b)`."""
     dtype = xp.dtype(dtype)
     is_complex = xp.issubdtype(dtype, xp.complexfloating)
 
@@ -86,7 +86,8 @@ def _assemble_system(
         "symmetric_positive_definite",
         "hermitian_positive_definite",
     ):
-        # Make strictly diagonally dominant with positive real diagonal -> SPD/HPD.
+        # Make strictly diagonally dominant with positive real diagonal
+        # -> SPD/HPD.
         row_sums = xp.asarray(abs(a).sum(axis=1)).ravel()
         a.setdiag((row_sums + 2.0).astype(dtype))
         a = a.asformat(sparse_format)
@@ -107,7 +108,8 @@ def _assemble_system(
 
 
 def _tolerance_for_dtype(dtype: xp.dtype) -> float:
-    """Returns residual tolerance appropriate for single or double precision."""
+    """Returns residual tolerance appropriate for single or double
+    precision."""
     if xp.dtype(dtype) in (xp.dtype("float32"), xp.dtype("complex64")):
         return 1e-3
     return 1e-6
@@ -179,7 +181,8 @@ VALID_MATRIX_COMBINATIONS = [
 
 @pytest.mark.parametrize("matrix_combo", VALID_MATRIX_COMBINATIONS)
 def test_matrix_combinations(matrix_combo, solver_spec: WFSolverSpec):
-    """Tests all valid (matrix_dtype, matrix_property, matrix_view) combinations."""
+    """Tests all valid (matrix_dtype, matrix_property, matrix_view)
+    combinations."""
     dtype, prop, view = matrix_combo
     eff_cls = _effective_solver_class(solver_spec.solver_type)
 
@@ -236,7 +239,8 @@ def test_matrix_combinations(matrix_combo, solver_spec: WFSolverSpec):
 
 
 def test_solve_same_system_repeatedly(n: int, m: int, solver_spec: WFSolverSpec):
-    """Tests solving the same system repeatedly (reusing factorization and analysis)."""
+    """Tests solving the same system repeatedly (reusing factorization
+    and analysis)."""
     fmt = solver_spec.solver_type.preferred_format
     a, _, b1 = _assemble_system(
         n,
@@ -279,7 +283,8 @@ def test_solve_same_system_repeatedly(n: int, m: int, solver_spec: WFSolverSpec)
         assert x3.shape == (n, m)
         assert xp.allclose(a @ x3, b3, atol=1e-6)
 
-        # Modify values in-place (preserving indptr/indices buffers) and re-factorize.
+        # Modify values in-place (preserving indptr/indices buffers) and
+        # re-factorize.
         a.data[:] *= 10
         solver.factorize(a)
         x4 = solver.solve(b2)
@@ -290,7 +295,8 @@ def test_solve_same_system_repeatedly(n: int, m: int, solver_spec: WFSolverSpec)
 def test_solve_different_systems_sequentially(
     n: int, m: int, solver_spec: WFSolverSpec
 ):
-    """Tests solving two different systems (new sparsity and new size) sequentially."""
+    """Tests solving two different systems (new sparsity and new size)
+    sequentially."""
     fmt = solver_spec.solver_type.preferred_format
     a1, _, b1 = _assemble_system(
         n,
@@ -323,7 +329,8 @@ def test_solve_different_systems_sequentially(
         assert x1.shape == (n, m)
         assert xp.allclose(a1 @ x1, b1, atol=1e-6)
 
-        # Second system: same size, different sparsity pattern and values.
+        # Second system: same size, different sparsity pattern and
+        # values.
         solver.analyze(a2)
         solver.factorize(a2)
         x2 = solver.solve(b2)
@@ -339,7 +346,8 @@ def test_solve_different_systems_sequentially(
 
 
 def test_solver_state_transitions(solver_spec: WFSolverSpec):
-    """Tests strict state transitions and out-of-order error handling."""
+    """Tests strict state transitions and out-of-order error
+    handling."""
     a, _, b = _assemble_system(
         27,
         2,
@@ -387,7 +395,8 @@ def test_solver_state_transitions(solver_spec: WFSolverSpec):
 
 
 def test_invalid_matrix_metadata():
-    """Tests validation of matrix_dtype, matrix_property, and matrix_view."""
+    """Tests validation of matrix_dtype, matrix_property, and
+    matrix_view."""
     with pytest.raises(ValueError, match="Invalid matrix dtype"):
         SuperLU(matrix_dtype=xp.int32)
 
@@ -437,7 +446,8 @@ def test_invalid_matrix_metadata():
 @pytest.mark.skipif(not nvmath_available, reason="Requires nvmath-python package")
 @pytest.mark.skipif(xp.__name__ != "cupy", reason="Requires cupy backend")
 def test_cudss_indptr_indices_constancy():
-    """Tests that cuDSS enforces constant indptr/indices across factorize()."""
+    """Tests that cuDSS enforces constant indptr/indices across
+    factorize()."""
     a, _, b = _assemble_system(27, 3, sparse_format="csr", order="F")
     a_copy = a.copy()
 
@@ -447,7 +457,8 @@ def test_cudss_indptr_indices_constancy():
         x1 = solver.solve(b)
         assert xp.allclose(a @ x1, b, atol=1e-6)
 
-        # New indptr/indices buffers without re-analyzing must fail and drop FACTORIZED state.
+        # New indptr/indices buffers without re-analyzing must fail and
+        # drop FACTORIZED state.
         with pytest.raises(ValueError, match="indptr"):
             solver.factorize(a_copy)
         assert solver.state is SolverState.ANALYZED
@@ -460,7 +471,8 @@ def test_cudss_indptr_indices_constancy():
 
 
 def test_configure_solver():
-    """Tests the configure_solver factory and resolve_solver_class helpers."""
+    """Tests the configure_solver factory and resolve_solver_class
+    helpers."""
     s_superlu = configure_solver("superlu")
     assert isinstance(s_superlu, SuperLU)
     assert resolve_solver_class("superlu") is SuperLU
@@ -491,7 +503,8 @@ def test_configure_solver():
 
 
 def _make_subcomm() -> _SubCommunicator:
-    """Creates a _SubCommunicator matching the active backend and CUDSS_COMM_LIB."""
+    """Creates a _SubCommunicator matching the active backend and
+    CUDSS_COMM_LIB."""
     if xp.__name__ == "numpy":
         backend = "device_mpi"
     elif "nccl" in os.getenv("CUDSS_COMM_LIB", "").lower():
@@ -551,7 +564,8 @@ def test_distributed_solve(n: int, m: int, solver_spec: WFSolverSpec):
 def test_distributed_reuse_and_different_systems(
     n: int, m: int, solver_spec: WFSolverSpec
 ):
-    """Tests distributed reuse of analysis/factorization and sequential new systems."""
+    """Tests distributed reuse of analysis/factorization and sequential
+    new systems."""
     if not solver_spec.solver_type.supports_distributed:
         pytest.skip(
             f"{solver_spec.solver_type.__name__} does not support distributed solving."
@@ -609,7 +623,8 @@ def test_distributed_reuse_and_different_systems(
         x1b = xp.concatenate(comm.allgather(x1b_local), axis=0)
         assert xp.allclose(a1 @ x1b, b2, atol=1e-6)
 
-        # 2. Update values in-place (constant indptr/indices) and reuse analysis.
+        # 2. Update values in-place (constant indptr/indices) and reuse
+        #    analysis.
         a1.data[:] *= 5
         a1_local.data[:] *= 5
         solver.factorize(a1_local)
@@ -627,7 +642,8 @@ def test_distributed_reuse_and_different_systems(
 
 @pytest.mark.mpi(min_size=2)
 def test_distributed_real_symmetric_system(n: int, m: int, solver_spec: WFSolverSpec):
-    """Tests solving a distributed real symmetric system with upper view."""
+    """Tests solving a distributed real symmetric system with upper
+    view."""
     if not solver_spec.solver_type.supports_distributed:
         pytest.skip(
             f"{solver_spec.solver_type.__name__} does not support distributed solving."

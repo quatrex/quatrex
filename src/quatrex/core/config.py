@@ -1592,8 +1592,28 @@ class ExcitonConfig(BaseModel):
     obc: OBCConfig = OBCConfig()
     lyapunov: LyapunovConfig = LyapunovConfig()
 
+    long_range_coulomb: bool = True
+    """Whether the bare Coulomb interaction of the kernel is long-range.
+
+    If `True`, the bare interaction between the diagonal pairs is taken
+    from the input file with all its neighbor cells, and it is neither
+    truncated to the sparsity pattern of the Green's functions nor to
+    the `neighbor_cell_cutoff` of the device. A truncated Coulomb matrix
+    is in general not positive semi-definite, which leads to unphysical
+    poles of the response. The screened interaction of the kernel still
+    has the sparsity pattern of the Green's functions.
+
+    """
+
     eta_obc: NonNegativeFloat = 0  # eV
     eta: NonNegativeFloat = 1e-12  # eV
+    """The broadening of the retarded non-interacting pair propagator.
+
+    The pair propagator is evaluated at the exciton energies shifted by
+    $i \\eta$, which damps the excitons below the gap. It only has an
+    effect if it is not much smaller than the energy spacing.
+
+    """
 
 
 class OutputConfig(BaseModel):

@@ -906,6 +906,17 @@ class SCBA(TransportSolver):
                     )
                     self._update_static_screening()
 
+                    # NOTE: There is no polarization in the BSE, only
+                    # the densities of the screened interaction are
+                    # updated.
+                    if self.config.outputs.coulomb_screening_density:
+                        self.observables.w_lesser_density = density(
+                            self.data.w_lesser
+                        ) / (2 * xp.pi)
+                        self.observables.w_greater_density = -density(
+                            self.data.w_greater
+                        ) / (2 * xp.pi)
+
                     self.sigma_coulomb_screening.compute(
                         self.data.g_lesser,
                         self.data.g_greater,

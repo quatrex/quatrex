@@ -11,10 +11,16 @@ from qttools.datastructures import DSDBSparse
 from qttools.datastructures.dsdbsparse import symmetry_ops
 from qttools.profiling import Profiler
 from qttools.utils.gpu_utils import get_host
-from qttools.utils.mpi_utils import get_local_slice, get_section_sizes
+from qttools.utils.mpi_utils import (
+    distributed_load,
+    get_local_slice,
+    get_section_sizes,
+)
 from quatrex.core.config import QuatrexConfig
 from quatrex.core.subsystem import SubsystemSolver
+from quatrex.coulomb_screening.polarization import hilbert_transform
 from quatrex.device import SCBADevice
+from quatrex.device.inputs import _sum_operator, load_matrices
 from quatrex.exciton.pair_interactions import (
     lookup_positions,
     onebody_lookup,
@@ -132,8 +138,10 @@ class ExcitonSolver(SubsystemSolver):
         energies: NDArray,
         electron_energies: NDArray,
         dtype=xp.complex128,
+        spin_deg: int = 2,
     ) -> None:
         super().__init__(config, device, energies)
+        self.spin_deg = spin_deg
 
         sparsity_pattern = device.sparsity_pattern
 
@@ -326,8 +334,103 @@ class ExcitonSolver(SubsystemSolver):
         return inds
 
     def _load_coulomb_matrix(self):
-        """Takes the bare Coulomb matrix from the device."""
+        """Takes the bare Coulomb matrix from the device.
+
+        The Coulomb matrix of the device has the sparsity pattern of
+        the single-particle matrices. Truncating the bare interaction
+        makes it indefinite, which leads to unphysical poles of the
+        response. The bare interaction only couples the diagonal pairs,
+        whose block of the kernel is dense anyway. It can therefore be
+        kept at its full range, independently of the pair basis.
+
+        """
         self.coulomb_matrix = self.device.coulomb_matrix
+        self.long_range_coulomb = None
+        if self.config.exciton.long_range_coulomb:
+            self.long_range_coulomb = self._load_long_range_coulomb()
+
+    def _load_long_range_coulomb(self) -> NDArray:
+        """Loads the bare Coulomb matrix without any truncation.
+
+        Returns
+        -------
+        NDArray
+            The dense bare Coulomb matrix of the device, with all the
+            neighbor cells of the input file.
+
+        """
+        if any(k > 1 for k in self.config.device.kpoint_grid):
+            raise NotImplementedError(
+                "The long-range Coulomb interaction of the exciton solver "
+                "does not support k-points."
+            )
+        if self.config.device.construct_from_unit_cell:
+            coulomb = self._expand_unit_cell_coulomb()
+        else:
+            config = self.config.model_copy(deep=True)
+            config.device.neighbor_cell_cutoff = None
+            matrix_dict = load_matrices(config, "coulomb_matrix")
+            coulomb = get_host(_sum_operator(matrix_dict).toarray())
+        coulomb = np.asarray(coulomb, dtype=self.dtype)
+        coulomb = (coulomb + coulomb.conj().T) / 2
+        coulomb /= self.config.coulomb_screening.epsilon_r
+
+        # The long-range interaction has to match the one of the device
+        # on the sparsity pattern of the latter.
+        V = self.coulomb_matrix
+        rows, cols = _full_elements(V)
+        device_data = np.asarray(get_host(_full_data(V))).reshape(-1, rows.size)[0]
+        if not np.allclose(coulomb[rows, cols], device_data):
+            raise ValueError(
+                "The long-range Coulomb matrix does not match the Coulomb "
+                "matrix of the device."
+            )
+        return xp.asarray(coulomb)
+
+    def _expand_unit_cell_coulomb(self) -> np.ndarray:
+        """Expands the Coulomb matrix of the unit cell to the device.
+
+        The orbitals of the device are ordered unit cell by unit cell
+        along the transport direction. All the neighbor cells of the
+        input file are kept.
+
+        Returns
+        -------
+        np.ndarray
+            The dense Coulomb matrix of the device.
+
+        """
+        matrix_dict = distributed_load(self.config.input_dir / "coulomb_matrix.h5")
+        transport_ind = "abc".index(self.config.device.transport_direction)
+        num_orbitals = matrix_dict[(0, 0, 0)].shape[0]
+        num_cells, remainder = divmod(self.num_sites, num_orbitals)
+        if remainder != 0:
+            raise ValueError(
+                "The Coulomb matrix of the unit cell does not match the device."
+            )
+        coulomb = np.zeros((self.num_sites, self.num_sites), dtype=np.complex128)
+        for coord, block in matrix_dict.items():
+            block = block.toarray() if sps.issparse(block) else np.asarray(block)
+            shift = coord[transport_ind]
+            # NOTE: The periodic images in the transverse directions
+            # are summed up.
+            for cell in range(max(0, -shift), min(num_cells, num_cells - shift)):
+                rows = slice(cell * num_orbitals, (cell + 1) * num_orbitals)
+                cols = slice(
+                    (cell + shift) * num_orbitals, (cell + shift + 1) * num_orbitals
+                )
+                coulomb[rows, cols] += block
+        return coulomb
+
+    def _dense_bare_coulomb(self) -> NDArray:
+        """Returns the dense bare interaction of the diagonal pairs."""
+        if self.long_range_coulomb is not None:
+            return xp.asarray(self.long_range_coulomb, dtype=self.dtype)
+        V = self.coulomb_matrix
+        v = xp.zeros((self.num_sites, self.num_sites), dtype=self.dtype)
+        rows, cols = _full_elements(V)
+        v[rows, cols] = xp.asarray(_full_data(V)).reshape(-1, rows.size)[0]
+        return v
 
     def _compute_obc(self) -> None:
         """Computes open boundary conditions."""
@@ -379,13 +482,11 @@ class ExcitonSolver(SubsystemSolver):
         P2, P2_lesser, P2_greater = self._solve_L_interacting_BTA()
 
         if out is not None:
-            # The screened interaction is W = V + V @ P2 @ V with the
-            # bare interaction V, so that its lesser and greater parts
-            # are V @ P2 @ V^dagger.
-            V = self.coulomb_matrix
-            v = xp.zeros((self.num_sites, self.num_sites), dtype=self.dtype)
-            rows, cols = _full_elements(V)
-            v[rows, cols] = xp.asarray(_full_data(V)).reshape(-1, rows.size)[0]
+            # The screened interaction is W = V + V @ chi @ V with the
+            # bare interaction V and the response of both spins,
+            # chi = spin_deg * P2, so that its lesser and greater parts
+            # are V @ chi @ V^dagger.
+            v = self._dense_bare_coulomb()
 
             w_lesser, w_greater = out
 
@@ -400,11 +501,11 @@ class ExcitonSolver(SubsystemSolver):
 
             for ie in range(self.exciton_energies.shape[0]):
 
-                tmp = v @ P2_lesser[:, :, ie] @ v.conj().T
+                tmp = self.spin_deg * (v @ P2_lesser[:, :, ie] @ v.conj().T)
                 tmp = _skew_hermitian_part(tmp.imag * 1j)
                 w_lesser.data[ie, :] = tmp[w_lesser.rows, w_lesser.cols]
 
-                tmp = v @ P2_greater[:, :, ie] @ v.conj().T
+                tmp = self.spin_deg * (v @ P2_greater[:, :, ie] @ v.conj().T)
                 tmp = _skew_hermitian_part(tmp.imag * 1j)
                 w_greater.data[ie, :] = tmp[w_greater.rows, w_greater.cols]
 
@@ -524,20 +625,69 @@ class ExcitonSolver(SubsystemSolver):
             (self.size, self.size),
             dtype=self.dtype,
         )
-        V_rows, V_cols = _full_elements(V)
-        rows = self._pair_index(V_rows, V_rows)
-        cols = self._pair_index(V_cols, V_cols)
-        self.kernel_bta[rows, cols] = -get_host(_full_data(V))
+        # The bare interaction couples all the diagonal pairs.
+        sites = np.arange(self.num_sites)
+        tip = self._pair_index(sites, sites)
+        self.kernel_bta[tip[:, None], tip[None, :]] = -self.spin_deg * get_host(
+            self._dense_bare_coulomb()
+        )
 
         rows = self._pair_index(*_full_elements(W))
         cols = rows
         self.kernel_bta[rows, cols] += get_host(_full_data(W)).reshape(-1, rows.size)[0]
 
-        # NOTE: L0 carries the prefactor of the polarization, so that the
-        # kernel is real: K = V - W, and I - L0 @ K reduces to the RPA
-        # I - P @ V on the diagonal pairs.
+        # NOTE: The kernel is real, K = spin_deg * V - W. With the
+        # polarization P = spin_deg * L0 on the diagonal pairs,
+        # I - L0 @ K reduces to the RPA I - P @ V without W.
         self.kernel_bta *= -1
         self.kernel_bta = sparse.csr_matrix(self.kernel_bta)
+
+    def _broadening_weights(
+        self, energies: NDArray, step_E: int = 1
+    ) -> tuple[NDArray, NDArray] | None:
+        """Computes the weights that broaden the retarded L0.
+
+        The retarded L0 is analytic in the upper half plane, so that
+        shifting the energy by $i \\eta$ is a convolution with a
+        Lorentzian,
+
+        $$
+        L^{0,R}(\\omega + i \\eta) = \\frac{1}{\\pi} \\int d\\omega' \\,
+            \\frac{\\eta}{(\\omega - \\omega')^2 + \\eta^2} \\,
+            L^{0,R}(\\omega').
+        $$
+
+        The negative energies follow from
+        $L^{0,R}(-\\omega) = L^{0,R}(\\omega)^*$. The weights are
+        normalized on the grid, so that a broadening far below the
+        energy spacing leaves L0 as it is.
+
+        Parameters
+        ----------
+        energies : NDArray
+            The equally spaced electron energies.
+        step_E : int, optional
+            The step of the exciton energies on the grid.
+
+        Returns
+        -------
+        tuple[NDArray, NDArray] | None
+            The weights of the retarded L0 and of its conjugate, for
+            each exciton energy. None without a broadening.
+
+        """
+        eta = self.config.exciton.eta
+        if eta == 0:
+            return None
+        energies = get_host(energies)
+        omega = energies - energies[0]
+        target = omega[: self.num_E * step_E : step_E, None]
+        positive = eta / ((target - omega) ** 2 + eta**2)
+        # NOTE: The zero energy is part of the positive energies.
+        negative = eta / ((target + omega) ** 2 + eta**2)
+        negative[:, 0] = 0.0
+        norm = positive.sum(axis=1, keepdims=True) + negative.sum(axis=1, keepdims=True)
+        return xp.asarray(positive / norm), xp.asarray(negative / norm)
 
     def _free_L0_bta(self):
         del self.L0_greater_bta
@@ -569,9 +719,15 @@ class ExcitonSolver(SubsystemSolver):
         start_time = time.time()
 
         G_nen = GG.shape[0]
+        # NOTE: L0 is the pair propagator of one spin. The spin degeneracy
+        # is in the kernel and in the screened interaction instead,
+        # since the screened part of the kernel does not couple the
+        # spins.
+        energy_step = G_energies[1] - G_energies[0]
         prefactor = (
-            -1j / np.pi * (G_energies[1] - G_energies[0])
+            -1j / (2 * np.pi) * energy_step
         )  # only works for equispaced energies
+        broadening = self._broadening_weights(G_energies, step_E)
 
         n = GG.shape[0] + GL.shape[0] - 1
 
@@ -601,9 +757,49 @@ class ExcitonSolver(SubsystemSolver):
                 -G_nen : -G_nen - self.num_E * step_E : -step_E
             ].conj()
 
-        self.L0_r_bta.data = (
-            1j * xp.imag(self.L0_greater_bta.data - self.L0_lesser_bta.data) / 2
-        )
+            # The hermitian part of the retarded L0 follows from the
+            # Kramers-Kronig relation. The principal value integral
+            # runs over all the energies, not only the exciton ones.
+            difference = LG[G_nen - 1 :] + LG[G_nen - 1 :: -1].conj()
+            hermitian = (
+                1j
+                * energy_step
+                / (2 * np.pi)
+                * hilbert_transform(difference, G_energies)
+            )
+            # NOTE: The retarded L0 is the sum of its hermitian and its
+            # skew-hermitian part, as matrices in the pair basis. These
+            # are not aligned to the complex axes.
+            retarded = hermitian + difference / 2
+            del difference, hermitian
+
+            if broadening is None:
+                self.L0_r_bta.data[..., batch] = retarded[
+                    : self.num_E * step_E : step_E
+                ]
+                continue
+
+            # The retarded L0 at the energies shifted by i * eta.
+            positive, negative = broadening
+            self.L0_r_bta.data[..., batch] = xp.tensordot(
+                positive, retarded, axes=(1, 0)
+            ) + xp.tensordot(negative, retarded.conj(), axes=(1, 0))
+            del retarded
+
+            # NOTE: The lesser and greater L0 are broadened in the same
+            # way, so that their difference stays twice the
+            # skew-hermitian part of the retarded L0. Otherwise, an
+            # exciton below the gap is in the retarded response only.
+            # The negative energies follow from
+            # L0^>(-w) = -L0^<(w)^* and L0^<(-w) = -L0^>(w)^*.
+            greater = LG[G_nen - 1 :]
+            lesser = -LG[G_nen - 1 :: -1].conj()
+            self.L0_greater_bta.data[..., batch] = xp.tensordot(
+                positive, greater, axes=(1, 0)
+            ) - xp.tensordot(negative, lesser.conj(), axes=(1, 0))
+            self.L0_lesser_bta.data[..., batch] = xp.tensordot(
+                positive, lesser, axes=(1, 0)
+            ) - xp.tensordot(negative, greater.conj(), axes=(1, 0))
 
         finish_time = time.time()
 

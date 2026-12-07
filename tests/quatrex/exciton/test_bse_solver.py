@@ -155,7 +155,12 @@ def solver(
 
     """
     solver = ExcitonSolver.__new__(ExcitonSolver)
-    solver.config = SimpleNamespace(compute=SimpleNamespace(dsdbsparse_type=DSDBCOO))
+    solver.config = SimpleNamespace(
+        compute=SimpleNamespace(dsdbsparse_type=DSDBCOO),
+        exciton=SimpleNamespace(eta=0.0),
+    )
+    solver.spin_deg = 2
+    solver.long_range_coulomb = None
     solver.dtype = xp.complex128
     solver.num_sites = mask.shape[0]
     solver.electron_energies = xp.arange(NUM_ELECTRON_ENERGIES) * ENERGY_STEP
@@ -304,22 +309,43 @@ def test_pair_matrix_bta(
     assert np.allclose(pair_matrix, reference)
 
 
+@pytest.mark.parametrize("eta", [0.0, 1e-12, 0.07])
 def test_L0(
-    solver: ExcitonSolver, mask: np.ndarray, g_greater: DSDBSparse, g_lesser: DSDBSparse
+    solver: ExcitonSolver,
+    mask: np.ndarray,
+    g_greater: DSDBSparse,
+    g_lesser: DSDBSparse,
+    eta: float,
 ):
     """Tests the non-interacting pair propagator against a dense reference.
 
-    In the pair basis, with the energy spacing $\\Delta$,
+    In the pair basis, with the energy spacing $\\Delta$, the pair
+    propagator of one spin is
 
     $$
-    L^{0,>}_{(ij),(kl)}(\\omega_m) = -\\frac{i \\Delta}{\\pi}
+    L^{0,>}_{(ij),(kl)}(\\omega_m) = -\\frac{i \\Delta}{2 \\pi}
         \\sum_n G^>_{ik}(E_{n+m}) \\, G^<_{lj}(E_n), \\qquad
-    L^{0,<}_{(ij),(kl)}(\\omega_m) = -\\left[ -\\frac{i \\Delta}{\\pi}
+    L^{0,<}_{(ij),(kl)}(\\omega_m) = -\\left[ -\\frac{i \\Delta}{2 \\pi}
         \\sum_n G^>_{ik}(E_n) \\, G^<_{lj}(E_{n+m}) \\right]^*,
     $$
 
-    and the retarded part is taken as
-    $i \\, \\mathrm{Im}(L^{0,>} - L^{0,<}) / 2$.
+    and the retarded part is the sum of a skew-hermitian and a
+    hermitian part,
+
+    $$
+    L^{0,R}(\\omega_m) = \\frac{1}{2} D(\\omega_m)
+        + \\frac{i \\Delta}{2 \\pi} \\sum_{n \\neq m}
+        \\frac{D(\\omega_n)}{\\omega_m - \\omega_n}, \\qquad
+    D = L^{0,>} - L^{0,<},
+    $$
+
+    where the sum runs over the positive and the negative energies of
+    the whole electron energy window, with $D(-\\omega) = D(\\omega)^*$.
+    This is the Hilbert transform of the polarization, which truncates
+    the energy differences to the energy window.
+
+    With a broadening $\\eta$, the retarded part is convolved with a
+    Lorentzian that is normalized on the energy grid.
 
     """
     num_pairs = solver.size
@@ -332,11 +358,13 @@ def test_L0(
     a = dense_greater[:, perm_row[:, None], perm_row[None, :]]
     b = dense_lesser[:, perm_col[None, :], perm_col[:, None]]
 
-    prefactor = -1j / np.pi * ENERGY_STEP
-    shape = (NUM_EXCITON_ENERGIES, solver.bta_totalsize, solver.bta_totalsize)
+    prefactor = -1j / (2 * np.pi) * ENERGY_STEP
+    # NOTE: The principal value integral of the retarded part needs all
+    # the energies, the solver only keeps the exciton ones.
+    shape = (NUM_ELECTRON_ENERGIES, solver.bta_totalsize, solver.bta_totalsize)
     ref_greater = np.zeros(shape, dtype=complex)
     ref_lesser = np.zeros(shape, dtype=complex)
-    for m in range(NUM_EXCITON_ENERGIES):
+    for m in range(NUM_ELECTRON_ENERGIES):
         num_terms = NUM_ELECTRON_ENERGIES - m
         ref_greater[m, :num_pairs, :num_pairs] = prefactor * np.sum(
             a[m:] * b[:num_terms], axis=0
@@ -344,7 +372,46 @@ def test_L0(
         ref_lesser[m, :num_pairs, :num_pairs] = -np.conj(
             prefactor * np.sum(a[:num_terms] * b[m:], axis=0)
         )
-    ref_retarded = 1j * np.imag(ref_greater - ref_lesser) / 2
+    difference = ref_greater - ref_lesser
+    ref_retarded = difference / 2
+    for m in range(NUM_ELECTRON_ENERGIES):
+        principal_value = np.zeros(shape[1:], dtype=complex)
+        for n in range(NUM_ELECTRON_ENERGIES):
+            if n != m:
+                principal_value += difference[n] / ((m - n) * ENERGY_STEP)
+            # The negative energies, as far as the energy difference
+            # is inside of the energy window.
+            if 0 < m + n < NUM_ELECTRON_ENERGIES:
+                principal_value += difference[n].conj() / ((m + n) * ENERGY_STEP)
+        ref_retarded[m] += 1j * ENERGY_STEP / (2 * np.pi) * principal_value
+    if eta > 0:
+        # The Lorentzian on the grid that is symmetric around zero. The
+        # negative energies are R(-w) = R(w)^*, L0^>(-w) = -L0^<(w)^*
+        # and L0^<(-w) = -L0^>(w)^*.
+        unbroadened = (ref_retarded.copy(), ref_greater.copy(), ref_lesser.copy())
+        mirrored = (
+            ref_retarded.conj(),
+            -ref_lesser.conj(),
+            -ref_greater.conj(),
+        )
+        for m in range(NUM_ELECTRON_ENERGIES):
+            norm = 0.0
+            for ref in (ref_retarded, ref_greater, ref_lesser):
+                ref[m] = 0.0
+            for n in range(-(NUM_ELECTRON_ENERGIES - 1), NUM_ELECTRON_ENERGIES):
+                weight = eta / (((m - n) * ENERGY_STEP) ** 2 + eta**2)
+                norm += weight
+                for ref, positive, negative in zip(
+                    (ref_retarded, ref_greater, ref_lesser), unbroadened, mirrored
+                ):
+                    ref[m] += weight * (positive[n] if n >= 0 else negative[-n])
+            for ref in (ref_retarded, ref_greater, ref_lesser):
+                ref[m] /= norm
+    ref_greater = ref_greater[:NUM_EXCITON_ENERGIES]
+    ref_lesser = ref_lesser[:NUM_EXCITON_ENERGIES]
+    ref_retarded = ref_retarded[:NUM_EXCITON_ENERGIES]
+
+    solver.config.exciton.eta = eta
 
     solver._alloc_L0_bta()
     solver._calc_L0_less_fft_bta(g_greater, g_lesser, solver.electron_energies)
@@ -362,12 +429,14 @@ def _create_matrix(
     return DSDBCOO.from_sparray(coo, block_sizes, (1,), symmetry=symmetry)
 
 
+@pytest.mark.parametrize("long_range", [False, True])
 @pytest.mark.parametrize("kernel_symmetry", [None, "hermitian"])
 def test_kernel(
     solver: ExcitonSolver,
     mask: np.ndarray,
     block_sizes: np.ndarray,
     kernel_symmetry: str | None,
+    long_range: bool,
 ):
     """Tests the kernel against a dense reference.
 
@@ -375,7 +444,7 @@ def test_kernel(
     interaction is on the diagonal of the pair matrix:
 
     $$
-    K_{(ij),(kl)} = V_{ik} \\, \\delta_{ij} \\delta_{kl}
+    K_{(ij),(kl)} = 2 \\, V_{ik} \\, \\delta_{ij} \\delta_{kl}
         - W_{ij} \\, \\delta_{ik} \\delta_{jl}
     $$
 
@@ -389,12 +458,17 @@ def test_kernel(
         w = w + w.conj().T
 
     solver.coulomb_matrix = _create_matrix(v, block_sizes, kernel_symmetry)
+    if long_range:
+        # The bare interaction between all the sites, not only the ones
+        # of the sparsity pattern.
+        v = rng.random(mask.shape) + 1j * rng.random(mask.shape) + 0.5
+        solver.long_range_coulomb = get_device(v)
     solver._calc_kernel_bta(_create_matrix(w, block_sizes, kernel_symmetry))
 
     perm_row = get_host(solver.permuted_sparsity.row)
     perm_col = get_host(solver.permuted_sparsity.col)
     reference = np.zeros((solver.size, solver.size), dtype=complex)
-    reference[:num_sites, :num_sites] = v
+    reference[:num_sites, :num_sites] = solver.spin_deg * v
     reference[np.diag_indices(solver.size)] -= w[perm_row, perm_col]
 
     assert np.allclose(get_host(solver.kernel_bta.toarray()), reference)
@@ -498,6 +572,7 @@ def test_w_is_skew_hermitian(
         assert not dense[NUM_EXCITON_ENERGIES:].any()
 
 
+@pytest.mark.parametrize("long_range", [False, True])
 def test_rpa_limit(
     solver: ExcitonSolver,
     mask: np.ndarray,
@@ -505,12 +580,13 @@ def test_rpa_limit(
     g_greater: DSDBSparse,
     g_lesser: DSDBSparse,
     monkeypatch: pytest.MonkeyPatch,
+    long_range: bool,
 ):
     """Tests the screened interaction against the RPA.
 
     Without the screened interaction in the kernel, only the diagonal
     pairs are coupled and the BSE reduces to the RPA with the
-    polarization $P_{ij} = L^0_{(ii),(jj)}$:
+    polarization of both spins, $P_{ij} = 2 \\, L^0_{(ii),(jj)}$:
 
     $$
     W^\\lessgtr = V \\, (1 - P^R V)^{-1} \\, P^\\lessgtr \\,
@@ -528,6 +604,10 @@ def test_rpa_limit(
     solver.coulomb_matrix = _create_matrix(v, block_sizes, None)
     unscreened = _create_matrix(v, block_sizes, None)
     unscreened.data[:] = 0.0
+    if long_range:
+        v = rng.random(mask.shape) + 0.5
+        v = v + v.T
+        solver.long_range_coulomb = get_device(v.astype(complex))
 
     # Keeps the polarization, i.e. the tip blocks of L0.
     polarization = {}
@@ -539,7 +619,8 @@ def test_rpa_limit(
             matrix = getattr(solver, f"L0_{name}_bta")
             tip = np.zeros((NUM_EXCITON_ENERGIES, num_sites, num_sites), dtype=complex)
             for ie in range(NUM_EXCITON_ENERGIES):
-                tip[ie][np.ix_(reorder, reorder)] = get_host(
+                # NOTE: The polarization of both spins.
+                tip[ie][np.ix_(reorder, reorder)] = solver.spin_deg * get_host(
                     matrix.stack[ie].blocks[0, 0]
                 )
             polarization[name] = tip
@@ -560,6 +641,74 @@ def test_rpa_limit(
             reference = mask * (reference - reference.conj().T) / 2
             assert np.abs(reference).max() > 0
             assert np.allclose(dense[ie], reference)
+
+
+def test_full_kernel(
+    solver: ExcitonSolver,
+    mask: np.ndarray,
+    block_sizes: np.ndarray,
+    g_greater: DSDBSparse,
+    g_lesser: DSDBSparse,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Tests the screened interaction with the full kernel.
+
+    The BTA solve is compared to the dense solve in the pair basis,
+
+    $$
+    L^\\lessgtr = (1 - L^{0,R} K)^{-1} \\, L^{0,\\lessgtr} \\,
+        (1 - L^{0,R} K)^{-\\dagger},
+    $$
+
+    whose diagonal pairs give the screened interaction
+    $W^\\lessgtr_{ij} = 2 \\sum_{kl} V_{ik} L^\\lessgtr_{(kk),(ll)} V^*_{jl}$.
+
+    """
+    pytest.importorskip("serinv")
+    if solver.arrow_num_blocks < 1:
+        pytest.skip("The BTA solve needs off-diagonal pairs.")
+    rng = np.random.default_rng(10)
+    num_sites = mask.shape[0]
+    v = mask * (rng.random(mask.shape) + 0.5)
+    v = v + v.T
+    w = mask * (rng.random(mask.shape) + 0.5)
+    w = w + w.T
+    solver.coulomb_matrix = _create_matrix(v, block_sizes, None)
+    static = _create_matrix(w, block_sizes, None)
+
+    # Keeps the dense L0 and kernel in the BTA ordering.
+    dense = {}
+    free_L0 = solver._free_L0_bta
+
+    def _keep_dense():
+        for name in ("lesser", "greater", "r"):
+            matrix = getattr(solver, f"L0_{name}_bta")
+            dense[name] = np.asarray(get_host(matrix.to_dense()))
+        free_L0()
+
+    monkeypatch.setattr(solver, "_free_L0_bta", _keep_dense)
+
+    w_lesser = _create_g(mask, block_sizes, None, seed=7)
+    w_greater = _create_g(mask, block_sizes, None, seed=8)
+    solver.solve(g_greater, g_lesser, static, out=(w_lesser, w_greater))
+
+    kernel = np.zeros((solver.bta_totalsize,) * 2, dtype=complex)
+    kernel[: solver.size, : solver.size] = get_host(solver.kernel_bta.toarray())
+    # The off-diagonal pairs contribute.
+    assert np.abs(np.diag(kernel)[num_sites:]).max() > 0
+
+    reorder = get_host(solver.permuted_sparsity.row)[:num_sites]
+    for name, matrix in (("lesser", w_lesser), ("greater", w_greater)):
+        result = np.asarray(get_host(matrix.to_dense()))
+        for ie in range(NUM_EXCITON_ENERGIES):
+            x = np.linalg.inv(np.eye(solver.bta_totalsize) - dense["r"][ie] @ kernel)
+            pair = x @ dense[name][ie] @ x.conj().T
+            p2 = np.zeros((num_sites, num_sites), dtype=complex)
+            p2[np.ix_(reorder, reorder)] = pair[:num_sites, :num_sites]
+            reference = 1j * (solver.spin_deg * v @ p2 @ v.conj().T).imag
+            reference = mask * (reference - reference.conj().T) / 2
+            assert np.abs(reference).max() > 0
+            assert np.allclose(result[ie], reference)
 
 
 def test_bta_structure(solver: ExcitonSolver):

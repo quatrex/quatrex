@@ -14,13 +14,28 @@ is block-tridiagonal with an arrowhead (BTA).
 
 """
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 import scipy.sparse as sps
 
-from qttools import sparse
-from qttools.utils.gpu_utils import get_host
+from qttools import sparse, xp
+from qttools.comm import comm
+from qttools.datastructures import DSDBCOO, DSDBSparse
+from qttools.utils.gpu_utils import get_device, get_host
 from quatrex.exciton import ExcitonSolver
+from quatrex.exciton.bse_solver import _full_data, _full_elements
+
+NUM_ELECTRON_ENERGIES = 7
+NUM_EXCITON_ENERGIES = 3
+ENERGY_STEP = 0.1
+
+
+@pytest.fixture(autouse=True, scope="module")
+def configure_comm():
+    """Configures the comm singleton for the DSDBSparse matrices."""
+    comm.configure(block_comm_size=1, override=True)
 
 
 def _banded_mask(num_sites: int, bandwidth: int) -> np.ndarray:
@@ -60,18 +75,92 @@ def mask(request: pytest.FixtureRequest) -> np.ndarray:
     return request.param
 
 
+@pytest.fixture(params=["single-block", "blocks"])
+def block_sizes(request: pytest.FixtureRequest, mask: np.ndarray) -> np.ndarray:
+    """The block sizes of the single-particle matrices.
+
+    With more than one block, the data of a DSDBSparse matrix is not in
+    the row-major ordering of the sparsity pattern.
+
+    """
+    num_sites = mask.shape[0]
+    if request.param == "single-block":
+        return np.array([num_sites])
+    block_size = max(num_sites // 3, 1)
+    sizes = [block_size] * (num_sites // block_size)
+    sizes[-1] += num_sites - sum(sizes)
+    return np.array(sizes)
+
+
+@pytest.fixture(params=[None, "skew-hermitian"])
+def symmetry(request: pytest.FixtureRequest) -> str | None:
+    """The symmetry of the Green's functions.
+
+    With a symmetry, only the upper triangle of the matrices is stored.
+
+    """
+    return request.param
+
+
+def _create_g(
+    mask: np.ndarray, block_sizes: np.ndarray, symmetry: str | None, seed: int
+) -> DSDBSparse:
+    """Creates a single-particle matrix with random data."""
+    rng = np.random.default_rng(seed)
+    coo = sparse.coo_matrix(sps.coo_matrix(mask.astype(np.complex128)))
+    g = DSDBCOO.from_sparray(
+        coo, block_sizes, (NUM_ELECTRON_ENERGIES,), symmetry=symmetry
+    )
+    shape = g.data.shape
+    data = rng.random(shape) + 1j * rng.random(shape) - 0.5
+    if symmetry == "skew-hermitian":
+        # The diagonal of a skew-hermitian matrix is imaginary.
+        diagonal = get_host(g.rows == g.cols)
+        data[..., diagonal] = 1j * data[..., diagonal].imag
+    g.data[:] = get_device(data)
+    return g
+
+
 @pytest.fixture
-def solver(mask: np.ndarray) -> ExcitonSolver:
+def g_greater(
+    mask: np.ndarray, block_sizes: np.ndarray, symmetry: str | None
+) -> DSDBSparse:
+    """A random greater Green's function."""
+    return _create_g(mask, block_sizes, symmetry, seed=1)
+
+
+@pytest.fixture
+def g_lesser(
+    mask: np.ndarray, block_sizes: np.ndarray, symmetry: str | None
+) -> DSDBSparse:
+    """A random lesser Green's function."""
+    return _create_g(mask, block_sizes, symmetry, seed=2)
+
+
+@pytest.fixture
+def onebody_elements(g_greater: DSDBSparse) -> tuple[np.ndarray, np.ndarray]:
+    """All the non-zero elements of the Green's functions."""
+    return _full_elements(g_greater)
+
+
+@pytest.fixture
+def solver(
+    mask: np.ndarray, onebody_elements: tuple[np.ndarray, np.ndarray]
+) -> ExcitonSolver:
     """An exciton solver that only knows the single-particle sparsity.
 
-    The pair basis only depends on the sparsity pattern, so the solver
-    is not initialized from a config and a device.
+    The pair basis only depends on the sparsity pattern and the ordering
+    of the single-particle data, so the solver is not initialized from
+    a config and a device.
 
     """
     solver = ExcitonSolver.__new__(ExcitonSolver)
+    solver.config = SimpleNamespace(compute=SimpleNamespace(dsdbsparse_type=DSDBCOO))
+    solver.dtype = xp.complex128
     solver.num_sites = mask.shape[0]
-    solver.sparsity = sparse.coo_matrix(sps.coo_matrix(mask.astype(np.complex128)))
-    solver._calc_pair_basis()
+    solver.electron_energies = xp.arange(NUM_ELECTRON_ENERGIES) * ENERGY_STEP
+    solver.exciton_energies = xp.arange(NUM_EXCITON_ENERGIES) * ENERGY_STEP
+    solver._calc_pair_basis(*onebody_elements)
     return solver
 
 
@@ -110,11 +199,28 @@ def test_sizes(solver: ExcitonSolver, mask: np.ndarray):
     assert solver.bta_totalsize == solver.tipsize + solver.arrowsize
 
 
-def test_arrowhead_permutation(solver: ExcitonSolver, mask: np.ndarray):
+def test_full_elements(mask: np.ndarray, g_greater: DSDBSparse):
+    """Tests that all the elements are recovered from symmetric storage."""
+    row, col = _full_elements(g_greater)
+    data = get_host(_full_data(g_greater))
+    dense = np.asarray(get_host(g_greater.to_dense()))
+
+    assert row.size == mask.sum()
+    assert data.shape == (NUM_ELECTRON_ENERGIES, row.size)
+    found = np.zeros_like(mask)
+    found[row, col] = True
+    assert np.array_equal(found, mask)
+    assert np.allclose(data, dense[:, row, col])
+
+
+def test_arrowhead_permutation(
+    solver: ExcitonSolver,
+    mask: np.ndarray,
+    onebody_elements: tuple[np.ndarray, np.ndarray],
+):
     """Tests the arrowhead ordering of the pair basis."""
     num_sites = mask.shape[0]
-    row = get_host(solver.sparsity.row)
-    col = get_host(solver.sparsity.col)
+    row, col = onebody_elements
     perm = get_host(solver.permutation)
     perm_row = get_host(solver.permuted_sparsity.row)
     perm_col = get_host(solver.permuted_sparsity.col)
@@ -128,9 +234,11 @@ def test_arrowhead_permutation(solver: ExcitonSolver, mask: np.ndarray):
     assert np.array_equal(perm_row[:num_sites], np.arange(num_sites))
     assert np.array_equal(perm_col[:num_sites], np.arange(num_sites))
 
-    # The rest are the off-diagonal pairs, ordered by their first site.
-    assert (perm_row[num_sites:] != perm_col[num_sites:]).all()
-    assert (np.diff(perm_row[num_sites:]) >= 0).all()
+    # The rest are the off-diagonal pairs, ordered by row and column.
+    # This does not depend on the ordering of the single-particle data.
+    off_row, off_col = np.nonzero(mask & ~np.eye(num_sites, dtype=bool))
+    assert np.array_equal(perm_row[num_sites:], off_row)
+    assert np.array_equal(perm_col[num_sites:], off_col)
 
 
 def test_pair_index(solver: ExcitonSolver, mask: np.ndarray):
@@ -163,27 +271,134 @@ def test_pair_sparsity(solver: ExcitonSolver, mask: np.ndarray):
     assert np.array_equal(dense, reference)
 
 
-def test_pair_matrix_bta(solver: ExcitonSolver, mask: np.ndarray):
-    """Tests the assembly of a pair matrix in the arrowhead ordering.
+def test_pair_matrix_bta(
+    solver: ExcitonSolver,
+    mask: np.ndarray,
+    onebody_elements: tuple[np.ndarray, np.ndarray],
+):
+    """Tests the assembly of a pair matrix in the BTA layout.
 
-    The pair matrix is in the arrowhead ordering, but its two factors
-    are read from the single-particle data in the original ordering.
+    The index arrays follow the ordering of the data of the pair
+    matrices, and the two factors are read from the single-particle
+    data in its own ordering.
 
     """
     a, b = _random_matrices(mask)
-    row = get_host(solver.sparsity.row)
-    col = get_host(solver.sparsity.col)
+    row, col = onebody_elements
     perm_row = get_host(solver.permuted_sparsity.row)
     perm_col = get_host(solver.permuted_sparsity.col)
-    pair_row = get_host(solver.pair_sparsity_bta.row)
-    pair_col = get_host(solver.pair_sparsity_bta.col)
+    pair_row = get_host(solver._L0_template.rows)
+    pair_col = get_host(solver._L0_template.cols)
+    num_pairs = solver.size
 
-    pair_matrix = np.zeros(solver.pair_sparsity_bta.shape, dtype=complex)
+    assert pair_row.size == solver.nnz
+
+    pair_matrix = np.zeros((solver.bta_totalsize,) * 2, dtype=complex)
     pair_matrix[pair_row, pair_col] = (
         a[row, col][solver.ik_bta] * b[row, col][solver.Lj_bta]
     )
 
-    assert np.allclose(pair_matrix, _dense_pair_matrix(a, b, perm_row, perm_col))
+    reference = np.zeros_like(pair_matrix)
+    reference[:num_pairs, :num_pairs] = _dense_pair_matrix(a, b, perm_row, perm_col)
+
+    assert np.allclose(pair_matrix, reference)
+
+
+def test_L0(
+    solver: ExcitonSolver, mask: np.ndarray, g_greater: DSDBSparse, g_lesser: DSDBSparse
+):
+    """Tests the non-interacting pair propagator against a dense reference.
+
+    In the pair basis, with the energy spacing $\\Delta$,
+
+    $$
+    L^{0,>}_{(ij),(kl)}(\\omega_m) = -\\frac{i \\Delta}{\\pi}
+        \\sum_n G^>_{ik}(E_{n+m}) \\, G^<_{lj}(E_n), \\qquad
+    L^{0,<}_{(ij),(kl)}(\\omega_m) = -\\left[ -\\frac{i \\Delta}{\\pi}
+        \\sum_n G^>_{ik}(E_n) \\, G^<_{lj}(E_{n+m}) \\right]^*,
+    $$
+
+    and the retarded part is taken as
+    $i \\, \\mathrm{Im}(L^{0,>} - L^{0,<}) / 2$.
+
+    """
+    num_pairs = solver.size
+    perm_row = get_host(solver.permuted_sparsity.row)
+    perm_col = get_host(solver.permuted_sparsity.col)
+
+    # Dense factors in the pair basis: A[n] = G>_ik and B[n] = G<_lj.
+    dense_greater = np.asarray(get_host(g_greater.to_dense()))
+    dense_lesser = np.asarray(get_host(g_lesser.to_dense()))
+    a = dense_greater[:, perm_row[:, None], perm_row[None, :]]
+    b = dense_lesser[:, perm_col[None, :], perm_col[:, None]]
+
+    prefactor = -1j / np.pi * ENERGY_STEP
+    shape = (NUM_EXCITON_ENERGIES, solver.bta_totalsize, solver.bta_totalsize)
+    ref_greater = np.zeros(shape, dtype=complex)
+    ref_lesser = np.zeros(shape, dtype=complex)
+    for m in range(NUM_EXCITON_ENERGIES):
+        num_terms = NUM_ELECTRON_ENERGIES - m
+        ref_greater[m, :num_pairs, :num_pairs] = prefactor * np.sum(
+            a[m:] * b[:num_terms], axis=0
+        )
+        ref_lesser[m, :num_pairs, :num_pairs] = -np.conj(
+            prefactor * np.sum(a[:num_terms] * b[m:], axis=0)
+        )
+    ref_retarded = 1j * np.imag(ref_greater - ref_lesser) / 2
+
+    solver._alloc_L0_bta()
+    solver._calc_L0_less_fft_bta(g_greater, g_lesser, solver.electron_energies)
+
+    assert np.allclose(get_host(solver.L0_greater_bta.to_dense()), ref_greater)
+    assert np.allclose(get_host(solver.L0_lesser_bta.to_dense()), ref_lesser)
+    assert np.allclose(get_host(solver.L0_r_bta.to_dense()), ref_retarded)
+
+
+def _create_matrix(
+    dense: np.ndarray, block_sizes: np.ndarray, symmetry: str | None
+) -> DSDBSparse:
+    """Creates a matrix without a stack dimension from a dense array."""
+    coo = sparse.coo_matrix(sps.coo_matrix(dense))
+    return DSDBCOO.from_sparray(coo, block_sizes, (1,), symmetry=symmetry)
+
+
+@pytest.mark.parametrize("kernel_symmetry", [None, "hermitian"])
+def test_kernel(
+    solver: ExcitonSolver,
+    mask: np.ndarray,
+    block_sizes: np.ndarray,
+    kernel_symmetry: str | None,
+):
+    """Tests the kernel against a dense reference.
+
+    The bare interaction couples the diagonal pairs, and the screened
+    interaction is on the diagonal of the pair matrix:
+
+    $$
+    K_{(ij),(kl)} = i \\left( -V_{ik} \\, \\delta_{ij} \\delta_{kl}
+        + W_{ij} \\, \\delta_{ik} \\delta_{jl} \\right)
+    $$
+
+    """
+    rng = np.random.default_rng(4)
+    num_sites = mask.shape[0]
+    v = mask * (rng.random(mask.shape) + 1j * rng.random(mask.shape) + 0.5)
+    w = mask * (rng.random(mask.shape) + 1j * rng.random(mask.shape) + 0.5)
+    if kernel_symmetry == "hermitian":
+        v = v + v.conj().T
+        w = w + w.conj().T
+
+    solver.coulomb_matrix = _create_matrix(v, block_sizes, kernel_symmetry)
+    solver._calc_kernel_bta(_create_matrix(w, block_sizes, kernel_symmetry))
+
+    perm_row = get_host(solver.permuted_sparsity.row)
+    perm_col = get_host(solver.permuted_sparsity.col)
+    reference = np.zeros((solver.size, solver.size), dtype=complex)
+    reference[:num_sites, :num_sites] = -v
+    reference[np.diag_indices(solver.size)] += w[perm_row, perm_col]
+    reference *= 1j
+
+    assert np.allclose(get_host(solver.kernel_bta.toarray()), reference)
 
 
 def test_bta_structure(solver: ExcitonSolver):

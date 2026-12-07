@@ -4,7 +4,6 @@
 
 import os
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
 from mpi4py import MPI
@@ -876,34 +875,15 @@ class SCBA(TransportSolver):
                             "============== Enter BSE solver ==============",
                             flush=True,
                         )
-                    if i == self.config.get_exciton_start_iteration():
-                        # Determine some information about the sparsity.
-                        self.exciton_solver._calc_pair_basis()
-
+                    # TODO: This is a placeholder for the screened
+                    # interaction that enters the kernel: it is built
+                    # from the Green's functions and not from W.
                     dsdbsparse_type = self.config.compute.dsdbsparse_type
-                    coo = distributed_load(Path("outputs/sparsity.npz"))
-                    num_energies = self.data.g_greater.shape[0]
-
-                    BLOCK_SIZES = np.array([coo.shape[0]])
-                    GLOBAL_STACK_SHAPE = (num_energies,)
-                    WG = dsdbsparse_type.from_sparray(
-                        coo * (-1j), BLOCK_SIZES, GLOBAL_STACK_SHAPE
-                    )
-                    WL = dsdbsparse_type.from_sparray(
-                        coo * (-1j), BLOCK_SIZES, GLOBAL_STACK_SHAPE
-                    )
-                    WL.data = distributed_load(
-                        Path("outputs/screened_coulomb_lesser.npy")
-                    )
-                    WG.data = distributed_load(
-                        Path("outputs/screened_coulomb_greater.npy")
-                    )
-                    WR = dsdbsparse_type.empty_like(WL)
+                    WR = dsdbsparse_type.empty_like(self.data.g_greater)
                     WR.allocate_data()
-                    WR.data = WG.data
-                    WR.data -= WL.data
+                    WR.data[:] = self.data.g_greater.data
+                    WR.data -= self.data.g_lesser.data
                     WR.data *= 0.5
-                    del WG, WL
 
                     self.data.w_lesser.allocate_data()
                     self.data.w_greater.allocate_data()

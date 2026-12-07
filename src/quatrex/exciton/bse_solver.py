@@ -8,6 +8,7 @@ import scipy.sparse as sps
 from qttools import NDArray, sparse, xp
 from qttools.comm import comm
 from qttools.datastructures import DSDBSparse
+from qttools.datastructures.dsdbsparse import symmetry_ops
 from qttools.profiling import Profiler
 from qttools.utils.gpu_utils import get_host
 from qttools.utils.mpi_utils import get_local_slice, get_section_sizes
@@ -24,6 +25,65 @@ from quatrex.exciton.pair_interactions import (
 )
 
 profiler = Profiler()
+
+
+def _full_elements(matrix: DSDBSparse) -> tuple[np.ndarray, np.ndarray]:
+    """Returns the indices of all the non-zero elements of a matrix.
+
+    The elements are in the ordering of the data of the matrix. With
+    symmetric storage, only the upper triangle is stored. The mirrored
+    off-diagonal elements are then appended after the stored ones, in
+    the ordering of their stored partners.
+
+    Parameters
+    ----------
+    matrix : DSDBSparse
+        The matrix.
+
+    Returns
+    -------
+    rows : np.ndarray
+        The row indices of all the non-zero elements.
+    cols : np.ndarray
+        The column indices of all the non-zero elements.
+
+    """
+    rows = np.asarray(get_host(matrix.rows))
+    cols = np.asarray(get_host(matrix.cols))
+    if matrix.symmetry is None:
+        return rows, cols
+    mirrored = rows != cols
+    return (
+        np.concatenate((rows, cols[mirrored])),
+        np.concatenate((cols, rows[mirrored])),
+    )
+
+
+def _full_data(matrix: DSDBSparse) -> NDArray:
+    """Returns the data of all the non-zero elements of a matrix.
+
+    This matches the ordering of `_full_elements`. With symmetric
+    storage, the data of the mirrored elements is reconstructed from
+    the symmetry of the matrix, otherwise the data is returned as is.
+
+    Parameters
+    ----------
+    matrix : DSDBSparse
+        The matrix.
+
+    Returns
+    -------
+    NDArray
+        The data of all the non-zero elements along the last axis.
+
+    """
+    if matrix.symmetry is None:
+        return matrix.data
+    mirrored = xp.asarray(matrix.rows != matrix.cols)
+    return xp.concatenate(
+        (matrix.data, symmetry_ops[matrix.symmetry](matrix.data[..., mirrored])),
+        axis=-1,
+    )
 
 
 class ExcitonSolver(SubsystemSolver):
@@ -75,7 +135,7 @@ class ExcitonSolver(SubsystemSolver):
             print(f"  1-particle matrix NNZ ={self.sparsity.nnz}", flush=True)
         self._load_coulomb_matrix()
 
-    def _calc_pair_basis(self):
+    def _calc_pair_basis(self, rows: NDArray, cols: NDArray):
         """Computes the pair basis, its sparsity pattern and block sizes.
 
         The pair basis is the set of non-zero elements of the
@@ -89,6 +149,15 @@ class ExcitonSolver(SubsystemSolver):
         cost scales with the number of non-zero elements of the pair
         matrix.
 
+        Parameters
+        ----------
+        rows : NDArray
+            The row indices of the non-zero elements of the
+            single-particle matrices, in the ordering of their data.
+        cols : NDArray
+            The column indices of the non-zero elements of the
+            single-particle matrices, in the ordering of their data.
+
         """
         if comm.rank == 0:
             print("  1-particle DoF (N) =", self.num_sites, flush=True)
@@ -98,20 +167,30 @@ class ExcitonSolver(SubsystemSolver):
                 flush=True,
             )
 
-        row = get_host(self.sparsity.row)
-        col = get_host(self.sparsity.col)
+        # NOTE: The data of a DSDBSparse matrix is not stored in the
+        # row-major ordering of a COO matrix, but sorted by blocks. The
+        # ordering of the single-particle data therefore has to come
+        # from the matrices themselves.
+        row = np.asarray(get_host(rows))
+        col = np.asarray(get_host(cols))
         num_pairs = row.size
+        self._onebody_rows = row
+        self._onebody_cols = col
 
         # Permute the single-particle elements into the arrowhead
-        # ordering of the pair basis.
-        perm = np.lexsort((row, row != col))
-        coo = self.sparsity.copy()
-        coo.row = coo.row[perm]
-        coo.col = coo.col[perm]
-        self.permutation = perm
-        self.permuted_sparsity = coo
+        # ordering of the pair basis: diagonal pairs first, then the
+        # off-diagonal pairs by row and column. This does not depend on
+        # the ordering of the single-particle data.
+        perm = np.lexsort((col, row, row != col))
         perm_row = row[perm]
         perm_col = col[perm]
+        self.permutation = perm
+        self.permuted_sparsity = sparse.coo_matrix(
+            sps.coo_matrix(
+                (np.ones(num_pairs, dtype=np.bool_), (perm_row, perm_col)),
+                shape=(self.num_sites, self.num_sites),
+            )
+        )
 
         # Lookup from matrix indices (i, j) to the position of the
         # element in the single-particle data, and to the position of
@@ -129,15 +208,6 @@ class ExcitonSolver(SubsystemSolver):
             )
         )
 
-        if comm.rank == 0:
-            print(" Computing cross product indices BTA...", flush=True)
-        # NOTE: The pair matrix is in the arrowhead ordering, but its
-        # factors are read from the single-particle data in the original
-        # ordering.
-        self.ik_bta, self.Lj_bta = pair_basis_to_onebody_basis(
-            pair_row, pair_col, perm_row, perm_col, indptr, indices, data_positions
-        )
-
         self.nnz = pair_row.size
         self.size = num_pairs  # size of the pair-interaction matrix
         self.tipsize = self.num_sites
@@ -153,6 +223,39 @@ class ExcitonSolver(SubsystemSolver):
         )
         self.arrowsize = int(self.arrow_blocksize) * int(self.arrow_num_blocks)
         self.bta_totalsize = self.arrowsize + self.tipsize
+
+        # Template of the pair matrices L0 in the BTA layout.
+        self.num_E = self.exciton_energies.shape[0]
+        coo = sparse.coo_matrix(
+            (
+                xp.zeros(self.nnz, dtype=self.dtype),
+                (self.pair_sparsity_bta.row, self.pair_sparsity_bta.col),
+            ),
+            shape=(self.bta_totalsize, self.bta_totalsize),
+        )
+        block_sizes = np.array(
+            [int(self.tipsize)]
+            + [int(self.arrow_blocksize)] * int(self.arrow_num_blocks)
+        )
+        self._L0_template = self.config.compute.dsdbsparse_type.from_sparray(
+            coo, block_sizes, (self.num_E,), allocate=False
+        )
+
+        if comm.rank == 0:
+            print(" Computing cross product indices BTA...", flush=True)
+        # NOTE: Both index arrays follow the ordering of the data of the
+        # pair matrices, which is sorted by blocks and not the ordering
+        # of the pair sparsity pattern. The factors are read from the
+        # single-particle data in its own ordering.
+        self.ik_bta, self.Lj_bta = pair_basis_to_onebody_basis(
+            get_host(self._L0_template.rows),
+            get_host(self._L0_template.cols),
+            perm_row,
+            perm_col,
+            indptr,
+            indices,
+            data_positions,
+        )
 
         if comm.rank == 0:
             print("  +--------------- BTA ordering ------------------+ ")
@@ -229,7 +332,24 @@ class ExcitonSolver(SubsystemSolver):
             The output matrices. The order is (lesser, greater,
             retarded).
         """
-        self._alloc_L0_bta(self.exciton_energies.shape[0])
+        # NOTE: The pair basis is made of all the non-zero elements of
+        # the single-particle matrices, also the ones that are not
+        # stored because of symmetric storage.
+        rows, cols = _full_elements(g_greater)
+        if not hasattr(self, "pair_sparsity_bta"):
+            self._calc_pair_basis(rows, cols)
+        for matrix in (g_greater, g_lesser):
+            other_rows, other_cols = _full_elements(matrix)
+            if not (
+                np.array_equal(other_rows, self._onebody_rows)
+                and np.array_equal(other_cols, self._onebody_cols)
+            ):
+                raise ValueError(
+                    "The Green's functions do not have the elements "
+                    "that the pair basis was computed for."
+                )
+
+        self._alloc_L0_bta()
 
         self._calc_kernel_bta(screened_coulomb)
 
@@ -243,6 +363,12 @@ class ExcitonSolver(SubsystemSolver):
             k = kernel_tip[reorder[:, None], reorder]
 
             w_lesser, w_greater = out
+
+            # NOTE: Only the exciton energies are filled in below. The
+            # data of the output matrices is not initialized when it is
+            # allocated, so the other energies have to be zeroed here.
+            w_lesser.data[:] = 0.0
+            w_greater.data[:] = 0.0
 
             if comm.rank == 0:
                 print(" Computing W...", flush=True)
@@ -274,35 +400,18 @@ class ExcitonSolver(SubsystemSolver):
 
         return
 
-    def _alloc_L0_bta(self, num_energies, dtype=xp.complex128):
+    def _alloc_L0_bta(self):
         """Allocates the non-interacting two-particle Green's function L0 in BTA ordering."""
         if comm.rank == 0:
             print("  Allocating L0 in BTA ordering...", flush=True)
 
-        ARRAY_SHAPE = (self.bta_totalsize, self.bta_totalsize)
-        BLOCK_SIZES = np.array(
-            [int(self.tipsize)]
-            + [int(self.arrow_blocksize)] * int(self.arrow_num_blocks)
-        )
-        GLOBAL_STACK_SHAPE = (num_energies,)
-        self.num_E = num_energies
-
-        data = xp.zeros(self.nnz, dtype=self.dtype)
-        coords = (self.pair_sparsity_bta.row, self.pair_sparsity_bta.col)
-        coo = sparse.coo_matrix((data, coords), shape=ARRAY_SHAPE)
         dsdbsparse_type = self.config.compute.dsdbsparse_type
-
-        self.L0_lesser_bta = dsdbsparse_type.from_sparray(
-            coo, BLOCK_SIZES, GLOBAL_STACK_SHAPE
-        )
-        self.L0_greater_bta = dsdbsparse_type.from_sparray(
-            coo, BLOCK_SIZES, GLOBAL_STACK_SHAPE
-        )
-        self.L0_r_bta = dsdbsparse_type.from_sparray(
-            coo, BLOCK_SIZES, GLOBAL_STACK_SHAPE
-        )
-
-        return
+        self.L0_lesser_bta = dsdbsparse_type.empty_like(self._L0_template)
+        self.L0_greater_bta = dsdbsparse_type.empty_like(self._L0_template)
+        self.L0_r_bta = dsdbsparse_type.empty_like(self._L0_template)
+        for matrix in (self.L0_lesser_bta, self.L0_greater_bta, self.L0_r_bta):
+            matrix.allocate_data()
+            matrix.data[:] = 0.0
 
     def _calc_kernel_bta(self, screened_coulomb_matrix):
         if comm.rank == 0:
@@ -315,13 +424,14 @@ class ExcitonSolver(SubsystemSolver):
             (self.size, self.size),
             dtype=self.dtype,
         )
-        rows = self._pair_index(V.rows, V.rows)
-        cols = self._pair_index(V.cols, V.cols)
-        self.kernel_bta[rows, cols] = -get_host(V.data)
+        V_rows, V_cols = _full_elements(V)
+        rows = self._pair_index(V_rows, V_rows)
+        cols = self._pair_index(V_cols, V_cols)
+        self.kernel_bta[rows, cols] = -get_host(_full_data(V))
 
-        rows = self._pair_index(W.rows, W.cols)
+        rows = self._pair_index(*_full_elements(W))
         cols = rows
-        self.kernel_bta[rows, cols] += get_host(W.data[0])
+        self.kernel_bta[rows, cols] += get_host(_full_data(W)[0])
 
         self.kernel_bta *= 1j
         self.kernel_bta = sparse.csr_matrix(self.kernel_bta)
@@ -362,8 +472,8 @@ class ExcitonSolver(SubsystemSolver):
 
         n = GG.shape[0] + GL.shape[0] - 1
 
-        GG_fft = xp.fft.fftn(GG.data, (n,), axes=(0,))
-        GL_fft = xp.fft.fftn(GL.data[::-1], (n,), axes=(0,))
+        GG_fft = xp.fft.fftn(_full_data(GG), (n,), axes=(0,))
+        GL_fft = xp.fft.fftn(_full_data(GL)[::-1], (n,), axes=(0,))
 
         batch_counts, _ = get_section_sizes(
             self.nnz,

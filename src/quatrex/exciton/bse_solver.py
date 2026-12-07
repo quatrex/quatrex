@@ -23,29 +23,67 @@ from quatrex.exciton.pair_interactions import (
 profiler = Profiler()
 
 
-@nb.njit(fastmath=True)
+@nb.njit
 def _determine_block_sizes_tridiagonalblocked(row, col):
-    block_size = 1
+    """Determines the smallest block size of a block-tridiagonal matrix.
+
+    Parameters
+    ----------
+    row : np.ndarray
+        The row indices of the non-zero elements.
+    col : np.ndarray
+        The column indices of the non-zero elements.
+
+    Returns
+    -------
+    int
+        The smallest uniform block size for which all the non-zero
+        elements are in the diagonal or the first off-diagonal blocks.
+
+    """
+    bandwidth = 0
     for i, j in zip(row, col):
-        if (
-            j > (i // block_size) * block_size + block_size * 2
-            or j < (i // block_size) * block_size - block_size * 2
-        ):
-            block_size = int(np.ceil(abs(j - (i // block_size) * block_size) / 2))
-    return block_size
+        bandwidth = max(bandwidth, abs(i - j))
+
+    # NOTE: A block-tridiagonal matrix with block size b has a bandwidth
+    # of at most 2b - 1, which gives the lower bound. A block size equal
+    # to the bandwidth always works, so the search terminates.
+    block_size = max(1, (bandwidth + 2) // 2)
+    while True:
+        is_block_tridiagonal = True
+        for i, j in zip(row, col):
+            if abs(i // block_size - j // block_size) > 1:
+                is_block_tridiagonal = False
+                break
+        if is_block_tridiagonal:
+            return block_size
+        block_size += 1
 
 
-@nb.njit(fastmath=True)
 def _determine_block_sizes_TBA(row, col, tip_size):
-    block_size = 1
-    for i, j in zip(row - tip_size, col - tip_size):
-        if i >= 0 and j >= 0:
-            if (
-                j > (i // block_size) * block_size + block_size * 2
-                or j < (i // block_size) * block_size - block_size * 2
-            ):
-                block_size = int(np.ceil(abs(j - (i // block_size) * block_size) / 2))
-    return block_size
+    """Determines the smallest block size of a BTA matrix.
+
+    Parameters
+    ----------
+    row : np.ndarray
+        The row indices of the non-zero elements.
+    col : np.ndarray
+        The column indices of the non-zero elements.
+    tip_size : int
+        The size of the arrow tip, which comes first.
+
+    Returns
+    -------
+    int
+        The smallest uniform block size for which all the non-zero
+        elements outside of the tip rows and columns are in the diagonal
+        or the first off-diagonal blocks.
+
+    """
+    in_arrow = (row >= tip_size) & (col >= tip_size)
+    return _determine_block_sizes_tridiagonalblocked(
+        row[in_arrow] - tip_size, col[in_arrow] - tip_size
+    )
 
 
 class ExcitonSolver(SubsystemSolver):
@@ -100,7 +138,7 @@ class ExcitonSolver(SubsystemSolver):
             print(f"  1-particle matrix NNZ ={self.sparsity.nnz}", flush=True)
         self._load_coulomb_matrix()
 
-    def _calc_pair_sparsity(self):
+    def _calc_pair_basis(self):
         """Computes the sparsity pattern of pair interactions and the block-size."""
         if comm.rank == 0:
             print("  1-particle DoF (N) =", self.num_sites, flush=True)

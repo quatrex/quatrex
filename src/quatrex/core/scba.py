@@ -878,7 +878,7 @@ class SCBA(TransportSolver):
                         )
                     if i == self.config.get_exciton_start_iteration():
                         # Determine some information about the sparsity.
-                        self.exciton_solver._calc_pair_sparsity()
+                        self.exciton_solver._calc_pair_basis()
 
                     dsdbsparse_type = self.config.compute.dsdbsparse_type
                     coo = distributed_load(Path("outputs/sparsity.npz"))

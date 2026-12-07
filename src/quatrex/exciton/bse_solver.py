@@ -16,7 +16,7 @@ from qttools.utils.mpi_utils import get_local_slice, get_section_sizes
 from quatrex.core.config import QuatrexConfig
 from quatrex.core.subsystem import SubsystemSolver
 from quatrex.device import SCBADevice
-from quatrex.exciton.response.pair_interactions import (
+from quatrex.exciton.pair_interactions import (
     compute_cross_product_indices,
     compute_pair_sparsity_pattern,
 )

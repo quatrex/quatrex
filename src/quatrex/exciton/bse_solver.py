@@ -379,9 +379,13 @@ class ExcitonSolver(SubsystemSolver):
         P2, P2_lesser, P2_greater = self._solve_L_interacting_BTA()
 
         if out is not None:
-            kernel_tip = self.kernel_bta[: self.tipsize, : self.tipsize]
-            reorder = self.permuted_sparsity.row[: self.tipsize]
-            k = kernel_tip[reorder[:, None], reorder]
+            # The screened interaction is W = V + V @ P2 @ V with the
+            # bare interaction V, so that its lesser and greater parts
+            # are V @ P2 @ V^dagger.
+            V = self.coulomb_matrix
+            v = xp.zeros((self.num_sites, self.num_sites), dtype=self.dtype)
+            rows, cols = _full_elements(V)
+            v[rows, cols] = xp.asarray(_full_data(V)).reshape(-1, rows.size)[0]
 
             w_lesser, w_greater = out
 
@@ -396,10 +400,12 @@ class ExcitonSolver(SubsystemSolver):
 
             for ie in range(self.exciton_energies.shape[0]):
 
-                tmp = _skew_hermitian_part((k @ P2_lesser[:, :, ie]).imag * 1j)
+                tmp = v @ P2_lesser[:, :, ie] @ v.conj().T
+                tmp = _skew_hermitian_part(tmp.imag * 1j)
                 w_lesser.data[ie, :] = tmp[w_lesser.rows, w_lesser.cols]
 
-                tmp = _skew_hermitian_part((k @ P2_greater[:, :, ie]).imag * 1j)
+                tmp = v @ P2_greater[:, :, ie] @ v.conj().T
+                tmp = _skew_hermitian_part(tmp.imag * 1j)
                 w_greater.data[ie, :] = tmp[w_greater.rows, w_greater.cols]
 
         # if comm.rank == 0:
@@ -527,7 +533,10 @@ class ExcitonSolver(SubsystemSolver):
         cols = rows
         self.kernel_bta[rows, cols] += get_host(_full_data(W)).reshape(-1, rows.size)[0]
 
-        self.kernel_bta *= 1j
+        # NOTE: L0 carries the prefactor of the polarization, so that the
+        # kernel is real: K = V - W, and I - L0 @ K reduces to the RPA
+        # I - P @ V on the diagonal pairs.
+        self.kernel_bta *= -1
         self.kernel_bta = sparse.csr_matrix(self.kernel_bta)
 
     def _free_L0_bta(self):
@@ -778,17 +787,15 @@ class ExcitonSolver(SubsystemSolver):
             )
 
             # first, we need to transpose and flip back the BTA matrix output from SerinV
-            # extract P2 from the tip of BTA matrix L =  A^{-1} @ L0, and P2 := -i L_tip
+            # extract P2 from the tip of BTA matrix L =  A^{-1} @ L0, and P2 := L_tip
 
             tmp = (
-                -1j
-                * xp.transpose(xp.flip(X_arrow_tip_block_serinv))
+                xp.transpose(xp.flip(X_arrow_tip_block_serinv))
                 @ self.L0_r_bta.stack[ie].blocks[0, 0]
             )
             for k in range(self.arrow_num_blocks):
                 tmp += (
-                    -1j
-                    * xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))
+                    xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))
                     @ self.L0_r_bta.stack[ie].blocks[k + 1, 0]
                 )
 
@@ -798,21 +805,18 @@ class ExcitonSolver(SubsystemSolver):
             # P2 lesser
 
             tmp = (
-                -1j
-                * xp.transpose(xp.flip(X_arrow_tip_block_serinv))
+                xp.transpose(xp.flip(X_arrow_tip_block_serinv))
                 @ self.L0_lesser_bta.stack[ie].blocks[0, 0]
                 @ xp.transpose(xp.flip(X_arrow_tip_block_serinv.T.conj()))
             )
             for k in range(self.arrow_num_blocks):
                 tmp += (
-                    -1j
-                    * xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))
+                    xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))
                     @ self.L0_lesser_bta.stack[ie].blocks[k + 1, 0]
                     @ xp.transpose(xp.flip(X_arrow_tip_block_serinv.T.conj()))
                 )
                 tmp += (
-                    -1j
-                    * xp.transpose(xp.flip(X_arrow_tip_block_serinv))
+                    xp.transpose(xp.flip(X_arrow_tip_block_serinv))
                     @ self.L0_lesser_bta.stack[ie].blocks[0, k + 1]
                     @ xp.transpose(
                         xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj())
@@ -820,8 +824,7 @@ class ExcitonSolver(SubsystemSolver):
                 )
 
                 tmp += (
-                    -1j
-                    * xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))
+                    xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))
                     @ self.L0_lesser_bta.stack[ie].blocks[k + 1, k + 1]
                     @ xp.transpose(
                         xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj())
@@ -829,20 +832,14 @@ class ExcitonSolver(SubsystemSolver):
                 )
                 if k < self.arrow_num_blocks - 1:
                     tmp += (
-                        -1j
-                        * xp.transpose(
-                            xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :])
-                        )
+                        xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))
                         @ self.L0_lesser_bta.stack[ie].blocks[k + 1, k + 2]
                         @ xp.transpose(
                             xp.flip(X_arrow_right_blocks_serinv[-k - 2, :, :].T.conj())
                         )
                     )
                     tmp += (
-                        -1j
-                        * xp.transpose(
-                            xp.flip(X_arrow_right_blocks_serinv[-k - 2, :, :])
-                        )
+                        xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 2, :, :]))
                         @ self.L0_lesser_bta.stack[ie].blocks[k + 2, k + 1]
                         @ xp.transpose(
                             xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj())
@@ -855,21 +852,18 @@ class ExcitonSolver(SubsystemSolver):
             # P2 greater
 
             tmp = (
-                -1j
-                * xp.transpose(xp.flip(X_arrow_tip_block_serinv))
+                xp.transpose(xp.flip(X_arrow_tip_block_serinv))
                 @ self.L0_greater_bta.stack[ie].blocks[0, 0]
                 @ xp.transpose(xp.flip(X_arrow_tip_block_serinv.T.conj()))
             )
             for k in range(self.arrow_num_blocks):
                 tmp += (
-                    -1j
-                    * xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))
+                    xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))
                     @ self.L0_greater_bta.stack[ie].blocks[k + 1, 0]
                     @ xp.transpose(xp.flip(X_arrow_tip_block_serinv.T.conj()))
                 )
                 tmp += (
-                    -1j
-                    * xp.transpose(xp.flip(X_arrow_tip_block_serinv))
+                    xp.transpose(xp.flip(X_arrow_tip_block_serinv))
                     @ self.L0_greater_bta.stack[ie].blocks[0, k + 1]
                     @ xp.transpose(
                         xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj())
@@ -877,8 +871,7 @@ class ExcitonSolver(SubsystemSolver):
                 )
 
                 tmp += (
-                    -1j
-                    * xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))
+                    xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))
                     @ self.L0_greater_bta.stack[ie].blocks[k + 1, k + 1]
                     @ xp.transpose(
                         xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj())
@@ -886,20 +879,14 @@ class ExcitonSolver(SubsystemSolver):
                 )
                 if k < self.arrow_num_blocks - 1:
                     tmp += (
-                        -1j
-                        * xp.transpose(
-                            xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :])
-                        )
+                        xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))
                         @ self.L0_greater_bta.stack[ie].blocks[k + 1, k + 2]
                         @ xp.transpose(
                             xp.flip(X_arrow_right_blocks_serinv[-k - 2, :, :].T.conj())
                         )
                     )
                     tmp += (
-                        -1j
-                        * xp.transpose(
-                            xp.flip(X_arrow_right_blocks_serinv[-k - 2, :, :])
-                        )
+                        xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 2, :, :]))
                         @ self.L0_greater_bta.stack[ie].blocks[k + 2, k + 1]
                         @ xp.transpose(
                             xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj())

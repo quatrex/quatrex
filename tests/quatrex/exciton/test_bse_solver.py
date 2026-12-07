@@ -375,8 +375,8 @@ def test_kernel(
     interaction is on the diagonal of the pair matrix:
 
     $$
-    K_{(ij),(kl)} = i \\left( -V_{ik} \\, \\delta_{ij} \\delta_{kl}
-        + W_{ij} \\, \\delta_{ik} \\delta_{jl} \\right)
+    K_{(ij),(kl)} = V_{ik} \\, \\delta_{ij} \\delta_{kl}
+        - W_{ij} \\, \\delta_{ik} \\delta_{jl}
     $$
 
     """
@@ -394,9 +394,8 @@ def test_kernel(
     perm_row = get_host(solver.permuted_sparsity.row)
     perm_col = get_host(solver.permuted_sparsity.col)
     reference = np.zeros((solver.size, solver.size), dtype=complex)
-    reference[:num_sites, :num_sites] = -v
-    reference[np.diag_indices(solver.size)] += w[perm_row, perm_col]
-    reference *= 1j
+    reference[:num_sites, :num_sites] = v
+    reference[np.diag_indices(solver.size)] -= w[perm_row, perm_col]
 
     assert np.allclose(get_host(solver.kernel_bta.toarray()), reference)
 
@@ -497,6 +496,70 @@ def test_w_is_skew_hermitian(
         assert np.allclose(dense, -dense.conj().swapaxes(-1, -2))
         # The energies that are not computed are zero.
         assert not dense[NUM_EXCITON_ENERGIES:].any()
+
+
+def test_rpa_limit(
+    solver: ExcitonSolver,
+    mask: np.ndarray,
+    block_sizes: np.ndarray,
+    g_greater: DSDBSparse,
+    g_lesser: DSDBSparse,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Tests the screened interaction against the RPA.
+
+    Without the screened interaction in the kernel, only the diagonal
+    pairs are coupled and the BSE reduces to the RPA with the
+    polarization $P_{ij} = L^0_{(ii),(jj)}$:
+
+    $$
+    W^\\lessgtr = V \\, (1 - P^R V)^{-1} \\, P^\\lessgtr \\,
+        (1 - P^R V)^{-\\dagger} \\, V^\\dagger
+    $$
+
+    """
+    pytest.importorskip("serinv")
+    if solver.arrow_num_blocks < 1:
+        pytest.skip("The BTA solve needs off-diagonal pairs.")
+    rng = np.random.default_rng(9)
+    num_sites = mask.shape[0]
+    v = mask * (rng.random(mask.shape) + 0.5)
+    v = v + v.T
+    solver.coulomb_matrix = _create_matrix(v, block_sizes, None)
+    unscreened = _create_matrix(v, block_sizes, None)
+    unscreened.data[:] = 0.0
+
+    # Keeps the polarization, i.e. the tip blocks of L0.
+    polarization = {}
+    free_L0 = solver._free_L0_bta
+    reorder = get_host(solver.permuted_sparsity.row)[:num_sites]
+
+    def _keep_polarization():
+        for name in ("lesser", "greater", "r"):
+            matrix = getattr(solver, f"L0_{name}_bta")
+            tip = np.zeros((NUM_EXCITON_ENERGIES, num_sites, num_sites), dtype=complex)
+            for ie in range(NUM_EXCITON_ENERGIES):
+                tip[ie][np.ix_(reorder, reorder)] = get_host(
+                    matrix.stack[ie].blocks[0, 0]
+                )
+            polarization[name] = tip
+        free_L0()
+
+    monkeypatch.setattr(solver, "_free_L0_bta", _keep_polarization)
+
+    w_lesser = _create_g(mask, block_sizes, None, seed=7)
+    w_greater = _create_g(mask, block_sizes, None, seed=8)
+    solver.solve(g_greater, g_lesser, unscreened, out=(w_lesser, w_greater))
+
+    for name, w in (("lesser", w_lesser), ("greater", w_greater)):
+        dense = np.asarray(get_host(w.to_dense()))
+        for ie in range(NUM_EXCITON_ENERGIES):
+            x = np.linalg.inv(np.eye(num_sites) - polarization["r"][ie] @ v)
+            reference = v @ x @ polarization[name][ie] @ x.conj().T @ v.conj().T
+            reference = 1j * reference.imag
+            reference = mask * (reference - reference.conj().T) / 2
+            assert np.abs(reference).max() > 0
+            assert np.allclose(dense[ie], reference)
 
 
 def test_bta_structure(solver: ExcitonSolver):

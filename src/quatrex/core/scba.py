@@ -297,6 +297,9 @@ class SCBA(TransportSolver):
                 energies=self.exciton_energies,
                 electron_energies=self.electron_energies,
             )
+            # The statically screened interaction of the BSE kernel,
+            # from the screened interaction of the previous iteration.
+            self.static_screened_coulomb = None
 
         # ----- Photons ------------------------------------------------
         if self.config.scba.photon:
@@ -532,6 +535,11 @@ class SCBA(TransportSolver):
         self.data.p_greater.free_data()
         self.data.p_retarded_hermitian.free_data()
 
+        if self.config.scba.exciton:
+            # The kernel of the next exciton iteration is screened with
+            # this interaction.
+            self._update_static_screening()
+
         if "exchange" in self.config.coulomb_screening.energy_renormalization_terms:
             self.sigma_fock.compute(
                 self.data.g_lesser,
@@ -552,6 +560,19 @@ class SCBA(TransportSolver):
 
         self.data.w_greater.free_data()
         self.data.w_lesser.free_data()
+
+    def _update_static_screening(self) -> None:
+        """Updates the statically screened interaction of the BSE kernel.
+
+        It is computed from the current lesser and greater screened
+        interactions and used in the next exciton iteration.
+
+        """
+        self.static_screened_coulomb = self.exciton_solver.compute_static_screening(
+            self.data.w_lesser,
+            self.data.w_greater,
+            self.coulomb_screening_energies,
+        )
 
     @profiler.profile(label="SCBA: G observables", level="default", comm=comm)
     def _compute_electron_observables(self) -> None:
@@ -718,14 +739,6 @@ class SCBA(TransportSolver):
             self.data.g_retarded.data,
         )
         xp.save(
-            self.config.output_dir / "screened_coulomb_lesser.npy",
-            self.data.g_lesser.data,
-        )
-        xp.save(
-            self.config.output_dir / "screened_coulomb_greater.npy",
-            self.data.g_greater.data,
-        )
-        xp.save(
             self.config.output_dir / "coulomb.npy",
             self.coulomb_screening_solver.coulomb_matrix.data,
         )
@@ -875,15 +888,12 @@ class SCBA(TransportSolver):
                             "============== Enter BSE solver ==============",
                             flush=True,
                         )
-                    # TODO: This is a placeholder for the screened
-                    # interaction that enters the kernel: it is built
-                    # from the Green's functions and not from W.
-                    dsdbsparse_type = self.config.compute.dsdbsparse_type
-                    WR = dsdbsparse_type.empty_like(self.data.g_greater)
-                    WR.allocate_data()
-                    WR.data[:] = self.data.g_greater.data
-                    WR.data -= self.data.g_lesser.data
-                    WR.data *= 0.5
+                    # The kernel is statically screened with the
+                    # screened interaction of the previous iteration.
+                    # Without a previous iteration, it is unscreened.
+                    WR = self.static_screened_coulomb
+                    if WR is None:
+                        WR = self.device.coulomb_matrix
 
                     self.data.w_lesser.allocate_data()
                     self.data.w_greater.allocate_data()
@@ -894,6 +904,7 @@ class SCBA(TransportSolver):
                         WR,
                         out=(self.data.w_lesser, self.data.w_greater),
                     )
+                    self._update_static_screening()
 
                     self.sigma_coulomb_screening.compute(
                         self.data.g_lesser,

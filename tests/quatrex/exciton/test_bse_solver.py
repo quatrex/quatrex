@@ -401,6 +401,104 @@ def test_kernel(
     assert np.allclose(get_host(solver.kernel_bta.toarray()), reference)
 
 
+@pytest.mark.parametrize("storage_symmetry", [None, "skew-hermitian"])
+def test_static_screening(
+    solver: ExcitonSolver,
+    mask: np.ndarray,
+    block_sizes: np.ndarray,
+    storage_symmetry: str | None,
+):
+    """Tests the statically screened interaction against a dense reference.
+
+    The reference integrates over the positive and the negative
+    energies, with $W^<(-\\omega) = W^>(\\omega)^T$ and
+    $W^>(-\\omega) = W^<(\\omega)^T$.
+
+    """
+    rng = np.random.default_rng(5)
+    num_energies = NUM_ELECTRON_ENERGIES
+    energies = np.arange(num_energies) * ENERGY_STEP + 1e-6
+
+    def _random_skew_hermitian() -> np.ndarray:
+        shape = (num_energies, *mask.shape)
+        a = mask * (rng.random(shape) + 1j * rng.random(shape) - 0.5)
+        return a - a.conj().swapaxes(-1, -2)
+
+    dense_lesser = _random_skew_hermitian()
+    dense_greater = _random_skew_hermitian()
+    v = mask * (rng.random(mask.shape) + 1j * rng.random(mask.shape) + 0.5)
+    v = v + v.conj().T
+
+    coo = sparse.coo_matrix(sps.coo_matrix(mask.astype(np.complex128)))
+    w_lesser = DSDBCOO.from_sparray(
+        coo, block_sizes, (num_energies,), symmetry=storage_symmetry
+    )
+    w_greater = DSDBCOO.from_sparray(
+        coo, block_sizes, (num_energies,), symmetry=storage_symmetry
+    )
+    rows, cols = get_host(w_lesser.rows), get_host(w_lesser.cols)
+    w_lesser.data[:] = get_device(dense_lesser[:, rows, cols])
+    w_greater.data[:] = get_device(dense_greater[:, rows, cols])
+    solver.coulomb_matrix = _create_matrix(
+        v, block_sizes, None if storage_symmetry is None else "hermitian"
+    )
+
+    static = solver.compute_static_screening(w_lesser, w_greater, xp.asarray(energies))
+
+    reference = v.astype(complex)
+    for m in range(1, num_energies):
+        positive = dense_greater[m] - dense_lesser[m]
+        negative = dense_lesser[m].T - dense_greater[m].T
+        reference += (
+            -1j
+            / (2 * np.pi)
+            * ENERGY_STEP
+            * (positive / energies[m] + negative / (-energies[m]))
+        )
+
+    result = np.asarray(get_host(static.to_dense())).reshape(mask.shape)
+    assert np.allclose(result, reference)
+    # The statically screened interaction is hermitian.
+    assert np.allclose(result, result.conj().T)
+
+
+def test_w_is_skew_hermitian(
+    solver: ExcitonSolver,
+    mask: np.ndarray,
+    block_sizes: np.ndarray,
+    symmetry: str | None,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Tests that the screened interaction of the solver is skew-hermitian."""
+    rng = np.random.default_rng(6)
+    num_sites = mask.shape[0]
+    shape = (num_sites, num_sites, NUM_EXCITON_ENERGIES)
+    p2 = [rng.random(shape) + 1j * rng.random(shape) for __ in range(3)]
+
+    monkeypatch.setattr(solver, "_calc_L0_less_fft_bta", lambda *args: None)
+    monkeypatch.setattr(
+        solver, "_solve_L_interacting_BTA", lambda: tuple(map(get_device, p2))
+    )
+
+    g = _create_g(mask, block_sizes, symmetry, seed=1)
+    v = mask * (rng.random(mask.shape) + 0.5)
+    solver.coulomb_matrix = _create_matrix(v, block_sizes, None)
+    # NOTE: A different screened interaction, so that the kernel does
+    # not cancel on the diagonal pairs.
+    static = _create_matrix(2 * v, block_sizes, None)
+    w_lesser = _create_g(mask, block_sizes, None, seed=7)
+    w_greater = _create_g(mask, block_sizes, None, seed=8)
+
+    solver.solve(g, g, static, out=(w_lesser, w_greater))
+
+    for w in (w_lesser, w_greater):
+        dense = np.asarray(get_host(w.to_dense()))
+        assert np.abs(dense[:NUM_EXCITON_ENERGIES]).max() > 0
+        assert np.allclose(dense, -dense.conj().swapaxes(-1, -2))
+        # The energies that are not computed are zero.
+        assert not dense[NUM_EXCITON_ENERGIES:].any()
+
+
 def test_bta_structure(solver: ExcitonSolver):
     """Tests that the pair matrix fits into the BTA blocks.
 

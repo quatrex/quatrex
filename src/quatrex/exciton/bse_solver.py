@@ -86,6 +86,27 @@ def _full_data(matrix: DSDBSparse) -> NDArray:
     )
 
 
+def _skew_hermitian_part(a: NDArray) -> NDArray:
+    """Returns the skew-hermitian part of a matrix.
+
+    The lesser and greater screened interactions are skew-hermitian.
+    This symmetry is assumed downstream, with symmetric storage only
+    the upper triangle is kept.
+
+    Parameters
+    ----------
+    a : NDArray
+        The matrix.
+
+    Returns
+    -------
+    NDArray
+        The skew-hermitian part $(A - A^\\dagger) / 2$.
+
+    """
+    return (a - a.conj().T) / 2
+
+
 class ExcitonSolver(SubsystemSolver):
     """Solves the exciton dynamics.
 
@@ -375,12 +396,10 @@ class ExcitonSolver(SubsystemSolver):
 
             for ie in range(self.exciton_energies.shape[0]):
 
-                tmp = k @ P2_lesser[:, :, ie]
-                tmp = tmp.imag * 1j
+                tmp = _skew_hermitian_part((k @ P2_lesser[:, :, ie]).imag * 1j)
                 w_lesser.data[ie, :] = tmp[w_lesser.rows, w_lesser.cols]
 
-                tmp = k @ P2_greater[:, :, ie]
-                tmp = tmp.imag * 1j
+                tmp = _skew_hermitian_part((k @ P2_greater[:, :, ie]).imag * 1j)
                 w_greater.data[ie, :] = tmp[w_greater.rows, w_greater.cols]
 
         # if comm.rank == 0:
@@ -399,6 +418,81 @@ class ExcitonSolver(SubsystemSolver):
         self._free_L0_bta()
 
         return
+
+    def compute_static_screening(
+        self, w_lesser: DSDBSparse, w_greater: DSDBSparse, energies: NDArray
+    ) -> DSDBSparse:
+        """Computes the statically screened interaction of the kernel.
+
+        The retarded screened interaction at zero energy follows from
+        the lesser and greater ones through the Kramers-Kronig relation
+
+        $$
+        W^R(0) = V - \\frac{i}{2 \\pi} \\, \\mathcal{P} \\int d\\omega \\,
+            \\frac{W^>(\\omega) - W^<(\\omega)}{\\omega}.
+        $$
+
+        Only the positive energies are stored. The negative ones follow
+        from the bosonic symmetry $W^<_{ij}(-\\omega) = W^>_{ji}(\\omega)$,
+        so that with $D = W^> - W^<$
+
+        $$
+        W^R_{ij}(0) = V_{ij} - \\frac{i}{2 \\pi} \\int_0^\\infty d\\omega \\,
+            \\frac{D_{ij}(\\omega) + D_{ji}(\\omega)}{\\omega}.
+        $$
+
+        Parameters
+        ----------
+        w_lesser : DSDBSparse
+            The lesser screened interaction, without the bare part.
+        w_greater : DSDBSparse
+            The greater screened interaction, without the bare part.
+        energies : NDArray
+            The equally spaced, non-negative energies of the screened
+            interaction. The first one is the zero energy and is left
+            out of the integral.
+
+        Returns
+        -------
+        DSDBSparse
+            The statically screened interaction, with the sparsity of
+            the bare interaction.
+
+        """
+        # TODO: This sums over the local energies only, as the rest of
+        # the exciton solver it does not work on several ranks yet.
+        energies = get_host(energies)
+        weights = np.zeros(energies.size)
+        weights[1:] = (energies[1] - energies[0]) / energies[1:]
+        weights = xp.asarray(weights)
+
+        difference = _full_data(w_greater) - _full_data(w_lesser)
+        integral = xp.tensordot(weights, difference, axes=(0, 0))
+        del difference
+
+        # The transposed elements.
+        rows, cols = _full_elements(w_lesser)
+        lookup = onebody_lookup(rows, cols, self.num_sites)
+        transposed = lookup_positions(*lookup, cols, rows)
+        if transposed.size and transposed.min() < 0:
+            raise ValueError("The screened interaction is not structurally symmetric.")
+        correction = -1j / (2 * np.pi) * (integral + integral[..., transposed])
+
+        V = self.coulomb_matrix
+        inds = lookup_positions(
+            *lookup, np.asarray(get_host(V.rows)), np.asarray(get_host(V.cols))
+        )
+        if inds.size and inds.min() < 0:
+            raise ValueError(
+                "The bare interaction has elements outside of the "
+                "sparsity pattern of the screened interaction."
+            )
+        static = self.config.compute.dsdbsparse_type.empty_like(V)
+        static.allocate_data()
+        static.data[:] = V.data
+        static.data[:] += correction[..., inds]
+
+        return static
 
     def _alloc_L0_bta(self):
         """Allocates the non-interacting two-particle Green's function L0 in BTA ordering."""
@@ -431,7 +525,7 @@ class ExcitonSolver(SubsystemSolver):
 
         rows = self._pair_index(*_full_elements(W))
         cols = rows
-        self.kernel_bta[rows, cols] += get_host(_full_data(W)[0])
+        self.kernel_bta[rows, cols] += get_host(_full_data(W)).reshape(-1, rows.size)[0]
 
         self.kernel_bta *= 1j
         self.kernel_bta = sparse.csr_matrix(self.kernel_bta)

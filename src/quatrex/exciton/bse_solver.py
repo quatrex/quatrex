@@ -16,8 +16,8 @@ from quatrex.core.config import QuatrexConfig
 from quatrex.core.subsystem import SubsystemSolver
 from quatrex.device import SCBADevice
 from quatrex.exciton.pair_interactions import (
-    compute_cross_product_indices,
-    compute_pair_sparsity_pattern,
+    pair_basis_sparsity,
+    pair_basis_to_onebody_basis,
 )
 
 profiler = Profiler()
@@ -138,7 +138,7 @@ class ExcitonSolver(SubsystemSolver):
                 len(self.permuted_sparsity.row)
             )
 
-            coo = compute_pair_sparsity_pattern(
+            coo = pair_basis_sparsity(
                 get_host(self.permuted_sparsity.row),
                 get_host(self.permuted_sparsity.col),
                 pattern_mask,
@@ -155,7 +155,7 @@ class ExcitonSolver(SubsystemSolver):
         G_row = get_host(self.sparsity.row)
         G_col = get_host(self.sparsity.col)
         G_index = get_host(lut)
-        coo = compute_pair_sparsity_pattern(G_row, G_col, pattern_mask)
+        coo = pair_basis_sparsity(G_row, G_col, pattern_mask)
         coo = sps.coo_matrix(coo)
         coo = sparse.coo_matrix(coo)
 
@@ -164,13 +164,13 @@ class ExcitonSolver(SubsystemSolver):
                 " Computing cross product indices...",
                 flush=True,
             )
-        self.ik, self.Lj = compute_cross_product_indices(
+        self.ik, self.Lj = pair_basis_to_onebody_basis(
             get_host(coo.row), get_host(coo.col), G_row, G_col, G_index
         )
         if self.ordering == "arrowhead":
 
             print(" Computing cross product indices BTA...", flush=True)
-            self.ik_bta, self.Lj_bta = compute_cross_product_indices(
+            self.ik_bta, self.Lj_bta = pair_basis_to_onebody_basis(
                 get_host(self.pair_sparsity_bta.row),
                 get_host(self.pair_sparsity_bta.col),
                 get_host(self.permuted_sparsity.row),

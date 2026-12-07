@@ -124,5 +124,6 @@ lyapunov.memoizer.absolute_tol = 1e-6
 start_iteration = 1
 
 # Number of exciton energies, starting at 0 eV with the spacing of the
-# electron energy grid.
-energy_window_num = 20
+# electron energy grid. With all 100 energies the BSE covers the full
+# 10 eV of the electron energy window.
+energy_window_num = 100

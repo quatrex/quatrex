@@ -2,7 +2,6 @@
 
 import time
 
-import numba as nb
 import numpy as np
 import scipy.sparse as sps
 
@@ -10,80 +9,21 @@ from qttools import NDArray, sparse, xp
 from qttools.comm import comm
 from qttools.datastructures import DSDBSparse
 from qttools.profiling import Profiler
-from qttools.utils.gpu_utils import get_device, get_host
+from qttools.utils.gpu_utils import get_host
 from qttools.utils.mpi_utils import get_local_slice, get_section_sizes
 from quatrex.core.config import QuatrexConfig
 from quatrex.core.subsystem import SubsystemSolver
 from quatrex.device import SCBADevice
 from quatrex.exciton.pair_interactions import (
+    lookup_positions,
+    onebody_lookup,
     pair_basis_sparsity,
     pair_basis_to_onebody_basis,
+    row_extents,
+    smallest_block_size,
 )
 
 profiler = Profiler()
-
-
-@nb.njit
-def _determine_block_sizes_tridiagonalblocked(row, col):
-    """Determines the smallest block size of a block-tridiagonal matrix.
-
-    Parameters
-    ----------
-    row : np.ndarray
-        The row indices of the non-zero elements.
-    col : np.ndarray
-        The column indices of the non-zero elements.
-
-    Returns
-    -------
-    int
-        The smallest uniform block size for which all the non-zero
-        elements are in the diagonal or the first off-diagonal blocks.
-
-    """
-    bandwidth = 0
-    for i, j in zip(row, col):
-        bandwidth = max(bandwidth, abs(i - j))
-
-    # NOTE: A block-tridiagonal matrix with block size b has a bandwidth
-    # of at most 2b - 1, which gives the lower bound. A block size equal
-    # to the bandwidth always works, so the search terminates.
-    block_size = max(1, (bandwidth + 2) // 2)
-    while True:
-        is_block_tridiagonal = True
-        for i, j in zip(row, col):
-            if abs(i // block_size - j // block_size) > 1:
-                is_block_tridiagonal = False
-                break
-        if is_block_tridiagonal:
-            return block_size
-        block_size += 1
-
-
-def _determine_block_sizes_TBA(row, col, tip_size):
-    """Determines the smallest block size of a BTA matrix.
-
-    Parameters
-    ----------
-    row : np.ndarray
-        The row indices of the non-zero elements.
-    col : np.ndarray
-        The column indices of the non-zero elements.
-    tip_size : int
-        The size of the arrow tip, which comes first.
-
-    Returns
-    -------
-    int
-        The smallest uniform block size for which all the non-zero
-        elements outside of the tip rows and columns are in the diagonal
-        or the first off-diagonal blocks.
-
-    """
-    in_arrow = (row >= tip_size) & (col >= tip_size)
-    return _determine_block_sizes_tridiagonalblocked(
-        row[in_arrow] - tip_size, col[in_arrow] - tip_size
-    )
 
 
 class ExcitonSolver(SubsystemSolver):
@@ -118,7 +58,6 @@ class ExcitonSolver(SubsystemSolver):
 
         self.local_energies = get_local_slice(energies, comm.stack)
         self.dtype = dtype
-        self.ordering = "arrowhead"
 
         if comm.rank == 0:
             print(
@@ -128,18 +67,29 @@ class ExcitonSolver(SubsystemSolver):
             print(" System info ", flush=True)
         self.electron_energies = electron_energies
         self.exciton_energies = energies
-        self.small_block_sizes = np.array([sparsity_pattern.shape[0]])
         # The sparsity pattern of the single-particle GF.
         num_sites = sparsity_pattern.shape[0]
         self.num_sites = num_sites
         self.sparsity = sparsity_pattern.tocoo()
-        self.cutoff = max(abs(self.sparsity.col - self.sparsity.row))
         if comm.rank == 0:
             print(f"  1-particle matrix NNZ ={self.sparsity.nnz}", flush=True)
         self._load_coulomb_matrix()
 
     def _calc_pair_basis(self):
-        """Computes the sparsity pattern of pair interactions and the block-size."""
+        """Computes the pair basis, its sparsity pattern and block sizes.
+
+        The pair basis is the set of non-zero elements of the
+        single-particle matrices. It is put in an arrowhead ordering:
+        the diagonal pairs (i, i) come first and make up the tip,
+        followed by the off-diagonal pairs ordered by their first site.
+        In this ordering, the pair matrix is block-tridiagonal with an
+        arrowhead (BTA).
+
+        Everything is computed from the non-zero elements only, so the
+        cost scales with the number of non-zero elements of the pair
+        matrix.
+
+        """
         if comm.rank == 0:
             print("  1-particle DoF (N) =", self.num_sites, flush=True)
             print("  2-particle DoF (N^2) =", self.num_sites**2, flush=True)
@@ -147,141 +97,109 @@ class ExcitonSolver(SubsystemSolver):
                 " Computing 2-particle matrix sparsity pattern...",
                 flush=True,
             )
-        # Mask of the non-zero elements of the single-particle matrices.
-        # NOTE: The lookup tables below store the position of each
-        # element in the data, which starts at 0. They can therefore
-        # not be used to test whether an element is present.
-        pattern_mask = np.zeros((self.num_sites, self.num_sites), dtype=np.bool_)
-        pattern_mask[get_host(self.sparsity.row), get_host(self.sparsity.col)] = True
 
-        if self.ordering == "arrowhead":
-            # permute the sparsity pattern to allow arrowhead ordering of the pair-interaction matrix
-            coo = self.sparsity.copy()
-            row = coo.row
-            col = coo.col
-            nnz = row.shape[0]
-            keys = xp.zeros((2, nnz), dtype=int)
-            keys[0] = get_device(row)
-            keys[1] = get_device(row != col)
-            perm = get_host(xp.lexsort(keys))
-            row = coo.row[perm]
-            col = coo.col[perm]
-            coo.row = row
-            coo.col = col
-            self.permutation = perm
-            self.permuted_sparsity = coo
-            # construct a lookup table of reordered indices matrix
-            lut = xp.zeros((self.num_sites, self.num_sites), dtype=xp.uint32)
-            lut[self.permuted_sparsity.row, self.permuted_sparsity.col] = range(
-                len(self.permuted_sparsity.row)
+        row = get_host(self.sparsity.row)
+        col = get_host(self.sparsity.col)
+        num_pairs = row.size
+
+        # Permute the single-particle elements into the arrowhead
+        # ordering of the pair basis.
+        perm = np.lexsort((row, row != col))
+        coo = self.sparsity.copy()
+        coo.row = coo.row[perm]
+        coo.col = coo.col[perm]
+        self.permutation = perm
+        self.permuted_sparsity = coo
+        perm_row = row[perm]
+        perm_col = col[perm]
+
+        # Lookup from matrix indices (i, j) to the position of the
+        # element in the single-particle data, and to the position of
+        # the pair in the pair basis.
+        indptr, indices, data_positions = onebody_lookup(row, col, self.num_sites)
+        inverse_permutation = np.empty(num_pairs, dtype=np.int64)
+        inverse_permutation[perm] = np.arange(num_pairs)
+        self._lookup = (indptr, indices, inverse_permutation[data_positions])
+
+        pair_row, pair_col = pair_basis_sparsity(perm_row, perm_col, *self._lookup)
+        self.pair_sparsity_bta = sparse.coo_matrix(
+            sps.coo_matrix(
+                (np.ones(pair_row.size, dtype=np.bool_), (pair_row, pair_col)),
+                shape=(num_pairs, num_pairs),
             )
-
-            coo = pair_basis_sparsity(
-                get_host(self.permuted_sparsity.row),
-                get_host(self.permuted_sparsity.col),
-                pattern_mask,
-            )
-            coo = sps.coo_matrix(coo)
-            self.pair_sparsity_bta = sparse.coo_matrix(coo)
-            self.inverse_table_bta = lut
-
-        #
-        # to store the indexing of sparsity.data in a coo-matrix as item (i,j) for fast elementwise access
-        lut = xp.zeros((self.num_sites, self.num_sites), dtype=xp.uint32)
-        lut[self.sparsity.row, self.sparsity.col] = range(len(self.sparsity.row))
-
-        G_row = get_host(self.sparsity.row)
-        G_col = get_host(self.sparsity.col)
-        G_index = get_host(lut)
-        coo = pair_basis_sparsity(G_row, G_col, pattern_mask)
-        coo = sps.coo_matrix(coo)
-        coo = sparse.coo_matrix(coo)
+        )
 
         if comm.rank == 0:
+            print(" Computing cross product indices BTA...", flush=True)
+        # NOTE: The pair matrix is in the arrowhead ordering, but its
+        # factors are read from the single-particle data in the original
+        # ordering.
+        self.ik_bta, self.Lj_bta = pair_basis_to_onebody_basis(
+            pair_row, pair_col, perm_row, perm_col, indptr, indices, data_positions
+        )
+
+        self.nnz = pair_row.size
+        self.size = num_pairs  # size of the pair-interaction matrix
+        self.tipsize = self.num_sites
+
+        if comm.rank == 0:
+            print(" Determine BTA block sizes...", flush=True)
+        first, last = row_extents(
+            pair_row, pair_col, num_pairs - self.tipsize, self.tipsize
+        )
+        self.arrow_blocksize = int(smallest_block_size(first, last))
+        self.arrow_num_blocks = int(
+            np.ceil((self.size - self.tipsize) / self.arrow_blocksize)
+        )
+        self.arrowsize = int(self.arrow_blocksize) * int(self.arrow_num_blocks)
+        self.bta_totalsize = self.arrowsize + self.tipsize
+
+        if comm.rank == 0:
+            print("  +--------------- BTA ordering ------------------+ ")
             print(
-                " Computing cross product indices...",
+                "  + compressed 2-particle matrix size =",
+                self.bta_totalsize,
                 flush=True,
             )
-        self.ik, self.Lj = pair_basis_to_onebody_basis(
-            get_host(coo.row), get_host(coo.col), G_row, G_col, G_index
-        )
-        if self.ordering == "arrowhead":
-
-            print(" Computing cross product indices BTA...", flush=True)
-            self.ik_bta, self.Lj_bta = pair_basis_to_onebody_basis(
-                get_host(self.pair_sparsity_bta.row),
-                get_host(self.pair_sparsity_bta.col),
-                get_host(self.permuted_sparsity.row),
-                get_host(self.permuted_sparsity.col),
-                G_index,
-            )
-
-        print(" Determine BTA block sizes...", flush=True)
-        self.blocksize = _determine_block_sizes_tridiagonalblocked(
-            get_host(coo.row), get_host(coo.col)
-        )  # block size of the matrix
-        self.pair_sparsity = coo
-        self.inverse_table = lut
-        self.nnz = len(coo.row)
-        self.size = len(self.sparsity.row)  # size of the pair-interaction matrix
-        self.num_blocks = int(np.ceil(self.size / self.blocksize))
-        self.totalsize = int(self.blocksize) * int(
-            self.num_blocks
-        )  # total size of the block matrix L with padding
-
-        if comm.rank == 0:
-            print("  +--------------- Block ordering ---------------+ ")
-            print("  + compressed 2-particle matrix size =", self.totalsize, flush=True)
-            print("  + block size=", self.blocksize, flush=True)
-            print("  + number of blocks=", self.num_blocks, flush=True)
+            print("  + arrow size=", self.arrowsize, flush=True)
+            print("  + arrow block size=", self.arrow_blocksize, flush=True)
+            print("  + arrow number of blocks=", self.arrow_num_blocks, flush=True)
+            print("  + tip size=", self.tipsize, flush=True)
             print("  + nonzero elements=", self.nnz / 1e6, " Million", flush=True)
             print(
                 "  + nonzero ratio = ",
-                self.nnz / (self.totalsize) ** 2 * 100,
+                self.nnz / (self.bta_totalsize) ** 2 * 100,
                 " %",
                 flush=True,
             )
-
-        if self.ordering == "arrowhead":
-            self.tipsize = self.num_sites
-
-            self.arrow_blocksize = _determine_block_sizes_TBA(
-                get_host(self.pair_sparsity_bta.row),
-                get_host(self.pair_sparsity_bta.col),
-                self.tipsize,
+            print(
+                "=========================================================",
+                flush=True,
             )
-            self.arrow_num_blocks = int(
-                np.ceil((self.size - self.num_sites) / self.arrow_blocksize)
-            )
-            self.arrowsize = int(self.arrow_blocksize) * int(self.arrow_num_blocks)
 
-            self.bta_totalsize = self.arrowsize + self.tipsize
+    def _pair_index(self, rows: NDArray, cols: NDArray) -> np.ndarray:
+        """Returns the position of the pairs (rows, cols) in the pair basis.
 
-            if comm.rank == 0:
-                print("  +--------------- BTA ordering ------------------+ ")
-                print(
-                    "  + compressed 2-particle matrix size =",
-                    self.bta_totalsize,
-                    flush=True,
-                )
-                print("  + arrow size=", self.arrowsize, flush=True)
-                # print("  + arrow bandwidth=", self.arrow_bandwidth, flush=True)
-                print("  + arrow block size=", self.arrow_blocksize, flush=True)
-                print("  + arrow number of blocks=", self.arrow_num_blocks, flush=True)
-                print("  + tip size=", self.tipsize, flush=True)
-                print("  + nonzero elements=", self.nnz / 1e6, " Million", flush=True)
-                print(
-                    "  + nonzero ratio = ",
-                    self.nnz / (self.bta_totalsize) ** 2 * 100,
-                    " %",
-                    flush=True,
-                )
-                print(
-                    "=========================================================",
-                    flush=True,
-                )
+        Parameters
+        ----------
+        rows : NDArray
+            The first site of each pair.
+        cols : NDArray
+            The second site of each pair.
 
-        return
+        Returns
+        -------
+        np.ndarray
+            The position of each pair in the arrowhead-ordered pair
+            basis.
+
+        """
+        inds = lookup_positions(
+            *self._lookup, np.asarray(get_host(rows)), np.asarray(get_host(cols))
+        )
+        if inds.size and inds.min() < 0:
+            raise ValueError("A requested pair is not in the pair basis.")
+        return inds
 
     def _load_coulomb_matrix(self):
         """Takes the bare Coulomb matrix from the device."""
@@ -397,11 +315,11 @@ class ExcitonSolver(SubsystemSolver):
             (self.size, self.size),
             dtype=self.dtype,
         )
-        rows = get_host(self.inverse_table_bta[V.rows, V.rows])
-        cols = get_host(self.inverse_table_bta[V.cols, V.cols])
+        rows = self._pair_index(V.rows, V.rows)
+        cols = self._pair_index(V.cols, V.cols)
         self.kernel_bta[rows, cols] = -get_host(V.data)
 
-        rows = get_host(self.inverse_table_bta[W.rows, W.cols])
+        rows = self._pair_index(W.rows, W.cols)
         cols = rows
         self.kernel_bta[rows, cols] += get_host(W.data[0])
 

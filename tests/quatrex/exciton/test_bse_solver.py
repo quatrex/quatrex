@@ -69,7 +69,6 @@ def solver(mask: np.ndarray) -> ExcitonSolver:
 
     """
     solver = ExcitonSolver.__new__(ExcitonSolver)
-    solver.ordering = "arrowhead"
     solver.num_sites = mask.shape[0]
     solver.sparsity = sparse.coo_matrix(sps.coo_matrix(mask.astype(np.complex128)))
     solver._calc_pair_basis()
@@ -102,14 +101,10 @@ def test_sizes(solver: ExcitonSolver, mask: np.ndarray):
     assert solver.nnz == pair_nnz
     assert solver.tipsize == num_sites
 
-    assert solver.pair_sparsity.shape == (num_pairs, num_pairs)
-    assert solver.pair_sparsity.nnz == pair_nnz
     assert solver.pair_sparsity_bta.shape == (num_pairs, num_pairs)
     assert solver.pair_sparsity_bta.nnz == pair_nnz
 
     # The padded sizes can hold the whole pair basis.
-    assert solver.totalsize == solver.num_blocks * solver.blocksize
-    assert solver.totalsize >= num_pairs
     assert solver.arrowsize == solver.arrow_num_blocks * solver.arrow_blocksize
     assert solver.arrowsize >= num_pairs - num_sites
     assert solver.bta_totalsize == solver.tipsize + solver.arrowsize
@@ -138,51 +133,34 @@ def test_arrowhead_permutation(solver: ExcitonSolver, mask: np.ndarray):
     assert (np.diff(perm_row[num_sites:]) >= 0).all()
 
 
-def test_inverse_tables(solver: ExcitonSolver, mask: np.ndarray):
-    """Tests the lookup tables from matrix indices to data positions."""
-    row = get_host(solver.sparsity.row)
-    col = get_host(solver.sparsity.col)
+def test_pair_index(solver: ExcitonSolver, mask: np.ndarray):
+    """Tests the lookup from matrix indices to pair-basis positions."""
     perm_row = get_host(solver.permuted_sparsity.row)
     perm_col = get_host(solver.permuted_sparsity.col)
-    inverse_table = get_host(solver.inverse_table)
-    inverse_table_bta = get_host(solver.inverse_table_bta)
+    num_pairs = perm_row.size
 
-    assert inverse_table.shape == inverse_table_bta.shape == mask.shape
-    assert np.array_equal(inverse_table[row, col], np.arange(row.size))
-    assert np.array_equal(inverse_table_bta[perm_row, perm_col], np.arange(row.size))
+    assert np.array_equal(solver._pair_index(perm_row, perm_col), np.arange(num_pairs))
+    # The diagonal pairs make up the tip.
+    sites = np.arange(mask.shape[0])
+    assert np.array_equal(solver._pair_index(sites, sites), sites)
 
-    # The two tables are related by the permutation.
-    perm = get_host(solver.permutation)
-    assert np.array_equal(inverse_table[perm_row, perm_col], perm)
+    # Pairs outside of the basis are reported.
+    missing_row, missing_col = np.nonzero(~mask)
+    if missing_row.size:
+        with pytest.raises(ValueError):
+            solver._pair_index(missing_row, missing_col)
 
 
 def test_pair_sparsity(solver: ExcitonSolver, mask: np.ndarray):
-    """Tests the pair sparsity patterns against dense references."""
-    for pattern, sparsity in (
-        (solver.pair_sparsity, solver.sparsity),
-        (solver.pair_sparsity_bta, solver.permuted_sparsity),
-    ):
-        row = get_host(sparsity.row)
-        col = get_host(sparsity.col)
-        reference = mask[row[:, None], row[None, :]] & mask[col[:, None], col]
-        dense = np.zeros(pattern.shape, dtype=bool)
-        dense[get_host(pattern.row), get_host(pattern.col)] = True
+    """Tests the pair sparsity pattern against a dense reference."""
+    pattern = solver.pair_sparsity_bta
+    row = get_host(solver.permuted_sparsity.row)
+    col = get_host(solver.permuted_sparsity.col)
+    reference = mask[row[:, None], row[None, :]] & mask[col[:, None], col]
+    dense = np.zeros(pattern.shape, dtype=bool)
+    dense[get_host(pattern.row), get_host(pattern.col)] = True
 
-        assert np.array_equal(dense, reference)
-
-
-def test_pair_matrix(solver: ExcitonSolver, mask: np.ndarray):
-    """Tests the assembly of a pair matrix in the original ordering."""
-    a, b = _random_matrices(mask)
-    row = get_host(solver.sparsity.row)
-    col = get_host(solver.sparsity.col)
-    pair_row = get_host(solver.pair_sparsity.row)
-    pair_col = get_host(solver.pair_sparsity.col)
-
-    pair_matrix = np.zeros(solver.pair_sparsity.shape, dtype=complex)
-    pair_matrix[pair_row, pair_col] = a[row, col][solver.ik] * b[row, col][solver.Lj]
-
-    assert np.allclose(pair_matrix, _dense_pair_matrix(a, b, row, col))
+    assert np.array_equal(dense, reference)
 
 
 def test_pair_matrix_bta(solver: ExcitonSolver, mask: np.ndarray):
@@ -208,14 +186,6 @@ def test_pair_matrix_bta(solver: ExcitonSolver, mask: np.ndarray):
     assert np.allclose(pair_matrix, _dense_pair_matrix(a, b, perm_row, perm_col))
 
 
-def test_block_tridiagonal_structure(solver: ExcitonSolver):
-    """Tests that the pair matrix fits into the block-tridiagonal blocks."""
-    block_row = get_host(solver.pair_sparsity.row) // solver.blocksize
-    block_col = get_host(solver.pair_sparsity.col) // solver.blocksize
-
-    assert (np.abs(block_row - block_col) <= 1).all()
-
-
 def test_bta_structure(solver: ExcitonSolver):
     """Tests that the pair matrix fits into the BTA blocks.
 
@@ -232,3 +202,10 @@ def test_bta_structure(solver: ExcitonSolver):
     block_col = (pair_col[in_arrow] - solver.tipsize) // solver.arrow_blocksize
 
     assert (np.abs(block_row - block_col) <= 1).all()
+
+    # A smaller block size would not hold all the elements.
+    if solver.arrow_blocksize > 1:
+        smaller = solver.arrow_blocksize - 1
+        block_row = (pair_row[in_arrow] - solver.tipsize) // smaller
+        block_col = (pair_col[in_arrow] - solver.tipsize) // smaller
+        assert (np.abs(block_row - block_col) > 1).any()

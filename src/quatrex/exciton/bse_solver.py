@@ -6,18 +6,16 @@ import time
 import numba as nb
 import numpy as np
 import scipy.sparse as sps
-from serinv.algs import ddbtasinv
 
 from qttools import NDArray, sparse, xp
 from qttools.comm import comm
 from qttools.datastructures import DSDBSparse
-from qttools.profiling import Profiler, decorate_methods
+from qttools.profiling import Profiler
 from qttools.utils.gpu_utils import get_device, get_host
-from qttools.utils.input_utils import create_hamiltonian, cutoff_hr
-from qttools.utils.mpi_utils import distributed_load, get_local_slice, get_section_sizes
-from quatrex.core.compute_config import ComputeConfig
-from quatrex.core.quatrex_config import QuatrexConfig
+from qttools.utils.mpi_utils import get_local_slice, get_section_sizes
+from quatrex.core.config import QuatrexConfig
 from quatrex.core.subsystem import SubsystemSolver
+from quatrex.device import SCBADevice
 from quatrex.exciton.response.pair_interactions import (
     compute_cross_product_indices,
     compute_pair_sparsity_pattern,
@@ -51,18 +49,19 @@ def _determine_block_sizes_TBA(row, col, tip_size):
     return block_size
 
 
-@decorate_methods(profiler.profile(level="api"), exclude=["solve"])
 class ExcitonSolver(SubsystemSolver):
     """Solves the exciton dynamics.
 
     Parameters
     ----------
-    quatrex_config : QuatrexConfig
+    config : QuatrexConfig
         The quatrex simulation configuration.
-    compute_config : ComputeConfig
-        The compute configuration.
-    energies : np.ndarray
-        The energies at which to solve.
+    device : SCBADevice
+        The device for which to solve the subsystem.
+    energies : NDArray
+        The exciton energies at which to solve.
+    electron_energies : NDArray
+        The electron energies of the single-particle Green's functions.
 
     """
 
@@ -70,14 +69,15 @@ class ExcitonSolver(SubsystemSolver):
 
     def __init__(
         self,
-        quatrex_config: QuatrexConfig,
-        compute_config: ComputeConfig,
+        config: QuatrexConfig,
+        device: SCBADevice,
         energies: NDArray,
         electron_energies: NDArray,
-        sparsity_pattern: sparse.coo_matrix = None,
         dtype=xp.complex128,
     ) -> None:
-        super().__init__(quatrex_config, compute_config, energies)
+        super().__init__(config, device, energies)
+
+        sparsity_pattern = device.sparsity_pattern
 
         self.local_energies = get_local_slice(energies, comm.stack)
         self.dtype = dtype
@@ -89,8 +89,6 @@ class ExcitonSolver(SubsystemSolver):
             )
             print(" Initializing BSE solver...", flush=True)
             print(" System info ", flush=True)
-        self.quatrex_config = quatrex_config
-        self.compute_config = compute_config
         self.electron_energies = electron_energies
         self.exciton_energies = energies
         self.small_block_sizes = np.array([sparsity_pattern.shape[0]])
@@ -242,54 +240,14 @@ class ExcitonSolver(SubsystemSolver):
         return
 
     def _load_coulomb_matrix(self):
-        # Load the Coulomb matrix.
-        if self.quatrex_config.device.construct_from_unit_cell:
-            coulomb_matrix_unit_cells = distributed_load(
-                self.quatrex_config.input_dir / "coulomb_matrix_unit_cells.npy"
-            ).astype(xp.complex128)
-            # Determine the local slice of the data.
-            # NOTE: This is arrow-wise partitioning.
-            # TODO: Allow more options, e.g., block row-wise partitioning.
-            section_sizes, __ = get_section_sizes(
-                self.quatrex_config.device.number_of_supercells, comm.block.size
-            )
-            section_offsets = np.hstack(([0], np.cumsum(section_sizes)))
-            start_block = section_offsets[comm.block.rank]
-            end_block = section_offsets[comm.block.rank + 1]
-
-            coulomb_matrix_sparray, __ = create_hamiltonian(
-                cutoff_hr(
-                    coulomb_matrix_unit_cells,
-                    R_cutoff=self.quatrex_config.device.unit_cell_per_supercell,
-                ),
-                self.quatrex_config.device.number_of_supercells,
-                self.quatrex_config.device.transport_direction,
-                self.quatrex_config.device.unit_cell_per_supercell,
-                block_start=start_block,
-                block_end=end_block,
-                return_sparse=True,
-            )
-            coulomb_matrix_sparray = coulomb_matrix_sparray.astype(xp.complex128)
-            coulomb_matrix_sparray.sum_duplicates()
-
-        else:
-            coulomb_matrix_sparray = distributed_load(
-                self.quatrex_config.input_dir / "coulomb_matrix.npz"
-            ).astype(xp.complex128)
-
-        self.coulomb_matrix = self.compute_config.dsdbsparse_type.from_sparray(
-            coulomb_matrix_sparray,
-            block_sizes=self.small_block_sizes,
-            global_stack_shape=(comm.stack.size,),
-            symmetry=self.quatrex_config.scba.symmetric,
-            symmetry_op=xp.conj,
-        )
+        """Takes the bare Coulomb matrix from the device."""
+        self.coulomb_matrix = self.device.coulomb_matrix
 
     def _compute_obc(self) -> None:
         """Computes open boundary conditions."""
         pass
 
-    @profiler.profile(level="basic")
+    @profiler.profile(label="ExcitonSolver", level="default", comm=comm)
     def solve(
         self,
         g_lesser: DSDBSparse,
@@ -342,16 +300,16 @@ class ExcitonSolver(SubsystemSolver):
 
         if comm.rank == 0:
             print("Writing output of BSE for debug...", flush=True)
-        if not os.path.exists(self.quatrex_config.output_dir):
-            os.mkdir(self.quatrex_config.output_dir)
+        if not os.path.exists(self.config.output_dir):
+            os.mkdir(self.config.output_dir)
         filename = "BSE_P2R"
-        xp.save(self.quatrex_config.output_dir / filename, P2)
+        xp.save(self.config.output_dir / filename, P2)
 
         filename = "BSE_P2L"
-        xp.save(self.quatrex_config.output_dir / filename, P2_lesser)
+        xp.save(self.config.output_dir / filename, P2_lesser)
 
         filename = "BSE_P2G"
-        xp.save(self.quatrex_config.output_dir / filename, P2_greater)
+        xp.save(self.config.output_dir / filename, P2_greater)
 
         self._free_L0_bta()
 
@@ -373,7 +331,7 @@ class ExcitonSolver(SubsystemSolver):
         data = xp.zeros(self.nnz, dtype=self.dtype)
         coords = (self.pair_sparsity_bta.row, self.pair_sparsity_bta.col)
         coo = sparse.coo_matrix((data, coords), shape=ARRAY_SHAPE)
-        dsdbsparse_type = self.compute_config.dsdbsparse_type
+        dsdbsparse_type = self.config.compute.dsdbsparse_type
 
         self.L0_lesser_bta = dsdbsparse_type.from_sparray(
             coo, BLOCK_SIZES, GLOBAL_STACK_SHAPE
@@ -498,6 +456,15 @@ class ExcitonSolver(SubsystemSolver):
 
         if self.L0_r_bta.distribution_state != "stack":
             self.L0_r_bta.dtranspose()
+
+        # NOTE: serinv is only needed for the BSE solve and is not a
+        # dependency of the package, so it is imported lazily.
+        try:
+            from serinv.algs import ddbtasinv
+        except ImportError as e:
+            raise ImportError(
+                "The exciton solver requires the `serinv` package."
+            ) from e
 
         start_time = time.time()
 

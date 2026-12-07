@@ -1,54 +1,65 @@
 # Copyright 2023-2024 ETH Zurich and the QuaTrEx authors. All rights reserved.
+import os
 import time
 
 import cupy as cp
 import numba as nb
 import numpy as np
-from scipy import sparse as sps
-import os
 from cupyx.profiler import time_range
 from cupyx.scipy import sparse as cusparse
 
-# from cupyx.scipy import sparse as cusparse
-from qttools.comm import comm
 # from mpi4py.MPI import Comm as MPI_Comm
 from mpi4py.MPI import Request
-from qttools import NDArray, sparse
-from qttools.datastructures import DSDBCOO, DSDBSparse
-from qttools.utils.gpu_utils import get_device, get_host, synchronize_current_stream, xp
-# from qttools.comm import GPU_AWARE_MPI  # , distributed_load
-
-from qttools.utils.input_utils import create_hamiltonian, cutoff_hr
-from qttools.utils.mpi_utils import distributed_load, get_section_sizes
+from scipy import sparse as sps
 
 # from qttools.utils.sparse_utils import product_sparsity_pattern
 # from qttools.utils.stack_utils import scale_stack
 # from scipy import sparse
 from serinv.algs import ddbtasinv
 
+from qttools import NDArray, sparse
+
+# from cupyx.scipy import sparse as cusparse
+from qttools.comm import comm
+from qttools.datastructures import DSDBCOO, DSDBSparse
+from qttools.utils.gpu_utils import get_device, get_host, synchronize_current_stream, xp
+from qttools.utils.input_utils import create_hamiltonian, cutoff_hr
+from qttools.utils.mpi_utils import distributed_load, get_section_sizes
 from quatrex.core.compute_config import ComputeConfig
 from quatrex.core.quatrex_config import QuatrexConfig
-
+from quatrex.exciton.response.pair_interactions import (
+    compute_cross_product_indices,
+    compute_pair_sparsity_pattern,
+)
 from quatrex.exciton.response.polarization import correlate, kron_correlate
-from quatrex.exciton.response.pair_interactions import compute_pair_sparsity_pattern, compute_cross_product_indices
+
+# from qttools.comm import GPU_AWARE_MPI  # , distributed_load
 
 
 GPU_AWARE = False
 
+
 @nb.njit(fastmath=True)
-def _determine_block_sizes_tridiagonalblocked(row,col):
+def _determine_block_sizes_tridiagonalblocked(row, col):
     block_size = 1
-    for i,j in zip(row, col):
-        if j > (i // block_size) * block_size + block_size * 2 or j < (i // block_size) * block_size - block_size * 2:
+    for i, j in zip(row, col):
+        if (
+            j > (i // block_size) * block_size + block_size * 2
+            or j < (i // block_size) * block_size - block_size * 2
+        ):
             block_size = int(np.ceil(abs(j - (i // block_size) * block_size) / 2))
     return block_size
 
+
 @nb.njit(fastmath=True)
-def _determine_block_sizes_TBA(row,col,tip_size):
-    block_size = 1    
-    for i,j in zip(row-tip_size, col-tip_size):
+def _determine_block_sizes_TBA(row, col, tip_size):
+    block_size = 1
+    for i, j in zip(row - tip_size, col - tip_size):
         if i >= 0 and j >= 0:
-            if j > (i // block_size) * block_size + block_size * 2 or j < (i // block_size) * block_size - block_size * 2:
+            if (
+                j > (i // block_size) * block_size + block_size * 2
+                or j < (i // block_size) * block_size - block_size * 2
+            ):
                 block_size = int(np.ceil(abs(j - (i // block_size) * block_size) / 2))
     return block_size
 
@@ -79,19 +90,19 @@ def _determine_block_sizes_TBA(row,col,tip_size):
 #     return dense_pair
 
 
-    # pair_cols = []
-    # pair_rows = []
-    # for i, a in enumerate(row):
-    #     b = col[i]
-    #     for j, c in enumerate(row):
-    #         d = col[j]
-    #         if (dense[a, c] != 0) and (dense[b, d] != 0):
-    #             #dense_pair[i,j] = True
-    #             pair_cols.append(i)
-    #             pair_rows.append(j)
-    # pair_rows, pair_cols = xp.array(pair_rows), xp.array(pair_cols)
-    # return sparse.coo_matrix((xp.ones_like(pair_rows, dtype=xp.float32), 
-    #                           (pair_rows, pair_cols)))
+# pair_cols = []
+# pair_rows = []
+# for i, a in enumerate(row):
+#     b = col[i]
+#     for j, c in enumerate(row):
+#         d = col[j]
+#         if (dense[a, c] != 0) and (dense[b, d] != 0):
+#             #dense_pair[i,j] = True
+#             pair_cols.append(i)
+#             pair_rows.append(j)
+# pair_rows, pair_cols = xp.array(pair_rows), xp.array(pair_cols)
+# return sparse.coo_matrix((xp.ones_like(pair_rows, dtype=xp.float32),
+#                           (pair_rows, pair_cols)))
 
 
 @time_range()
@@ -238,7 +249,7 @@ def _impose_bta_sparsity(
 @staticmethod
 def _determine_rank_map(offset, ndiag: int, rows: xp.ndarray, cols: xp.ndarray):
     """
-    Figure out the info to locate the needed nonzero elements (nnz) whiLn an interaction 
+    Figure out the info to locate the needed nonzero elements (nnz) whiLn an interaction
     range of `ndiag` of the nnz on the i-th rank.
 
         - get_nnz_size: number of the nnz to gether
@@ -282,34 +293,34 @@ def _determine_rank_map(offset, ndiag: int, rows: xp.ndarray, cols: xp.ndarray):
 
 class BSESolver:
     def solve(
-            self,
-            g_greater: DSDBSparse, g_lesser: DSDBSparse,          
-            screened_coulomb: DSDBSparse,            
-            out_Sigma: tuple[DSDBSparse, DSDBSparse, DSDBSparse] | None = None,
-            ):
-        
-        self._alloc_L0_bta(self.exciton_energies.shape[0])                
-                
-        self._calc_kernel_bta(screened_coulomb)
-             
-        self._calc_L0_less_fft_bta(g_greater,g_lesser,self.electron_energies)                
-                
-        P2, P2_lesser, P2_greater = self._solve_L_interacting_BTA(out_Sigma)        
+        self,
+        g_greater: DSDBSparse,
+        g_lesser: DSDBSparse,
+        screened_coulomb: DSDBSparse,
+        out_Sigma: tuple[DSDBSparse, DSDBSparse, DSDBSparse] | None = None,
+    ):
 
-        print(f"Writing output of BSE for debug...", flush=True)
+        self._alloc_L0_bta(self.exciton_energies.shape[0])
+
+        self._calc_kernel_bta(screened_coulomb)
+
+        self._calc_L0_less_fft_bta(g_greater, g_lesser, self.electron_energies)
+
+        P2, P2_lesser, P2_greater = self._solve_L_interacting_BTA(out_Sigma)
+
+        print("Writing output of BSE for debug...", flush=True)
         if not os.path.exists(self.quatrex_config.output_dir):
             os.mkdir(self.quatrex_config.output_dir)
-        filename = 'BSE_P2R'
+        filename = "BSE_P2R"
         xp.save(self.quatrex_config.output_dir / filename, P2)
 
         # filename = 'BSE_P2L'
         # xp.save(self.quatrex_config.output_dir / filename, P2_lesser)
-        
+
         # filename = 'BSE_P2G'
         # xp.save(self.quatrex_config.output_dir / filename, P2_greater)
 
         self._free_L0_bta()
-
 
     def _load_coulomb_matrix(self):
         # Load the Coulomb matrix.
@@ -364,15 +375,17 @@ class BSESolver:
         electron_energies: NDArray,
         exciton_energies: NDArray,
         ordering: str = "block",
-        dtype = xp.complex128
+        dtype=xp.complex128,
     ) -> None:
         self.dtype = dtype
         if comm.rank == 0:
-            print("=========================================================", flush=True)
+            print(
+                "=========================================================", flush=True
+            )
             print(" Initializing BSE solver...", flush=True)
             print(" System info ", flush=True)
         self.quatrex_config = quatrex_config
-        self.compute_config = compute_config        
+        self.compute_config = compute_config
         self.electron_energies = electron_energies
         self.exciton_energies = exciton_energies
         self.small_block_sizes = np.array([sparsity_pattern.shape[0]])
@@ -380,21 +393,19 @@ class BSESolver:
         num_sites = sparsity_pattern.shape[0]
         self.num_sites = num_sites
         self.sparsity = sparsity_pattern.tocoo()
-        self.cutoff = max(abs(self.sparsity.col - self.sparsity.row)) 
+        self.cutoff = max(abs(self.sparsity.col - self.sparsity.row))
         if comm.rank == 0:
-            print(f"  1-particle matrix NNZ ={self.sparsity.nnz}", flush=True)            
+            print(f"  1-particle matrix NNZ ={self.sparsity.nnz}", flush=True)
         self.ordering = ordering
         # The sparsity pattern of the two-particle GF.
         # self._pair_sparsity()
-        self._load_coulomb_matrix()        
-
+        self._load_coulomb_matrix()
 
     def _save_context(self):
         """save context into a file"""
         ...
 
-    def _load_context(self):
-        ...
+    def _load_context(self): ...
 
     # preprocessing the sparsity pattern and decide the block_size and
     # num_blocks in the BTA matrix
@@ -403,13 +414,11 @@ class BSESolver:
         """Computes the sparsity pattern of pair interactions and the block-size."""
         if comm.rank == 0:
             print("  1-particle DoF (N) =", self.num_sites, flush=True)
+            print("  2-particle DoF (N^2) =", self.num_sites**2, flush=True)
             print(
-                "  2-particle DoF (N^2) =", self.num_sites**2, flush=True
+                " Computing 2-particle matrix sparsity pattern...",
+                flush=True,
             )
-            print(
-                    " Computing 2-particle matrix sparsity pattern...",
-                    flush=True,
-                )
         if self.ordering == "arrowhead":
             # permute the sparsity pattern to allow arrowhead ordering of the pair-interaction matrix
             coo = self.sparsity.copy()
@@ -427,60 +436,65 @@ class BSESolver:
             self.permutation = perm
             self.permuted_sparsity = coo
             # construct a lookup table of reordered indices matrix
-            lut = xp.zeros((self.num_sites, self.num_sites), dtype=xp.uint32)            
+            lut = xp.zeros((self.num_sites, self.num_sites), dtype=xp.uint32)
             lut[self.permuted_sparsity.row, self.permuted_sparsity.col] = range(
                 len(self.permuted_sparsity.row)
             )
-                
+
             coo = compute_pair_sparsity_pattern(
                 get_host(self.permuted_sparsity.row),
                 get_host(self.permuted_sparsity.col),
                 get_host(lut),
             )
-            coo = sps.coo_matrix(coo)            
+            coo = sps.coo_matrix(coo)
             self.pair_sparsity_bta = sparse.coo_matrix(coo)
             self.inverse_table_bta = lut
-            
+
         #
         # to store the indexing of sparsity.data in a coo-matrix as item (i,j) for fast elementwise access
         lut = xp.zeros((self.num_sites, self.num_sites), dtype=xp.uint32)
         lut[self.sparsity.row, self.sparsity.col] = range(len(self.sparsity.row))
-        
+
         G_row = get_host(self.sparsity.row)
         G_col = get_host(self.sparsity.col)
         G_index = get_host(lut)
-        coo = compute_pair_sparsity_pattern(
-            G_row, 
-            G_col, 
-            G_index
-        )         
-        coo = sps.coo_matrix(coo)    
+        coo = compute_pair_sparsity_pattern(G_row, G_col, G_index)
+        coo = sps.coo_matrix(coo)
         coo = sparse.coo_matrix(coo)
         synchronize_current_stream()
-        if comm.rank == 0:            
+        if comm.rank == 0:
             print(
-                    " Computing cross product indices...",
-                    flush=True,
-                )
-        self.ik, self.Lj = compute_cross_product_indices(get_host(coo.row),get_host(coo.col),
-                                                        G_row, G_col, G_index)
+                " Computing cross product indices...",
+                flush=True,
+            )
+        self.ik, self.Lj = compute_cross_product_indices(
+            get_host(coo.row), get_host(coo.col), G_row, G_col, G_index
+        )
         if self.ordering == "arrowhead":
             synchronize_current_stream()
-            print(' Computing cross product indices BTA...', flush=True)
-            self.ik_bta, self.Lj_bta = compute_cross_product_indices(get_host(self.pair_sparsity_bta.row),get_host(self.pair_sparsity_bta.col),
-                                                                     get_host(self.permuted_sparsity.row),get_host(self.permuted_sparsity.col), 
-                                                                     G_index)
+            print(" Computing cross product indices BTA...", flush=True)
+            self.ik_bta, self.Lj_bta = compute_cross_product_indices(
+                get_host(self.pair_sparsity_bta.row),
+                get_host(self.pair_sparsity_bta.col),
+                get_host(self.permuted_sparsity.row),
+                get_host(self.permuted_sparsity.col),
+                G_index,
+            )
         synchronize_current_stream()
-        print(' Determine BTA block sizes...', flush=True)
-        self.blocksize = _determine_block_sizes_tridiagonalblocked(get_host(coo.row), get_host(coo.col)) # block size of the matrix        
+        print(" Determine BTA block sizes...", flush=True)
+        self.blocksize = _determine_block_sizes_tridiagonalblocked(
+            get_host(coo.row), get_host(coo.col)
+        )  # block size of the matrix
         self.pair_sparsity = coo
         self.inverse_table = lut
         self.nnz = len(coo.row)
         self.size = len(self.sparsity.row)  # size of the pair-interaction matrix
-        
+
         # self.pair_bandwidth = max(abs(self.pair_sparsity.col - self.pair_sparsity.row)) + 1
         self.num_blocks = int(np.ceil(self.size / self.blocksize))
-        self.totalsize = int(self.blocksize) * int(self.num_blocks) # total size of the block matrix L with padding
+        self.totalsize = int(self.blocksize) * int(
+            self.num_blocks
+        )  # total size of the block matrix L with padding
 
         if comm.rank == 0:
             print("  +--------------- Block ordering ---------------+ ")
@@ -509,14 +523,16 @@ class BSESolver:
             # )
             self.tipsize = self.num_sites
 
-            self.arrow_blocksize = _determine_block_sizes_TBA(get_host(self.pair_sparsity_bta.row),
-                                                              get_host(self.pair_sparsity_bta.col),
-                                                              self.tipsize)
+            self.arrow_blocksize = _determine_block_sizes_TBA(
+                get_host(self.pair_sparsity_bta.row),
+                get_host(self.pair_sparsity_bta.col),
+                self.tipsize,
+            )
             self.arrow_num_blocks = int(
                 np.ceil((self.size - self.num_sites) / self.arrow_blocksize)
             )
             self.arrowsize = int(self.arrow_blocksize) * int(self.arrow_num_blocks)
-            
+
             self.bta_totalsize = self.arrowsize + self.tipsize
 
             if comm.rank == 0:
@@ -525,7 +541,7 @@ class BSESolver:
                     "  + compressed 2-particle matrix size =",
                     self.bta_totalsize,
                     flush=True,
-                )                
+                )
                 print("  + arrow size=", self.arrowsize, flush=True)
                 # print("  + arrow bandwidth=", self.arrow_bandwidth, flush=True)
                 print("  + arrow block size=", self.arrow_blocksize, flush=True)
@@ -538,7 +554,10 @@ class BSESolver:
                     " %",
                     flush=True,
                 )
-                print("=========================================================", flush=True)
+                print(
+                    "=========================================================",
+                    flush=True,
+                )
 
         return
 
@@ -692,12 +711,16 @@ class BSESolver:
 
             # print(f"      batch={iinz}", flush=True)
 
-            row = get_device(self.inverse_table[
-                GG.rows[inz[iinz : iinz + inz_batchsize, None]], GG.cols[jnz[:]]
-            ])
-            col = get_device(self.inverse_table[
-                GG.cols[inz[iinz : iinz + inz_batchsize, None]], GG.rows[jnz[:]]
-            ])
+            row = get_device(
+                self.inverse_table[
+                    GG.rows[inz[iinz : iinz + inz_batchsize, None]], GG.cols[jnz[:]]
+                ]
+            )
+            col = get_device(
+                self.inverse_table[
+                    GG.cols[inz[iinz : iinz + inz_batchsize, None]], GG.rows[jnz[:]]
+                ]
+            )
 
             L_x_full = self.prefactor * kron_correlate(
                 GG.data[:, iinz : iinz + inz_batchsize], GL.data
@@ -933,9 +956,8 @@ class BSESolver:
         self.L0_lesser.dtranspose()
         self.L0_greater.dtranspose()
         self.L0_r.dtranspose()
-        
+
         return
-    
 
     def _calc_L0_less_fft_bta(
         self,
@@ -961,36 +983,43 @@ class BSESolver:
         start_time = time.time()
 
         G_nen = GG.shape[0]
-        prefactor = -1j / np.pi * (G_energies[1] - G_energies[0])  # only works for equispaced energies
+        prefactor = (
+            -1j / np.pi * (G_energies[1] - G_energies[0])
+        )  # only works for equispaced energies
 
         n = GG.shape[0] + GL.shape[0] - 1
 
-        GG_fft = xp.fft.fftn( GG.data, (n,), axes=(0,))        
-        GL_fft = xp.fft.fftn( GL.data[::-1], (n,), axes=(0,))
+        GG_fft = xp.fft.fftn(GG.data, (n,), axes=(0,))
+        GL_fft = xp.fft.fftn(GL.data[::-1], (n,), axes=(0,))
 
         batch_counts, _ = get_section_sizes(
-            self.nnz, int(np.ceil(self.nnz / batch_size)),
-        )        
-
-        batch_displacements = np.cumsum(
-            np.concatenate(([0], np.array(batch_counts)))
+            self.nnz,
+            int(np.ceil(self.nnz / batch_size)),
         )
-        
+
+        batch_displacements = np.cumsum(np.concatenate(([0], np.array(batch_counts))))
+
         for start, end in zip(batch_displacements, batch_displacements[1:]):
             batch = slice(start, end)
 
-            L_t = xp.multiply(GG_fft[:,self.ik_bta[batch]] , GL_fft[:,self.Lj_bta[batch]])
+            L_t = xp.multiply(
+                GG_fft[:, self.ik_bta[batch]], GL_fft[:, self.Lj_bta[batch]]
+            )
 
             LG = prefactor * xp.fft.ifftn(L_t, axes=(0,))
-            self.L0_greater_bta.data[..., batch] = LG[G_nen - 1 : G_nen - 1 + self.num_E * step_E : step_E] 
+            self.L0_greater_bta.data[..., batch] = LG[
+                G_nen - 1 : G_nen - 1 + self.num_E * step_E : step_E
+            ]
 
             # LL = -LG[::-1].conj()
-            self.L0_lesser_bta.data[..., batch] = -LG[- G_nen : - G_nen - self.num_E * step_E : - step_E].conj()      
+            self.L0_lesser_bta.data[..., batch] = -LG[
+                -G_nen : -G_nen - self.num_E * step_E : -step_E
+            ].conj()
 
         self._calc_L0_retarded_bta()
 
         finish_time = time.time()
-        
+
         print(
             " rank ", comm.rank, "compute time=", finish_time - start_time, flush=True
         )
@@ -1001,8 +1030,7 @@ class BSESolver:
         self.L0_r_bta.dtranspose()
 
         return
-    
-    
+
     def _calc_L0_less_fft(
         self,
         GG: DSDBCOO,
@@ -1027,37 +1055,41 @@ class BSESolver:
         start_time = time.time()
 
         G_nen = GG.shape[0]
-        prefactor = -1j / np.pi * (G_energies[1] - G_energies[0])  # only works for equispaced energies
+        prefactor = (
+            -1j / np.pi * (G_energies[1] - G_energies[0])
+        )  # only works for equispaced energies
 
         n = GG.shape[0] + GL.shape[0] - 1
 
-        GG_fft = xp.fft.fftn( GG.data, (n,), axes=(0,))        
-        GL_fft = xp.fft.fftn( GL.data[::-1], (n,), axes=(0,))
+        GG_fft = xp.fft.fftn(GG.data, (n,), axes=(0,))
+        GL_fft = xp.fft.fftn(GL.data[::-1], (n,), axes=(0,))
 
         batch_counts, _ = get_section_sizes(
             self.L0_lesser.data.shape[-1],
             int(np.ceil(self.L0_lesser.data.shape[-1] / batch_size)),
-        )        
-
-        batch_displacements = np.cumsum(
-            np.concatenate(([0], np.array(batch_counts)))
         )
-        
+
+        batch_displacements = np.cumsum(np.concatenate(([0], np.array(batch_counts))))
+
         for start, end in zip(batch_displacements, batch_displacements[1:]):
             batch = slice(start, end)
 
-            L_t = xp.multiply(GG_fft[:,self.ik[batch]] , GL_fft[:,self.Lj[batch]])
+            L_t = xp.multiply(GG_fft[:, self.ik[batch]], GL_fft[:, self.Lj[batch]])
 
             LG = prefactor * xp.fft.ifftn(L_t, axes=(0,))
-            self.L0_greater.data[..., batch] = LG[G_nen - 1 : G_nen - 1 + self.num_E * step_E : step_E] 
+            self.L0_greater.data[..., batch] = LG[
+                G_nen - 1 : G_nen - 1 + self.num_E * step_E : step_E
+            ]
 
             # LL = -LG[::-1].conj()
-            self.L0_lesser.data[..., batch] = -LG[- G_nen : - G_nen - self.num_E * step_E : - step_E].conj()      
+            self.L0_lesser.data[..., batch] = -LG[
+                -G_nen : -G_nen - self.num_E * step_E : -step_E
+            ].conj()
 
         self._calc_L0_retarded()
 
         finish_time = time.time()
-        
+
         print(
             " rank ", comm.rank, "compute time=", finish_time - start_time, flush=True
         )
@@ -1070,7 +1102,13 @@ class BSESolver:
         return
 
     def _calc_L0_less_fft_v2(
-        self, GG_data:NDArray, GL_data:NDArray, start_inz, end_inz, inz_batchsize: int = 4, step_E: int = 1
+        self,
+        GG_data: NDArray,
+        GL_data: NDArray,
+        start_inz,
+        end_inz,
+        inz_batchsize: int = 4,
+        step_E: int = 1,
     ):
 
         num_inz = end_inz - start_inz
@@ -1096,7 +1134,9 @@ class BSESolver:
                 k = self.sparsity.row[jjnz]
                 L = self.sparsity.col[jjnz]
 
-                ind = np.where((self.L0_greater.rows == iinz) & (self.L0_greater.cols == jjnz))[0]
+                ind = np.where(
+                    (self.L0_greater.rows == iinz) & (self.L0_greater.cols == jjnz)
+                )[0]
                 if ind.size == 0:
                     continue
                 data_rank = np.where(self.L0_greater.section_offsets <= ind[0])[0][-1]
@@ -1104,61 +1144,61 @@ class BSESolver:
                     continue
                 idx = ind[0] - self.L0_greater.section_offsets[data_rank]
 
-                if sparsity_csr[i,k] != -1 and sparsity_csr[L,j] != -1:
+                if sparsity_csr[i, k] != -1 and sparsity_csr[L, j] != -1:
 
                     L_g = self.prefactor * xp.fft.ifftn(
-                        GG_fft[:, self.inverse_table[i, k]] * GL_fft[:, self.inverse_table[L, j]], (n,), axes=(0,)
+                        GG_fft[:, self.inverse_table[i, k]]
+                        * GL_fft[:, self.inverse_table[L, j]],
+                        (n,),
+                        axes=(0,),
                     )
-                    self.L0_greater._data[xp.ix_(self.L0_greater._stack_padding_mask, idx)] = (
-                        L_g[G_nen - 1 : G_nen - 1 + self.num_E * step_E : step_E]
-                    )
+                    self.L0_greater._data[
+                        xp.ix_(self.L0_greater._stack_padding_mask, idx)
+                    ] = L_g[G_nen - 1 : G_nen - 1 + self.num_E * step_E : step_E]
         GL_fft = None
 
-        
-
-    def _calc_kernel(self,screened_coulomb_matrix):    
+    def _calc_kernel(self, screened_coulomb_matrix):
         if comm.rank == 0:
-            print(" Calculating BSE kernel...", flush=True)            
-        V = self.coulomb_matrix 
-        W = screened_coulomb_matrix        
+            print(" Calculating BSE kernel...", flush=True)
+        V = self.coulomb_matrix
+        W = screened_coulomb_matrix
 
         self.kernel = sps.lil_array(
             (self.size, self.size),
             dtype=self.dtype,
         )
-        
+
         rows = get_host(self.inverse_table[V.rows, V.rows])
         cols = get_host(self.inverse_table[V.cols, V.cols])
-        self.kernel[rows,cols] = - get_host(V.data)
-
+        self.kernel[rows, cols] = -get_host(V.data)
 
         # for i in range(self.num_sites):
         #     for j in range(self.num_sites):
         #         if V[i, j] is not None:
         #             row = int(self.inverse_table[i, i])
-        #             col = int(self.inverse_table[j, j])                
+        #             col = int(self.inverse_table[j, j])
         #             self.kernel[row, col] = - get_host(V[i, j])
 
         rows = get_host(self.inverse_table[W.rows, W.cols])
         cols = rows
-        self.kernel[rows,cols] += get_host(W.data[0])
+        self.kernel[rows, cols] += get_host(W.data[0])
 
         # for i in range(self.num_sites):
-        #     for j in range(self.num_sites):                
+        #     for j in range(self.num_sites):
         #         if W[i, j] is not None:
         #             row = int(self.inverse_table[i, j])
         #             col = row
         #             self.kernel[row, col] += get_host(W[i, j][0])
 
         self.kernel *= 1j
-        self.kernel = sparse.csr_matrix(self.kernel) 
+        self.kernel = sparse.csr_matrix(self.kernel)
 
     @time_range()
     def _calc_kernel_bta(self, screened_coulomb_matrix):
         if comm.rank == 0:
             print(" Calculating BSE kernel in BTA ordering...", flush=True)
 
-        V = self.coulomb_matrix 
+        V = self.coulomb_matrix
         W = screened_coulomb_matrix
         # print((abs(W.data[0])))
 
@@ -1174,14 +1214,14 @@ class BSESolver:
         )
         rows = get_host(self.inverse_table_bta[V.rows, V.rows])
         cols = get_host(self.inverse_table_bta[V.cols, V.cols])
-        self.kernel_bta[rows,cols] = - get_host(V.data)
+        self.kernel_bta[rows, cols] = -get_host(V.data)
 
         rows = get_host(self.inverse_table_bta[W.rows, W.cols])
         cols = rows
-        self.kernel_bta[rows,cols] += get_host(W.data[0])
+        self.kernel_bta[rows, cols] += get_host(W.data[0])
 
         self.kernel_bta *= 1j
-        self.kernel_bta = sparse.csr_matrix(self.kernel_bta) 
+        self.kernel_bta = sparse.csr_matrix(self.kernel_bta)
 
         # for i in range(self.num_sites):
         #     for j in range(self.num_sites):
@@ -1238,9 +1278,7 @@ class BSESolver:
         coo = sparse.coo_matrix((data, coords), shape=ARRAY_SHAPE)
 
         self.L0_lesser_bta = DSDBCOO.from_sparray(coo, BLOCK_SIZES, GLOBAL_STACK_SHAPE)
-        self.L0_greater_bta = DSDBCOO.from_sparray(
-            coo, BLOCK_SIZES, GLOBAL_STACK_SHAPE
-        )
+        self.L0_greater_bta = DSDBCOO.from_sparray(coo, BLOCK_SIZES, GLOBAL_STACK_SHAPE)
         self.L0_r_bta = DSDBCOO.from_sparray(coo, BLOCK_SIZES, GLOBAL_STACK_SHAPE)
 
         return
@@ -1280,9 +1318,7 @@ class BSESolver:
         self.L0_greater_bta[perm_rows, perm_cols] = self.L0_greater[
             self.L0_greater.rows, self.L0_greater.cols
         ]
-        self.L0_r_bta[perm_rows, perm_cols] = self.L0_r[
-            self.L0_r.rows, self.L0_r.cols
-        ]
+        self.L0_r_bta[perm_rows, perm_cols] = self.L0_r[self.L0_r.rows, self.L0_r.cols]
 
         finish_time = time.time()
         print(
@@ -1307,8 +1343,8 @@ class BSESolver:
         # kernel_tip = self.kernel_bta[: self.tipsize, : self.tipsize]
         # kernel_diag = self.kernel_bta[self.tipsize :, self.tipsize :].diagonal()
 
-        local_nen = self.L0_r_bta.stack_shape[0]        
-        K = self.kernel_bta.tocsr()  
+        local_nen = self.L0_r_bta.stack_shape[0]
+        K = self.kernel_bta.tocsr()
 
         if return_L:
             L = xp.zeros(
@@ -1328,7 +1364,6 @@ class BSESolver:
             P2_lesser = xp.zeros_like(P2)
             P2_greater = xp.zeros_like(P2)
 
-
         with time_range("dense solve", color_id=comm.rank):
             for ie in range(local_nen):
                 print("rank=", comm.rank, "ie=", ie + 1, "/", local_nen, flush=True)
@@ -1343,9 +1378,7 @@ class BSESolver:
 
                 # print(comm.rank, L0.shape, K.shape)
 
-                A = -L0 @ K + xp.diag(
-                    xp.ones(self.size, dtype=self.dtype)
-                )
+                A = -L0 @ K + xp.diag(xp.ones(self.size, dtype=self.dtype))
 
                 # OBC
 
@@ -1380,7 +1413,7 @@ class BSESolver:
                         -1j * A[: self.tipsize, : self.tipsize]
                     )
 
-                    # lesser 
+                    # lesser
                     data = self.L0_lesser_bta.data[ie]
                     coords = (self.L0_lesser_bta.rows, self.L0_lesser_bta.cols)
 
@@ -1392,7 +1425,7 @@ class BSESolver:
                     #     L0, self.blocksize, self.tipsize, self.num_blocks, out=L0
                     # )
 
-                    A = invA @ L0 @ invA.T.conj()        
+                    A = invA @ L0 @ invA.T.conj()
 
                     reorder = self.permuted_sparsity.row[: self.tipsize]
                     P2_lesser[reorder[:, None], reorder, ie] = (
@@ -1407,12 +1440,12 @@ class BSESolver:
                         (data, coords), shape=(self.size, self.size)
                     ).tocsc()
 
-                    A = invA @ L0 @ invA.T.conj()        
+                    A = invA @ L0 @ invA.T.conj()
 
                     reorder = self.permuted_sparsity.row[: self.tipsize]
                     P2_greater[reorder[:, None], reorder, ie] = (
                         -1j * A[: self.tipsize, : self.tipsize]
-                    )  
+                    )
 
         if return_L:
             return L
@@ -1436,7 +1469,7 @@ class BSESolver:
 
         self.L0_r = self.L0_lesser
 
-        K = self.kernel.tocsr()  
+        K = self.kernel.tocsr()
 
         local_nen = self.L0_r.stack_shape[0]
 
@@ -1471,8 +1504,10 @@ class BSESolver:
                 ).tocsr()
 
                 # print(comm.rank, L0.shape, K.shape)
-                
-                A = -L0 @ K + cusparse.diags(xp.ones(self.size, dtype=self.L0_lesser.dtype))
+
+                A = -L0 @ K + cusparse.diags(
+                    xp.ones(self.size, dtype=self.L0_lesser.dtype)
+                )
 
                 # OBC
 
@@ -1481,7 +1516,7 @@ class BSESolver:
                 invA = xp.linalg.inv(A.todense())
 
                 # multiply RHS
-                A = invA @ L0.tocsc()                
+                A = invA @ L0.tocsc()
 
                 if return_L:
                     # compute the row and col in the BTA ordering
@@ -1497,7 +1532,7 @@ class BSESolver:
 
                     L[perm_rows, perm_cols, ie] = A[
                         self.L0_lesser.rows, self.L0_lesser.cols
-                    ]                                           
+                    ]
 
                 if return_P3:
                     # 3-tensor polarization including the vertex $P3(123) = G(14) G(52) Gamma(453)$
@@ -1515,7 +1550,7 @@ class BSESolver:
                             col = self.inverse_table[j, j]
                             P2[i, j, ie] = -1j * A[row, col]
 
-                # lesser 
+                # lesser
                 data = self.L0_lesser.data[ie]
                 coords = (self.L0_lesser.rows, self.L0_lesser.cols)
 
@@ -1523,13 +1558,13 @@ class BSESolver:
                     (data, coords), shape=(self.size, self.size)
                 ).tocsc()
 
-                A = invA @ L0 @ invA.T.conj()        
+                A = invA @ L0 @ invA.T.conj()
 
                 for i in range(self.num_sites):
                     row = self.inverse_table[i, i]
                     for j in range(self.num_sites):
                         col = self.inverse_table[j, j]
-                        P2_lesser[i, j, ie] = -1j * A[row, col]      
+                        P2_lesser[i, j, ie] = -1j * A[row, col]
                 # greater
                 data = self.L0_greater.data[ie]
                 coords = (self.L0_greater.rows, self.L0_greater.cols)
@@ -1538,13 +1573,13 @@ class BSESolver:
                     (data, coords), shape=(self.size, self.size)
                 ).tocsc()
 
-                A = invA @ L0 @ invA.T.conj()        
+                A = invA @ L0 @ invA.T.conj()
 
                 for i in range(self.num_sites):
                     row = self.inverse_table[i, i]
                     for j in range(self.num_sites):
                         col = self.inverse_table[j, j]
-                        P2_greater[i, j, ie] = -1j * A[row, col]              
+                        P2_greater[i, j, ie] = -1j * A[row, col]
 
         finish_time = time.time()
         print(
@@ -1560,17 +1595,19 @@ class BSESolver:
 
         if return_P3:
             return P3
-        
+
         else:
             return P2, P2_lesser, P2_greater
 
     @time_range()
-    def _calc_L0_retarded(self): 
+    def _calc_L0_retarded(self):
         self.L0_r.data = 1j * xp.imag(self.L0_greater.data - self.L0_lesser.data) / 2
 
     @time_range()
-    def _calc_L0_retarded_bta(self): 
-        self.L0_r_bta.data = 1j * xp.imag(self.L0_greater_bta.data - self.L0_lesser_bta.data) / 2
+    def _calc_L0_retarded_bta(self):
+        self.L0_r_bta.data = (
+            1j * xp.imag(self.L0_greater_bta.data - self.L0_lesser_bta.data) / 2
+        )
 
     @time_range()
     def _solve_L_interacting_BTA(
@@ -1586,10 +1623,12 @@ class BSESolver:
             self.L0_r_bta.dtranspose()
 
         start_time = time.time()
-        
+
         kernel_tip = self.kernel_bta[: self.tipsize, : self.tipsize]
-        kernel_diag = xp.zeros(int(self.bta_totalsize - self.tipsize), dtype= self.dtype)
-        kernel_diag[: int(self.size - self.tipsize)] = self.kernel_bta[self.tipsize :, self.tipsize :].diagonal()
+        kernel_diag = xp.zeros(int(self.bta_totalsize - self.tipsize), dtype=self.dtype)
+        kernel_diag[: int(self.size - self.tipsize)] = self.kernel_bta[
+            self.tipsize :, self.tipsize :
+        ].diagonal()
 
         A_arrow_right_blocks = xp.zeros(
             (int(self.arrow_num_blocks), int(self.arrow_blocksize), int(self.tipsize)),
@@ -1698,9 +1737,7 @@ class BSESolver:
 
                 for k in range(self.arrow_num_blocks):
                     A_arrow_bottom_blocks[-k - 1, :, :] = xp.transpose(
-                        xp.flip(
-                            -self.L0_r_bta.stack[ie].blocks[k + 1, 0] @ kernel_tip
-                        )
+                        xp.flip(-self.L0_r_bta.stack[ie].blocks[k + 1, 0] @ kernel_tip)
                     )
                     A_arrow_right_blocks[-k - 1, :, :] = xp.transpose(
                         xp.flip(
@@ -1750,7 +1787,6 @@ class BSESolver:
                         )
                         @ self.L0_r_bta.stack[ie].blocks[k + 1, 0]
                     )
-                
 
                 reorder = self.permuted_sparsity.row[: self.tipsize]
                 P2[reorder[:, None], reorder, ie] = tmp[:, :]
@@ -1771,10 +1807,12 @@ class BSESolver:
                             )
                             @ self.L0_lesser_bta.stack[ie].blocks[k + 1, k + 1]
                             @ xp.transpose(
-                                xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj())
+                                xp.flip(
+                                    X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj()
+                                )
                             )
                         )
-                        if k < self.arrow_num_blocks - 1:                            
+                        if k < self.arrow_num_blocks - 1:
                             tmp += (
                                 -1j
                                 * xp.transpose(
@@ -1782,7 +1820,11 @@ class BSESolver:
                                 )
                                 @ self.L0_lesser_bta.stack[ie].blocks[k + 1, k + 2]
                                 @ xp.transpose(
-                                    xp.flip(X_arrow_right_blocks_serinv[-k - 2, :, :].T.conj())
+                                    xp.flip(
+                                        X_arrow_right_blocks_serinv[
+                                            -k - 2, :, :
+                                        ].T.conj()
+                                    )
                                 )
                             )
                             tmp += (
@@ -1792,10 +1834,14 @@ class BSESolver:
                                 )
                                 @ self.L0_lesser_bta.stack[ie].blocks[k + 2, k + 1]
                                 @ xp.transpose(
-                                    xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj())
+                                    xp.flip(
+                                        X_arrow_right_blocks_serinv[
+                                            -k - 1, :, :
+                                        ].T.conj()
+                                    )
                                 )
                             )
-                                        
+
                 reorder = self.permuted_sparsity.row[: self.tipsize]
                 P2_lesser[reorder[:, None], reorder, ie] = tmp[:, :]
 
@@ -1814,21 +1860,19 @@ class BSESolver:
                                 xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :])
                             )
                             @ self.L0_greater_bta.stack[ie].blocks[k + 1, 0]
-                            @ xp.transpose(
-                                xp.flip(X_arrow_tip_block_serinv.T.conj())
-                            )
+                            @ xp.transpose(xp.flip(X_arrow_tip_block_serinv.T.conj()))
                         )
                         tmp += (
                             -1j
-                            * xp.transpose(
-                                xp.flip(X_arrow_tip_block_serinv)
-                            )
+                            * xp.transpose(xp.flip(X_arrow_tip_block_serinv))
                             @ self.L0_greater_bta.stack[ie].blocks[0, k + 1]
                             @ xp.transpose(
-                                xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj())
+                                xp.flip(
+                                    X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj()
+                                )
                             )
                         )
-                        
+
                         tmp += (
                             -1j
                             * xp.transpose(
@@ -1836,10 +1880,12 @@ class BSESolver:
                             )
                             @ self.L0_greater_bta.stack[ie].blocks[k + 1, k + 1]
                             @ xp.transpose(
-                                xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj())
+                                xp.flip(
+                                    X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj()
+                                )
                             )
                         )
-                        if k < self.arrow_num_blocks - 1:                            
+                        if k < self.arrow_num_blocks - 1:
                             tmp += (
                                 -1j
                                 * xp.transpose(
@@ -1847,7 +1893,11 @@ class BSESolver:
                                 )
                                 @ self.L0_greater_bta.stack[ie].blocks[k + 1, k + 2]
                                 @ xp.transpose(
-                                    xp.flip(X_arrow_right_blocks_serinv[-k - 2, :, :].T.conj())
+                                    xp.flip(
+                                        X_arrow_right_blocks_serinv[
+                                            -k - 2, :, :
+                                        ].T.conj()
+                                    )
                                 )
                             )
                             tmp += (
@@ -1857,10 +1907,14 @@ class BSESolver:
                                 )
                                 @ self.L0_greater_bta.stack[ie].blocks[k + 2, k + 1]
                                 @ xp.transpose(
-                                    xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj())
+                                    xp.flip(
+                                        X_arrow_right_blocks_serinv[
+                                            -k - 1, :, :
+                                        ].T.conj()
+                                    )
                                 )
                             )
-                                        
+
                 reorder = self.permuted_sparsity.row[: self.tipsize]
                 P2_greater[reorder[:, None], reorder, ie] = tmp[:, :]
 

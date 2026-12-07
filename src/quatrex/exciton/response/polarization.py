@@ -2,11 +2,12 @@
 
 import numpy as np
 from mpi4py.MPI import COMM_WORLD as comm
+
 from qttools import NDArray
 from qttools.kernels.datastructure.cupy.dsdbsparse import find_ranks
 from qttools.utils.gpu_utils import xp
-
 from quatrex.exciton.response.comm import fetch_overlaping_data
+
 
 def kron_correlate(a: xp.ndarray, b: xp.ndarray) -> xp.ndarray:
     """Convolves two 1D arrays using FFT and performs kronecker."""
@@ -17,6 +18,7 @@ def kron_correlate(a: xp.ndarray, b: xp.ndarray) -> xp.ndarray:
     x_fft = xp.einsum("ei,ej->eij", a_fft, b_fft)
 
     return xp.fft.ifftn(x_fft, axes=(0,))
+
 
 def calc_four_point_correlation_distributed(
     GG_local: NDArray,
@@ -283,7 +285,6 @@ def correlate(a: xp.ndarray, b: xp.ndarray) -> xp.ndarray:
     return fftconvolve(a, b[::-1])
 
 
-
 def fftconvolve(a: xp.ndarray, b: xp.ndarray) -> xp.ndarray:
     """Convolves two 1D arrays using FFT.
 
@@ -304,4 +305,3 @@ def fftconvolve(a: xp.ndarray, b: xp.ndarray) -> xp.ndarray:
     a_fft = xp.fft.fft(a, n)
     b_fft = xp.fft.fft(b, n)
     return xp.fft.ifft(a_fft * b_fft)
-

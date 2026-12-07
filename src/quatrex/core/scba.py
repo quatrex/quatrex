@@ -294,7 +294,7 @@ class SCBA(TransportSolver):
             )
             self.exciton_solver = ExcitonSolver(
                 self.config,
-                sparsity_pattern=self.device.sparsity_pattern,
+                self.device,
                 energies=self.exciton_energies,
                 electron_energies=self.electron_energies,
             )

@@ -2679,15 +2679,24 @@ class QuatrexConfig(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def get_exciton_start_iteration(self) -> PositiveInt:
-        if not self.scba.exciton:
-            return 1000000
-        else:
+    def check_exciton(self) -> Self:
+        """Validates that the exciton parameters are set if needed."""
+        if self.scba.exciton:
             if self.exciton is None:
                 raise ValueError(
                     "Exciton configuration must be provided if exciton is enabled in SCBA."
                 )
-            return self.exciton.start_iteration
+            if not self.scba.coulomb_screening:
+                raise ValueError(
+                    "`scba.exciton` requires `scba.coulomb_screening` to be enabled."
+                )
+        return self
+
+    def get_exciton_start_iteration(self) -> int:
+        """Returns the SCBA iteration at which the BSE takes over."""
+        if not self.scba.exciton:
+            return 1000000
+        return self.exciton.start_iteration
 
 
 def _parse_config(

@@ -1,6 +1,5 @@
 # Copyright (c) 2024 ETH Zurich and the authors of the quatrex package.
 
-import os
 import time
 
 import numba as nb
@@ -110,6 +109,13 @@ class ExcitonSolver(SubsystemSolver):
                 " Computing 2-particle matrix sparsity pattern...",
                 flush=True,
             )
+        # Mask of the non-zero elements of the single-particle matrices.
+        # NOTE: The lookup tables below store the position of each
+        # element in the data, which starts at 0. They can therefore
+        # not be used to test whether an element is present.
+        pattern_mask = np.zeros((self.num_sites, self.num_sites), dtype=np.bool_)
+        pattern_mask[get_host(self.sparsity.row), get_host(self.sparsity.col)] = True
+
         if self.ordering == "arrowhead":
             # permute the sparsity pattern to allow arrowhead ordering of the pair-interaction matrix
             coo = self.sparsity.copy()
@@ -135,7 +141,7 @@ class ExcitonSolver(SubsystemSolver):
             coo = compute_pair_sparsity_pattern(
                 get_host(self.permuted_sparsity.row),
                 get_host(self.permuted_sparsity.col),
-                get_host(lut),
+                pattern_mask,
             )
             coo = sps.coo_matrix(coo)
             self.pair_sparsity_bta = sparse.coo_matrix(coo)
@@ -149,7 +155,7 @@ class ExcitonSolver(SubsystemSolver):
         G_row = get_host(self.sparsity.row)
         G_col = get_host(self.sparsity.col)
         G_index = get_host(lut)
-        coo = compute_pair_sparsity_pattern(G_row, G_col, G_index)
+        coo = compute_pair_sparsity_pattern(G_row, G_col, pattern_mask)
         coo = sps.coo_matrix(coo)
         coo = sparse.coo_matrix(coo)
 
@@ -250,9 +256,8 @@ class ExcitonSolver(SubsystemSolver):
     @profiler.profile(label="ExcitonSolver", level="default", comm=comm)
     def solve(
         self,
-        g_lesser: DSDBSparse,
         g_greater: DSDBSparse,
-        g_retarded: DSDBSparse,
+        g_lesser: DSDBSparse,
         screened_coulomb: DSDBSparse,
         out: tuple[DSDBSparse, ...],
     ):
@@ -264,8 +269,6 @@ class ExcitonSolver(SubsystemSolver):
             The 1-particle lesser Green's function.
         g_greater : DSDBSparse
             The 1-particle greater Green's function.
-        g_retarded : DSDBSparse
-            The 1-particle retarded Green's function.
         out : tuple[DSDBSparse, ...]
             The output matrices. The order is (lesser, greater,
             retarded).
@@ -298,18 +301,18 @@ class ExcitonSolver(SubsystemSolver):
                 tmp = tmp.imag * 1j
                 w_greater.data[ie, :] = tmp[w_greater.rows, w_greater.cols]
 
-        if comm.rank == 0:
-            print("Writing output of BSE for debug...", flush=True)
-        if not os.path.exists(self.config.output_dir):
-            os.mkdir(self.config.output_dir)
-        filename = "BSE_P2R"
-        xp.save(self.config.output_dir / filename, P2)
+        # if comm.rank == 0:
+        #     print("Writing output of BSE for debug...", flush=True)
+        # if not os.path.exists(self.config.output_dir):
+        #     os.mkdir(self.config.output_dir)
+        # filename = "BSE_P2R"
+        # xp.save(self.config.output_dir / filename, P2)
 
-        filename = "BSE_P2L"
-        xp.save(self.config.output_dir / filename, P2_lesser)
+        # filename = "BSE_P2L"
+        # xp.save(self.config.output_dir / filename, P2_lesser)
 
-        filename = "BSE_P2G"
-        xp.save(self.config.output_dir / filename, P2_greater)
+        # filename = "BSE_P2G"
+        # xp.save(self.config.output_dir / filename, P2_greater)
 
         self._free_L0_bta()
 
@@ -507,7 +510,7 @@ class ExcitonSolver(SubsystemSolver):
             dtype=self.L0_r_bta.dtype,
         )
 
-        local_nen = self.L0_r_bta.stack_shape[0]
+        local_nen = self.L0_r_bta.local_stack_shape[0]
         P2 = xp.zeros(
             (self.tipsize, self.tipsize, local_nen), dtype=self.L0_r_bta.dtype
         )
@@ -641,6 +644,21 @@ class ExcitonSolver(SubsystemSolver):
                 @ xp.transpose(xp.flip(X_arrow_tip_block_serinv.T.conj()))
             )
             for k in range(self.arrow_num_blocks):
+                tmp += (
+                    -1j
+                    * xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))
+                    @ self.L0_lesser_bta.stack[ie].blocks[k + 1, 0]
+                    @ xp.transpose(xp.flip(X_arrow_tip_block_serinv.T.conj()))
+                )
+                tmp += (
+                    -1j
+                    * xp.transpose(xp.flip(X_arrow_tip_block_serinv))
+                    @ self.L0_lesser_bta.stack[ie].blocks[0, k + 1]
+                    @ xp.transpose(
+                        xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :].T.conj())
+                    )
+                )
+
                 tmp += (
                     -1j
                     * xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))

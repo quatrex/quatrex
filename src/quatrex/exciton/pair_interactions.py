@@ -31,15 +31,20 @@ def compute_cross_product_indices(
 
 @nb.njit(parallel=True, fastmath=True)
 def compute_pair_sparsity_pattern(
-    row: np.ndarray, col: np.ndarray, dense: np.ndarray
+    row: np.ndarray, col: np.ndarray, mask: np.ndarray
 ) -> np.ndarray:
     """Computes the sparsity pattern for a pair-interaction matrix A(a,b,c,d) flattened
     into a COO matrix by combining first two and last two index.
 
     Parameters
     ----------
-    sparsity : sparse.coo_matrix
-        The sparsity pattern of interaction matrix.
+    row : np.ndarray
+        The row indices of the non-zero elements of the interaction matrix.
+    col : np.ndarray
+        The column indices of the non-zero elements of the interaction matrix.
+    mask : np.ndarray
+        Dense boolean mask that is True where the interaction matrix
+        has a non-zero element.
 
     Returns
     -------
@@ -51,7 +56,7 @@ def compute_pair_sparsity_pattern(
     dense_pair = np.zeros((nnz, nnz), dtype=np.bool_)
     for i, (a, b) in enumerate(zip(row, col)):
         for j, (c, d) in enumerate(zip(row, col)):
-            dense_pair[i, j] += (dense[a, c] != 0) and (dense[b, d] != 0)
+            dense_pair[i, j] = mask[a, c] and mask[b, d]
     return dense_pair
 
 

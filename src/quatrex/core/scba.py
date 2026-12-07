@@ -334,16 +334,12 @@ class SCBA(TransportSolver):
 
     def _determine_exciton_energy_window(self, num_energies: int | None = None):
         """Determine the energy window for excitons."""
-        energy_window_min = max(
-            self.config.electron.fermi_level
-            - self.config.electron.conduction_band_edge,
-            0.0,
-        )
-        energy_window_max = max(
-            self.config.electron.fermi_level - self.config.electron.valence_band_edge,
-            self.config.electron.conduction_band_edge
-            - self.config.electron.valence_band_edge,
-            self.electron_energies[-1] - self.electron_energies[0],
+        # NOTE: The exciton solver computes the two-particle correlation
+        # functions by FFT, i.e. on a grid that starts at zero energy
+        # and has the spacing of the electron energy grid.
+        energy_window_min = 0.0
+        energy_window_max = float(
+            self.electron_energies[-1] - self.electron_energies[0]
         )
         energy_step = self.electron_energies[1] - self.electron_energies[0]
         if energy_step <= 0:
@@ -846,10 +842,7 @@ class SCBA(TransportSolver):
 
                 self._save_checkpoint()
 
-                # NOTE: The exciton solver needs the retarded Green's
-                # function, so it is only freed after the interactions.
-                if not self.config.scba.exciton:
-                    self.data.g_retarded.free_data()
+                self.data.g_retarded.free_data()
 
                 # Stash current into previous self-energy buffer.
                 self._stash_sigma()
@@ -905,7 +898,8 @@ class SCBA(TransportSolver):
                     WG.data = distributed_load(
                         Path("outputs/screened_coulomb_greater.npy")
                     )
-                    WR = dsdbsparse_type.zeros_like(WL)
+                    WR = dsdbsparse_type.empty_like(WL)
+                    WR.allocate_data()
                     WR.data = WG.data
                     WR.data -= WL.data
                     WR.data *= 0.5
@@ -917,7 +911,6 @@ class SCBA(TransportSolver):
                     self.exciton_solver.solve(
                         self.data.g_greater,
                         self.data.g_lesser,
-                        self.data.g_retarded,
                         WR,
                         out=(self.data.w_lesser, self.data.w_greater),
                     )
@@ -941,9 +934,6 @@ class SCBA(TransportSolver):
                             "============== Leave BSE solver ==============",
                             flush=True,
                         )
-
-                if self.config.scba.exciton:
-                    self.data.g_retarded.free_data()
 
                 if self.config.scba.photon:
                     self._compute_photon_interaction()

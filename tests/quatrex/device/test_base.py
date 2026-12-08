@@ -7,7 +7,7 @@ from quatrex.device.base import BaseDevice
 
 
 @pytest.mark.parametrize(
-    "fractional_coords, wrapped_fractional_coords, cell_offsets_target, transport_ind",
+    "fractional_coords, wrapped_fractional_coords, atom_cell_offsets_target, transport_ind",
     [
         (
             xp.array(
@@ -42,7 +42,7 @@ from quatrex.device.base import BaseDevice
 def test_wrap_structure_to_unit_cell(
     fractional_coords: NDArray,
     wrapped_fractional_coords: NDArray,
-    cell_offsets_target: NDArray | None,
+    atom_cell_offsets_target: NDArray | None,
     lattice_vectors: NDArray,
     transport_ind: int,
 ):
@@ -50,7 +50,7 @@ def test_wrap_structure_to_unit_cell(
     Dimensions:
         fractional_coords[atom, lattice vector]
         wrapped_fractional_coords[atom, lattice vector]
-        cell_offsets_target[atom]
+        atom_cell_offsets_target[atom]
         lattice_vectors[lattice vector, dim]
     """
 
@@ -60,7 +60,7 @@ def test_wrap_structure_to_unit_cell(
         for i in range(3)
     )
 
-    wrapped_coords, cell_offsets = BaseDevice._wrap_structure_to_unit_cell(
+    wrapped_coords, atom_cell_offsets = BaseDevice._wrap_structure_to_unit_cell(
         coords, lattice_vectors, transport_ind
     )
 
@@ -70,7 +70,7 @@ def test_wrap_structure_to_unit_cell(
     )
 
     assert xp.allclose(wrapped_coords, wrapped_coords_target)
-    if cell_offsets_target is None:
-        assert cell_offsets is None
+    if atom_cell_offsets_target is None:
+        assert atom_cell_offsets is None
     else:
-        assert xp.all(cell_offsets == cell_offsets_target)
+        assert xp.all(atom_cell_offsets == atom_cell_offsets_target)

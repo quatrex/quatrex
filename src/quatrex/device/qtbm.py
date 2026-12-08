@@ -33,8 +33,11 @@ class QTBMDevice(BaseDevice):
         Array of orbital coordinates.
     atom_coordinates : NDArray
         Array of atomic coordinates.
-    cell_offsets : NDArray | None
-        The coordinates of the unit cells each atom was been wrapped
+    orbital_cell_offsets : NDArray | None
+        The coordinates of the unit cells each orbital has been wrapped
+        from in the transport direction.
+    atom_cell_offsets : NDArray | None
+        The coordinates of the unit cells each atom has been wrapped
         from in the transport direction.
     atomic_species : NDArray
         Array of atom symbols for each atom. NOTE: This array is always on the
@@ -165,7 +168,7 @@ class QTBMDevice(BaseDevice):
         self.hamiltonians = load_matrices(
             self.config,
             "hamiltonian",
-            cell_offsets=self.cell_offsets,
+            orbital_cell_offsets=self.orbital_cell_offsets,
         )
 
         for r, h_r in self.hamiltonians.items():
@@ -184,7 +187,7 @@ class QTBMDevice(BaseDevice):
 
         if (self.config.input_dir / "overlap.h5").exists():
             self.overlap_matrices = load_matrices(
-                self.config, "overlap", cell_offsets=self.cell_offsets
+                self.config, "overlap", orbital_cell_offsets=self.orbital_cell_offsets
             )
 
             for r, s_r in self.overlap_matrices.items():

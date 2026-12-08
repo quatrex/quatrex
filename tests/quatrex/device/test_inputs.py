@@ -232,7 +232,7 @@ def _get_displacements_1d(
 
 
 @pytest.mark.parametrize(
-    "unit_cell_positions, wrapped_unit_cell_positions, cell_offsets",
+    "unit_cell_positions, wrapped_unit_cell_positions, orbital_cell_offsets",
     [
         (
             xp.array([-2, -0.5, 1.2, 0, 1]),
@@ -260,13 +260,13 @@ def _get_displacements_1d(
 def test_wrap_matrix_dict_1d(
     unit_cell_positions: xp.ndarray,
     wrapped_unit_cell_positions: xp.ndarray,
-    cell_offsets: xp.ndarray,
+    orbital_cell_offsets: xp.ndarray,
     min_coord: int,
     max_coord: int,
 ):
     displacements = _get_displacements_1d(unit_cell_positions, min_coord, max_coord)
     n_matrices_original = len(displacements)
-    _wrap_matrix_dict(displacements, cell_offsets, transport_ind=0)
+    _wrap_matrix_dict(displacements, orbital_cell_offsets, transport_ind=0)
     n_matrices_wrapped = len(displacements)
 
     reference_displacements = _get_displacements_1d(
@@ -279,10 +279,12 @@ def test_wrap_matrix_dict_1d(
 
     # Check that if no intermediate transport coordinates are missing
     # (this is the case in this test),
-    # max(cell_offsets) - min(cell_offsets) cells are dropped on both
-    # sides.
+    # max(orbital_cell_offsets) - min(orbital_cell_offsets) cells are
+    # dropped on both sides.
     n_matrices_dropped = n_matrices_original - n_matrices_wrapped
-    exp_n_matrices_dropped = 2 * (xp.max(cell_offsets) - xp.min(cell_offsets))
+    exp_n_matrices_dropped = 2 * (
+        xp.max(orbital_cell_offsets) - xp.min(orbital_cell_offsets)
+    )
     exp_n_matrices_dropped = min(n_matrices_original, exp_n_matrices_dropped)
     if n_matrices_dropped != exp_n_matrices_dropped:
         raise ValueError(
@@ -386,13 +388,13 @@ def test_wrap_matrix_dict_3d(
 
     # Wrap the coordinates into the unit cell in the transport dimension
     wrapped_unit_cell_positions = xp.copy(unit_cell_positions)
-    cell_offsets, wrapped_unit_cell_positions[:, transport_ind] = xp.divmod(
+    orbital_cell_offsets, wrapped_unit_cell_positions[:, transport_ind] = xp.divmod(
         unit_cell_positions[:, transport_ind], 1
     )
-    cell_offsets = cell_offsets.astype(xp.int64)
+    orbital_cell_offsets = orbital_cell_offsets.astype(xp.int64)
 
     distances = _get_distances_3d(unit_cell_positions, cells, lattice_vectors)
-    _wrap_matrix_dict(distances, cell_offsets, transport_ind=transport_ind)
+    _wrap_matrix_dict(distances, orbital_cell_offsets, transport_ind=transport_ind)
 
     reference_distances = _get_distances_3d(
         wrapped_unit_cell_positions, cells, lattice_vectors

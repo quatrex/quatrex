@@ -414,17 +414,17 @@ def _create_matrix_from_unit_cells(
     return out_matrix_dict
 
 
-def _wrap_atom(
+def _wrap_orbital(
     matrix_dict: dict[tuple, sparse.csr_matrix | NDArray],
     *,
-    wrapped_atom_index: int,
-    cell_offset: int,
+    wrapped_orbital_index: int,
+    orbital_cell_offset: int,
     transverse_coords: tuple[int, int],
     transport_coords: list[int],
     transport_ind: int,
 ) -> None:
     """Shifts the columns and rows of a subset of `matrix_dict` to
-    account for a wrapped atom. Modifies `matrix_dict` and
+    account for a wrapped orbital. Modifies `matrix_dict` and
     `transport_coords`.
 
     Parameters
@@ -432,10 +432,11 @@ def _wrap_atom(
     matrix_dict : dict[tuple, sparse.csr_matrix | NDArray]
         The dictionary of matrices corresponding to different periodic
         repetitions.
-    wrapped_atom_index : int
-        Index of the wrapped atom.
-    cell_offset : int
-        The transport coordinate of the cell the atom was wrapped from.
+    wrapped_orbital_index : int
+        Index of the wrapped orbital.
+    orbital_cell_offset : int
+        The transport coordinate of the cell the orbital was wrapped
+        from.
     transverse_coords : tuple[int, int]
         Transverse coordinates of `matrix_dict` to consider.
     transport_coords : list[int]
@@ -447,13 +448,13 @@ def _wrap_atom(
 
     """
 
-    if cell_offset == 0:
+    if orbital_cell_offset == 0:
         return
 
     # Shift the columns, then the rows
     for col_slice, row_slice, shift in [
-        (slice(None), wrapped_atom_index, cell_offset),
-        (wrapped_atom_index, slice(None), -cell_offset),
+        (slice(None), wrapped_orbital_index, orbital_cell_offset),
+        (wrapped_orbital_index, slice(None), -orbital_cell_offset),
     ]:
         loop_direction = -xp.sign(shift)
         for origin_transport_coord in transport_coords[::loop_direction]:
@@ -481,25 +482,25 @@ def _wrap_atom(
             target_data = matrix_dict[target_coords][col_slice, row_slice]
 
             # Copy the origin's column/row to the target, excluding the
-            # on-site term `target_data[wrapped_atom_index]`
-            target_data[:wrapped_atom_index] = origin_data[:wrapped_atom_index]
-            target_data[wrapped_atom_index + 1 :] = origin_data[
-                wrapped_atom_index + 1 :
+            # on-site term `target_data[wrapped_orbital_index]`
+            target_data[:wrapped_orbital_index] = origin_data[:wrapped_orbital_index]
+            target_data[wrapped_orbital_index + 1 :] = origin_data[
+                wrapped_orbital_index + 1 :
             ]
 
             # Set the origin's column/row to nan: If it is not
             # overwritten in a later iteration, we do not know its
             # values.
-            origin_data[:wrapped_atom_index] = xp.nan
-            origin_data[wrapped_atom_index + 1 :] = xp.nan
+            origin_data[:wrapped_orbital_index] = xp.nan
+            origin_data[wrapped_orbital_index + 1 :] = xp.nan
 
 
 def _wrap_matrix_dict(
-    matrix_dict: dict,
-    cell_offsets: NDArray,
+    matrix_dict: dict[tuple, sparse.csr_matrix | NDArray],
+    orbital_cell_offsets: NDArray,
     transport_ind: int,
 ) -> None:
-    """Applies the wrapping of the coordinates to the a `matrix_dict` on
+    """Applies the wrapping of the coordinates to a `matrix_dict` on
     unwrapped coordinates. Modifies `matrix_dict`.
 
     Parameters
@@ -507,11 +508,21 @@ def _wrap_matrix_dict(
     matrix_dict : dict[tuple, sparse.csr_matrix | NDArray]
         The dictionary of matrices corresponding to different periodic
         repetitions.
-    cell_offsets : NDArray
-        The coordinates of the unit cells each atom was been wrapped
-        from.
+    orbital_cell_offsets : NDArray
+        The coordinates of the unit cells each orbital has been wrapped
+        from in the transport direction.
 
     """
+
+    # Check that the matrices have the expected size
+    # (#orbitals * #orbitals)
+    n_orbitals = len(orbital_cell_offsets)
+    expected_matrix_shape = (n_orbitals, n_orbitals)
+    for key, matrix in matrix_dict.items():
+        if matrix.shape != expected_matrix_shape:
+            raise ValueError(
+                f"matrix_dict[{key}] has an unexpected shape: Expected {expected_matrix_shape}, found {matrix.shape}."
+            )
 
     cells_in = set(matrix_dict.keys())
 
@@ -530,11 +541,13 @@ def _wrap_matrix_dict(
     for transverse_coords, transport_coords in chains_dict.items():
         transport_coords.sort()
 
-        for wrapped_atom_index, cell_offset in enumerate(cell_offsets):
-            _wrap_atom(
+        for wrapped_orbital_index, orbital_cell_offset in enumerate(
+            orbital_cell_offsets
+        ):
+            _wrap_orbital(
                 matrix_dict,
-                wrapped_atom_index=wrapped_atom_index,
-                cell_offset=cell_offset,
+                wrapped_orbital_index=wrapped_orbital_index,
+                orbital_cell_offset=orbital_cell_offset,
                 transverse_coords=transverse_coords,
                 transport_coords=transport_coords,
                 transport_ind=transport_ind,
@@ -629,7 +642,7 @@ def _check_matrix_dict(
 def load_matrices(
     config: QuatrexConfig,
     matrix_name: str,
-    cell_offsets: NDArray | None,
+    orbital_cell_offsets: NDArray | None,
     force_complex: bool = False,
 ):
     """Loads a Hermitian matrix from file
@@ -646,9 +659,9 @@ def load_matrices(
         The quatrex configuration.
     matrix_name : str
         The name of the matrix ('hamiltonian', 'overlap', etc.).
-    cell_offsets: NDArray | None
-        The coordinates of the unit cells each atom was been wrapped
-        from.
+    orbital_cell_offsets : NDArray | None
+        The coordinates of the unit cells each orbital has been wrapped
+        from in the transport direction.
     force_complex : bool
         Whether to force the loaded matrices to be complex. If `True`,
         the loaded matrices will be cast to `xp.complex128`.
@@ -676,8 +689,8 @@ def load_matrices(
     # NOTE: for closed systems, `transport_direction` will be None
     transport_ind = "abc".index(config.device.transport_direction)
 
-    if cell_offsets is not None:
-        _wrap_matrix_dict(matrix_dict, cell_offsets, transport_ind)
+    if orbital_cell_offsets is not None:
+        _wrap_matrix_dict(matrix_dict, orbital_cell_offsets, transport_ind)
 
     # drop half the matrices
     # NOTE: this is done on the CPU
@@ -766,7 +779,7 @@ def load_matrices(
 def assemble_matrix(
     config: QuatrexConfig,
     matrix_name: str,
-    cell_offsets: NDArray | None,
+    orbital_cell_offsets: NDArray | None,
     sparsity_pattern: sparse.coo_matrix | None = None,
     shift_kpoints: bool = False,
 ) -> tuple[DSDBSparse, sparse.coo_matrix]:
@@ -779,9 +792,9 @@ def assemble_matrix(
         The quatrex configuration.
     matrix_name : str
         The name of the matrix ('hamiltonian', 'overlap', etc.).
-    cell_offsets: NDArray | None
-        The coordinates of the unit cells each atom was been wrapped
-        from.
+    orbital_cell_offsets : NDArray | None
+        The coordinates of the unit cells each orbital has been wrapped
+        from in the transport direction.
     sparsity_pattern : sparse.coo_matrix | None
         The sparsity pattern to enforce. If None, the sparsity of the
         loaded matrix is used.
@@ -798,7 +811,9 @@ def assemble_matrix(
 
     """
 
-    matrix_dict = load_matrices(config, matrix_name, cell_offsets=cell_offsets)
+    matrix_dict = load_matrices(
+        config, matrix_name, orbital_cell_offsets=orbital_cell_offsets
+    )
 
     # load or construct the block sizes for the DSDBSparse
     if config.device.construct_from_unit_cell:

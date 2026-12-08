@@ -37,8 +37,11 @@ class BaseDevice:
         Array of orbital coordinates.
     atom_coordinates : NDArray
         Array of atomic coordinates.
-    cell_offsets : NDArray | None
-        The coordinates of the unit cells each atom was been wrapped
+    orbital_cell_offsets : NDArray | None
+        The coordinates of the unit cells each orbital has been wrapped
+        from in the transport direction.
+    atom_cell_offsets : NDArray | None
+        The coordinates of the unit cells each atom has been wrapped
         from in the transport direction.
     atomic_species : NDArray
         Array of atom symbols for each atom. NOTE: This array is always
@@ -79,7 +82,8 @@ class BaseDevice:
             self.atom_coordinates,
             self.atomic_species,
             self.lattice_vectors,
-            self.cell_offsets,
+            self.orbital_cell_offsets,
+            self.atom_cell_offsets,
         ) = self._load_structure(config)
         self.num_orbitals = self.orbital_coordinates.shape[0]
 
@@ -169,7 +173,7 @@ class BaseDevice:
     @staticmethod
     def _load_structure(
         config: QuatrexConfig,
-    ) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray | None]:
+    ) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray | None, NDArray | None]:
         """Loads the orbital coordinates, atom coordinates, atomic
         species, lattice vectors, and cell offsets for the device.
         The latter specify in which unit cell each atom coordinate
@@ -187,9 +191,10 @@ class BaseDevice:
 
         Returns
         -------
-        tuple[NDArray, NDArray, NDArray, NDArray, NDArray | None]
+        tuple[NDArray, NDArray, NDArray, NDArray, NDArray | None, NDArray | None]
             The orbital coordinates, atom coordinates, atomic species,
-            lattice vectors, and cell offsets.
+            lattice vectors, orbital cell offsets, and atom cell
+            offsets.
 
         """
 
@@ -205,17 +210,23 @@ class BaseDevice:
 
         transport_ind = "abc".index(config.device.transport_direction)
 
+        atom_cell_offsets = None
         if config.device.construct_from_unit_cell:
-            atom_coordinates, cell_offsets = BaseDevice._wrap_structure_to_unit_cell(
-                atom_coordinates, lattice_vectors, transport_ind
+            atom_coordinates, atom_cell_offsets = (
+                BaseDevice._wrap_structure_to_unit_cell(
+                    atom_coordinates, lattice_vectors, transport_ind
+                )
             )
-        else:
-            cell_offsets = None
 
         orbitals_per_atom = [
             config.device.num_orbitals_per_atom.get(s, 1) for s in atomic_species
         ]
         orbital_coordinates = xp.repeat(atom_coordinates, orbitals_per_atom, axis=0)
+        orbital_cell_offsets = (
+            None
+            if atom_cell_offsets is None
+            else xp.repeat(atom_cell_offsets, orbitals_per_atom)
+        )
 
         if config.device.construct_from_unit_cell:
             orbital_coordinates = create_coordinate_grid(
@@ -245,7 +256,8 @@ class BaseDevice:
             atom_coordinates,
             atomic_species,
             lattice_vectors,
-            cell_offsets,
+            orbital_cell_offsets,
+            atom_cell_offsets,
         )
 
     @staticmethod
@@ -256,7 +268,7 @@ class BaseDevice:
         the transport direction.
 
         Additionally returns which repetition of the unit cell each
-        atom has been wrapped from in `cell_offsets`.
+        atom has been wrapped from in `atom_cell_offsets`.
 
         Parameters
         ----------
@@ -271,7 +283,7 @@ class BaseDevice:
         -------
         tuple[NDArray, NDArray | None]
             The wrapped coordinates `wrapped_coordinates[atom, dimension]`
-            and cell offsets `cell_offsets[atom]`.
+            and cell offsets `atom_cell_offsets[atom]`.
 
         """
 
@@ -279,16 +291,16 @@ class BaseDevice:
         fractional_coordinates = atom_coordinates @ xp.linalg.inv(lattice_vectors)
 
         # Wrap in transport direction & save offsets
-        cell_offsets, fractional_coordinates[:, transport_ind] = xp.divmod(
+        atom_cell_offsets, fractional_coordinates[:, transport_ind] = xp.divmod(
             fractional_coordinates[:, transport_ind], 1
         )
-        cell_offsets = cell_offsets.astype(xp.int64)
+        atom_cell_offsets = atom_cell_offsets.astype(xp.int64)
 
         # Transform back to real space
         wrapped_coordinates = fractional_coordinates @ lattice_vectors
 
-        if xp.all(cell_offsets == 0):
-            cell_offsets = None
+        if xp.all(atom_cell_offsets == 0):
+            atom_cell_offsets = None
         else:
             warnings.warn(
                 "Some of the provided atoms in `structure.xyz` are not "
@@ -301,7 +313,7 @@ class BaseDevice:
                 "after wrapping and upscaling."
             )
 
-        return wrapped_coordinates, cell_offsets
+        return wrapped_coordinates, atom_cell_offsets
 
     def _init_orbitals(self) -> None:
         """Initializes the orbital indexing system for the device.

@@ -23,7 +23,7 @@ def _initialize(config: QuatrexConfig):
     hamiltonian, sparsity_pattern = assemble_matrix(
         config=config,
         matrix_name="hamiltonian",
-        cell_offsets=None,
+        orbital_cell_offsets=None,
         sparsity_pattern=None,
         shift_kpoints=False,
     )
@@ -31,7 +31,7 @@ def _initialize(config: QuatrexConfig):
         overlap, __ = assemble_matrix(
             config=config,
             matrix_name="overlap",
-            cell_offsets=None,
+            orbital_cell_offsets=None,
             sparsity_pattern=None,
             shift_kpoints=False,
         )
@@ -40,7 +40,7 @@ def _initialize(config: QuatrexConfig):
 
     potential = xp.zeros(hamiltonian.shape[-1], dtype=hamiltonian.dtype)
 
-    grid, __, __, __, __ = BaseDevice._load_structure(config)
+    grid, __, __, __, __, __ = BaseDevice._load_structure(config)
     block_sizes = get_block_sizes(config, grid)
     energies = get_electron_energies(config)
     kpoint_grid = config.device.kpoint_grid

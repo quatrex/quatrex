@@ -954,6 +954,19 @@ class SCBA(TransportSolver):
                             self.data.w_greater
                         ) / (2 * xp.pi)
 
+                    # NOTE: The exchange self-energy does not depend on
+                    # the screening, so it is the same as in GW. The
+                    # hermitian part of the self-energy is reset in
+                    # every iteration, so it has to be added here too.
+                    if (
+                        "exchange"
+                        in self.config.coulomb_screening.energy_renormalization_terms
+                    ):
+                        self.sigma_fock.compute(
+                            self.data.g_lesser,
+                            out=(self.data.sigma_retarded_hermitian,),
+                        )
+
                     self.sigma_coulomb_screening.compute(
                         self.data.g_lesser,
                         self.data.g_greater,

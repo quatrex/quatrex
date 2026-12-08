@@ -163,6 +163,11 @@ class Observables:
     p_lesser_density: NDArray = None
     p_greater_density: NDArray = None
 
+    # --- Excitons -----------------------------------------------------
+    exciton_response: NDArray = None
+    exciton_polarizability: NDArray = None
+    exciton_epsilon_2: NDArray = None
+
     # --- Photons ------------------------------------------------------
     pi_photon_retarded_density: NDArray = None
     pi_photon_lesser_density: NDArray = None
@@ -705,6 +710,20 @@ class SCBA(TransportSolver):
                     }
                 )
 
+        if self.config.scba.exciton:
+            exciton_outputs = {
+                "exciton_p2_retarded": self.observables.exciton_response,
+                "exciton_polarizability": self.observables.exciton_polarizability,
+                "exciton_epsilon_2": self.observables.exciton_epsilon_2,
+            }
+            for name, data in exciton_outputs.items():
+                # NOTE: The BSE is not solved in the first iterations.
+                if data is not None and iteration >= (
+                    self.config.get_exciton_start_iteration()
+                ):
+                    outputs[f"{name}_{iteration}.npy"] = data
+                    outputs["exciton_energies.npy"] = self.exciton_energies
+
         if self.config.outputs.self_energy_density:
             outputs.update(
                 {
@@ -905,6 +924,24 @@ class SCBA(TransportSolver):
                         out=(self.data.w_lesser, self.data.w_greater),
                     )
                     self._update_static_screening()
+
+                    if self.config.outputs.exciton_response:
+                        self.observables.exciton_response = (
+                            self.exciton_solver.gather_response()
+                        )
+                    if self.config.outputs.exciton_absorption:
+                        polarizability = self.exciton_solver.compute_polarizability(
+                            self.device.orbital_coordinates
+                        )
+                        volume = abs(
+                            float(
+                                xp.linalg.det(xp.asarray(self.device.lattice_vectors))
+                            )
+                        )
+                        self.observables.exciton_polarizability = polarizability
+                        self.observables.exciton_epsilon_2 = (
+                            4 * xp.pi * polarizability.imag / volume
+                        )
 
                     # NOTE: There is no polarization in the BSE, only
                     # the densities of the screened interaction are

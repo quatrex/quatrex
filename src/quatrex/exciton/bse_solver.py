@@ -32,6 +32,10 @@ from quatrex.exciton.pair_interactions import (
 profiler = Profiler()
 
 
+COULOMB_CONSTANT = 14.399645  # eV Å, e^2 / (4 pi epsilon_0)
+"""The Coulomb constant in eV Å."""
+
+
 def _full_elements(matrix: DSDBSparse) -> tuple[np.ndarray, np.ndarray]:
     """Returns the indices of all the non-zero elements of a matrix.
 
@@ -523,6 +527,9 @@ class ExcitonSolver(SubsystemSolver):
         self._calc_L0_less_fft_bta(g_greater, g_lesser, self.electron_energies)
 
         P2, P2_lesser, P2_greater = self._solve_L_interacting_BTA()
+        # The retarded response at the local exciton energies, which is
+        # kept for the outputs, see `gather_response`.
+        self.p2_retarded = P2
 
         if out is not None:
             # The screened interaction is W = V + V @ chi @ V with the
@@ -582,6 +589,78 @@ class ExcitonSolver(SubsystemSolver):
         self._free_L0_bta()
 
         return
+
+    def gather_response(self) -> NDArray:
+        r"""Gathers the retarded two-point response of the last solve.
+
+        This is the tip of the two-particle correlation function,
+
+        $$
+        P^R_{ij}(\omega) = L^R_{(ii),(jj)}(\omega),
+        $$
+
+        the density response of one spin to a potential: The density
+        response of the electrons is
+        $\chi^R = n_\mathrm{spin} P^R$.
+
+        Returns
+        -------
+        NDArray
+            The response at all the exciton energies, with shape
+            `(num_energies, num_sites, num_sites)`.
+
+        """
+        response = xp.ascontiguousarray(xp.moveaxis(self.p2_retarded, -1, 0))
+        if comm.stack.size > 1:
+            response = comm.stack.all_gather_v(response, axis=0)
+        return response
+
+    def compute_polarizability(self, positions: NDArray) -> NDArray:
+        r"""Computes the dynamical polarizability from the last solve.
+
+        The dipole induced by an electric field
+        $\mathbf{E}(\omega)$ is
+        $\mathbf{d} = 4 \pi \varepsilon_0 \, \alpha \, \mathbf{E}$
+        with
+
+        $$
+        \alpha_{ab}(\omega) = -\frac{e^2}{4 \pi \varepsilon_0}
+            \sum_{ij} r^a_i \, \chi^R_{ij}(\omega) \, r^b_j, \qquad
+        \chi^R = n_\mathrm{spin} P^R.
+        $$
+
+        Its imaginary part is the absorption of the device: With the
+        volume $\Omega$, the imaginary part of the macroscopic
+        dielectric function is
+        $\varepsilon_2 = 4 \pi \, \mathrm{Im} \, \alpha / \Omega$.
+
+        Parameters
+        ----------
+        positions : NDArray
+            The positions of the orbitals in Å, with shape
+            `(num_sites, 3)`.
+
+        Returns
+        -------
+        NDArray
+            The polarizability in Å^3 at all the exciton energies, with
+            shape `(num_energies, 3, 3)`.
+
+        """
+        positions = xp.asarray(positions, dtype=float)
+        # NOTE: The response conserves the charge, so that the origin
+        # does not matter. Centering avoids the cancellation of large
+        # numbers.
+        positions = positions - positions.mean(axis=0)
+        polarizability = (
+            -COULOMB_CONSTANT
+            * self.spin_deg
+            * xp.einsum("ia,ije,jb->eab", positions, self.p2_retarded, positions)
+        )
+        polarizability = xp.ascontiguousarray(polarizability)
+        if comm.stack.size > 1:
+            polarizability = comm.stack.all_gather_v(polarizability, axis=0)
+        return polarizability
 
     def compute_static_screening(
         self, w_lesser: DSDBSparse, w_greater: DSDBSparse, energies: NDArray
@@ -769,10 +848,12 @@ class ExcitonSolver(SubsystemSolver):
         step_E: int = 1,
         batch_size: int = 10000,
     ):
+        # NOTE: The pair propagators are overwritten below, so that their
+        # data does not have to be communicated.
         if self.L0_lesser_bta.distribution_state == "stack":
-            self.L0_lesser_bta.dtranspose()
-            self.L0_greater_bta.dtranspose()
-            self.L0_r_bta.dtranspose()
+            self.L0_lesser_bta.dtranspose(discard=True)
+            self.L0_greater_bta.dtranspose(discard=True)
+            self.L0_r_bta.dtranspose(discard=True)
 
         if GG.distribution_state == "stack":
             GG.dtranspose()

@@ -1715,6 +1715,36 @@ class OutputConfig(BaseModel):
 
     """
 
+    exciton_absorption: bool = False
+    r"""Whether to save the absorption from the exciton solver.
+
+    This will output, for every iteration in which the BSE is solved,
+    the dynamical polarizability $\alpha_{ab}(\omega)$ of the device in
+    Å^3 (`exciton_polarizability_*.npy`), the imaginary part of the
+    macroscopic dielectric function,
+    $\varepsilon_2 = 4 \pi \, \mathrm{Im} \, \alpha / \Omega$ with the
+    volume $\Omega$ of the box of the device
+    (`exciton_epsilon_2_*.npy`), both with shape `(num_energies, 3, 3)`,
+    and the exciton energies (`exciton_energies.npy`).
+
+    !!! note
+        The volume of the box includes the vacuum around a wire or a
+        ribbon, so that only the shape of $\varepsilon_2$ is meaningful
+        for them.
+
+    """
+
+    exciton_response: bool = False
+    """Whether to save the retarded response from the exciton solver.
+
+    This will output the two-point response $P^R_{ij}(\\omega)$ of one
+    spin (`exciton_p2_retarded_*.npy`) with shape
+    `(num_energies, num_orbitals, num_orbitals)`, for every iteration in
+    which the BSE is solved, and the exciton energies
+    (`exciton_energies.npy`).
+
+    """
+
     coulomb_screening_density: bool = False
     """Whether to save the Coulomb screening density.
 
@@ -1962,6 +1992,21 @@ class DeviceConfig(BaseModel):
 
     """
 
+    interaction_cutoff_shape: Literal["box", "sphere"] = "box"
+    """The shape of the region inside of which orbitals interact.
+
+    The interaction cutoffs of the SCBA determine the sparsity pattern
+    of the Green's functions and of the self-energies.
+
+    - `"box"`: Only the distance along the transport direction is
+      compared to the cutoff, i.e. an orbital interacts with the whole
+      cross-section of the device within the cutoff.
+    - `"sphere"`: The Euclidean distance between the orbitals is
+      compared to the cutoff. This is not supported with k-points,
+      since the periodic images are not taken into account.
+
+    """
+
     kpoint_grid: tuple[PositiveInt, PositiveInt, PositiveInt] = (1, 1, 1)
     """The kpoint grid on which to compute transport quantities.
 
@@ -1992,21 +2037,6 @@ class DeviceConfig(BaseModel):
         if self.kpoint_grid[ind] != 1:
             raise ValueError(
                 f"Along the transport direction ('{self.transport_direction}'), the k-point grid must be 1."
-    interaction_cutoff_shape: Literal["box", "sphere"] = "box"
-    """The shape of the region inside of which orbitals interact.
-
-    The interaction cutoffs of the SCBA determine the sparsity pattern
-    of the Green's functions and of the self-energies.
-
-    - `"box"`: Only the distance along the transport direction is
-      compared to the cutoff, i.e. an orbital interacts with the whole
-      cross-section of the device within the cutoff.
-    - `"sphere"`: The Euclidean distance between the orbitals is
-      compared to the cutoff. This is not supported with k-points,
-      since the periodic images are not taken into account.
-
-    """
-
             )
 
         return self
@@ -2625,6 +2655,18 @@ class QuatrexConfig(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def check_interaction_cutoff_shape(self) -> Self:
+        """Checks that the spherical cutoff is not used with k-points."""
+        if self.device.interaction_cutoff_shape == "sphere" and any(
+            k > 1 for k in self.device.kpoint_grid
+        ):
+            raise ValueError(
+                'device.interaction_cutoff_shape = "sphere" does not support '
+                "k-points, since the periodic images are not taken into account."
+            )
+        return self
+
+    @model_validator(mode="after")
     def check_exciton_kpoints(self) -> Self:
         """Checks that the exciton solver is not used with k-points."""
         if self.scba.exciton and any(k > 1 for k in self.device.kpoint_grid):
@@ -2653,18 +2695,6 @@ class QuatrexConfig(BaseModel):
             raise ValueError(
                 "block_size must be given when construct_from_unit_cell=False."
             )
-
-    @model_validator(mode="after")
-    def check_interaction_cutoff_shape(self) -> Self:
-        """Checks that the spherical cutoff is not used with k-points."""
-        if self.device.interaction_cutoff_shape == "sphere" and any(
-            k > 1 for k in self.device.kpoint_grid
-        ):
-            raise ValueError(
-                'device.interaction_cutoff_shape = "sphere" does not support '
-                "k-points, since the periodic images are not taken into account."
-            )
-        return self
 
         return self
 

@@ -710,6 +710,26 @@ def test_full_kernel(
             assert np.abs(reference).max() > 0
             assert np.allclose(result[ie], reference)
 
+    # The retarded response and the polarizability of the device.
+    rng = np.random.default_rng(13)
+    positions = rng.random((num_sites, 3)) * 10.0
+    response = np.asarray(get_host(solver.gather_response()))
+    polarizability = np.asarray(
+        get_host(solver.compute_polarizability(get_device(positions)))
+    )
+    assert response.shape == (NUM_EXCITON_ENERGIES, num_sites, num_sites)
+    assert polarizability.shape == (NUM_EXCITON_ENERGIES, 3, 3)
+    centered = positions - positions.mean(axis=0)
+    for ie in range(NUM_EXCITON_ENERGIES):
+        x = np.linalg.inv(np.eye(solver.bta_totalsize) - dense["r"][ie] @ kernel)
+        pair = x @ dense["r"][ie]
+        p2 = np.zeros((num_sites, num_sites), dtype=complex)
+        p2[np.ix_(reorder, reorder)] = pair[:num_sites, :num_sites]
+        assert np.abs(p2).max() > 0
+        assert np.allclose(response[ie], p2)
+        reference = -14.399645 * solver.spin_deg * centered.T @ p2 @ centered
+        assert np.allclose(polarizability[ie], reference)
+
 
 @pytest.mark.parametrize("kpoint_grid", [(1, 4, 1), (1, 1, 2), (1, 3, 3)])
 def test_kpoints_are_not_supported(

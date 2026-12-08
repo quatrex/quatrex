@@ -1992,6 +1992,21 @@ class DeviceConfig(BaseModel):
         if self.kpoint_grid[ind] != 1:
             raise ValueError(
                 f"Along the transport direction ('{self.transport_direction}'), the k-point grid must be 1."
+    interaction_cutoff_shape: Literal["box", "sphere"] = "box"
+    """The shape of the region inside of which orbitals interact.
+
+    The interaction cutoffs of the SCBA determine the sparsity pattern
+    of the Green's functions and of the self-energies.
+
+    - `"box"`: Only the distance along the transport direction is
+      compared to the cutoff, i.e. an orbital interacts with the whole
+      cross-section of the device within the cutoff.
+    - `"sphere"`: The Euclidean distance between the orbitals is
+      compared to the cutoff. This is not supported with k-points,
+      since the periodic images are not taken into account.
+
+    """
+
             )
 
         return self
@@ -2638,6 +2653,18 @@ class QuatrexConfig(BaseModel):
             raise ValueError(
                 "block_size must be given when construct_from_unit_cell=False."
             )
+
+    @model_validator(mode="after")
+    def check_interaction_cutoff_shape(self) -> Self:
+        """Checks that the spherical cutoff is not used with k-points."""
+        if self.device.interaction_cutoff_shape == "sphere" and any(
+            k > 1 for k in self.device.kpoint_grid
+        ):
+            raise ValueError(
+                'device.interaction_cutoff_shape = "sphere" does not support '
+                "k-points, since the periodic images are not taken into account."
+            )
+        return self
 
         return self
 

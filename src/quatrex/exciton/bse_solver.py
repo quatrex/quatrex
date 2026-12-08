@@ -166,6 +166,18 @@ class ExcitonSolver(SubsystemSolver):
         dtype=xp.complex128,
         spin_deg: int = 2,
     ) -> None:
+        # NOTE: The pair basis and the kernel are built for a single
+        # k-point, so the solver stops before anything is allocated.
+        if any(k > 1 for k in config.device.kpoint_grid):
+            message = (
+                "The BSE (exciton) solver does not support k-points, but the "
+                f"k-point grid is {tuple(config.device.kpoint_grid)}. Set "
+                "`scba.exciton = false` or use `device.kpoint_grid = [1, 1, 1]`."
+            )
+            if comm.rank == 0:
+                print(f"WARNING: {message}", flush=True)
+            raise NotImplementedError(message)
+
         super().__init__(config, device, energies)
         self.spin_deg = spin_deg
 

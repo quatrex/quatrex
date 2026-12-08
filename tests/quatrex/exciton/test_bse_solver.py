@@ -711,6 +711,19 @@ def test_full_kernel(
             assert np.allclose(result[ie], reference)
 
 
+@pytest.mark.parametrize("kpoint_grid", [(1, 4, 1), (1, 1, 2), (1, 3, 3)])
+def test_kpoints_are_not_supported(
+    kpoint_grid: tuple[int, int, int], capsys: pytest.CaptureFixture
+):
+    """Tests that the solver stops with a warning if there are k-points."""
+    config = SimpleNamespace(device=SimpleNamespace(kpoint_grid=kpoint_grid))
+    # NOTE: The solver has to stop before it touches the device.
+    with pytest.raises(NotImplementedError, match="does not support k-points"):
+        ExcitonSolver(config, None, xp.arange(3.0), xp.arange(7.0))
+    if comm.rank == 0:
+        assert "WARNING" in capsys.readouterr().out
+
+
 def test_bta_structure(solver: ExcitonSolver):
     """Tests that the pair matrix fits into the BTA blocks.
 

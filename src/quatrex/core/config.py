@@ -2610,6 +2610,17 @@ class QuatrexConfig(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def check_exciton_kpoints(self) -> Self:
+        """Checks that the exciton solver is not used with k-points."""
+        if self.scba.exciton and any(k > 1 for k in self.device.kpoint_grid):
+            raise ValueError(
+                "The BSE (exciton) solver does not support k-points, but "
+                f"device.kpoint_grid is {tuple(self.device.kpoint_grid)}. Set "
+                "scba.exciton = false or use device.kpoint_grid = [1, 1, 1]."
+            )
+        return self
+
+    @model_validator(mode="after")
     def check_device_block_size(self) -> Self:
         """Checks that block size is consistent with other parameters."""
 

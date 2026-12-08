@@ -32,13 +32,14 @@ num_orbitals_per_atom = { "C" = 1 }
     mid_gap_energy = -1.43
 
 [scba]
-max_iterations = 9
+max_iterations = 2
 mixing_factor = 0.5
 
 coulomb_screening = true
-# The first iterations are GW iterations. In the last iteration, see
-# `exciton.start_iteration`, the BSE is solved with their Green's
-# function and their statically screened interaction.
+# A coarse and short setting that runs on a CPU in a few minutes: One GW
+# iteration, then one iteration in which the BSE is solved with its
+# Green's function and its statically screened interaction, see
+# `exciton.start_iteration`. The GW iteration is not converged.
 exciton = true
 
 # The exciton solver does not support symmetric storage yet.
@@ -56,7 +57,7 @@ exciton_absorption = true
 [electron]
 energy_window_min = -9.0
 energy_window_max = 9.0
-energy_window_num = 901
+energy_window_num = 181
 
 max_batch_size = 100
 solver.algorithm = "rgf"
@@ -72,7 +73,8 @@ obc.memoizer.mode = "off"
 # elements of the Green's function. The exciton is only bound if the
 # electron and the hole can be a few bonds apart: With 4.5 Å there is
 # no peak below the gap. The memory of L0 grows with the cube of the
-# number of neighbours, this cutoff needs about 47 GB.
+# number of neighbours and linearly with the number of energies, this
+# setting needs about 4 GB.
 interaction_cutoff = 8.5 # Å
 epsilon_r = 3.9
 # The exciton solver includes the hermitian part of the pair propagator.
@@ -94,15 +96,16 @@ lyapunov.memoizer.mode = "off"
 
 [exciton]
 # First SCBA iteration in which the BSE is solved, here the last one.
+# For a converged quasi-particle gap, run more GW iterations before.
 # NOTE: The BSE only gives the screened interaction at the exciton
 # energies. Unless they cover the whole energy window, the self-energy
 # of the iterations after a BSE iteration misses the screening at
 # higher energies.
-start_iteration = 8
+start_iteration = 1
 
 # Number of exciton energies, starting at 0 eV with the spacing of the
-# electron energy grid (0.02 eV), i.e. up to 0.8 eV.
-energy_window_num = 41
+# electron energy grid (0.1 eV), i.e. up to 1 eV.
+energy_window_num = 11
 
 # Broadening of the pair propagator, of the order of the energy spacing.
-eta = 0.02 # eV
+eta = 0.1 # eV

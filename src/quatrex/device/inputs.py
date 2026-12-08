@@ -462,7 +462,10 @@ def _wrap_orbital(
             origin_coords[transport_ind] = origin_transport_coord
             origin_coords = tuple(origin_coords)
 
-            origin_data = matrix_dict[origin_coords][col_slice, row_slice]
+            origin_matrix = matrix_dict[origin_coords]
+            origin_data = origin_matrix[col_slice, row_slice]
+            if sparse.issparse(origin_data):
+                origin_data = origin_data.toarray()
 
             target_transport_coord = origin_transport_coord + shift
             target_coords = list(transverse_coords)
@@ -473,26 +476,37 @@ def _wrap_orbital(
                 # Add a block if there is data to write to it
                 if xp.all(xp.isnan(origin_data)):
                     continue
-                matrix_dict[target_coords] = xp.full_like(
-                    matrix_dict[origin_coords], fill_value=np.nan
+
+                matrix_dict[target_coords] = xp.full(
+                    matrix_dict[origin_coords].shape,
+                    fill_value=np.nan,
+                    dtype=matrix_dict[origin_coords].dtype,
                 )
                 transport_coords.append(target_transport_coord)
                 transport_coords.sort()
 
-            target_data = matrix_dict[target_coords][col_slice, row_slice]
+            target_matrix = matrix_dict[target_coords]
 
             # Copy the origin's column/row to the target, excluding the
-            # on-site term `target_data[wrapped_orbital_index]`
-            target_data[:wrapped_orbital_index] = origin_data[:wrapped_orbital_index]
-            target_data[wrapped_orbital_index + 1 :] = origin_data[
-                wrapped_orbital_index + 1 :
+            # on-site term
+            target_on_site_term = target_matrix[
+                wrapped_orbital_index, wrapped_orbital_index
             ]
+            target_matrix[col_slice, row_slice] = origin_data
+            target_matrix[wrapped_orbital_index, wrapped_orbital_index] = (
+                target_on_site_term
+            )
 
             # Set the origin's column/row to nan: If it is not
             # overwritten in a later iteration, we do not know its
             # values.
-            origin_data[:wrapped_orbital_index] = xp.nan
-            origin_data[wrapped_orbital_index + 1 :] = xp.nan
+            origin_on_site_term = origin_matrix[
+                wrapped_orbital_index, wrapped_orbital_index
+            ]
+            origin_matrix[col_slice, row_slice] = xp.nan
+            origin_matrix[wrapped_orbital_index, wrapped_orbital_index] = (
+                origin_on_site_term
+            )
 
 
 def _wrap_matrix_dict(
@@ -555,7 +569,10 @@ def _wrap_matrix_dict(
 
     # Drop matrices where some values are unknown after wrapping
     for key in copy.copy(list(matrix_dict.keys())):
-        if xp.any(xp.isnan(matrix_dict[key])):
+        values = matrix_dict[key]
+        if sparse.issparse(values):
+            values = values.data
+        if xp.any(xp.isnan(values)):
             matrix_dict.pop(key)
 
     cells_out = set(matrix_dict.keys())
@@ -564,9 +581,8 @@ def _wrap_matrix_dict(
         # NOTE: No new diagonal terms are constructed. Thus, all added
         # cells will be dropped - they are only used for storing
         # intermediate values.
-        added_cells = cells_out - cells_in
         warnings.warn(
-            f"Dropped {len(dropped_cells)} unit cell interaction matrices after wrapping, added {len(added_cells)}"
+            f"Dropped {len(dropped_cells)} unit cell interaction matrices after wrapping"
         )
 
 
@@ -680,7 +696,7 @@ def load_matrices(
     matrix_dict = distributed_load(config.input_dir / f"{matrix_name}.h5")
     if not isinstance(matrix_dict, dict):
         raise TypeError(
-            f"Expected the loaded matrix to be a Dictionary, got {type(matrix_dict)}."
+            f"Expected the loaded matrix to be a dictionary, got {type(matrix_dict)}."
         )
     _check_matrix_dict(
         matrix_dict, neighbor_cell_cutoff=config.device.neighbor_cell_cutoff

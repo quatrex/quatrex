@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from qttools import NDArray, xp
+from qttools import NDArray, sparse, xp
 from qttools.toeplitz.toeplitz import construct_transport_cell
 from quatrex.device.inputs import (
     _expand_tight_binding_matrix,
@@ -214,9 +214,7 @@ def test_expand_tight_binding_matrix(
                         )
 
 
-def _get_displacements_1d(
-    unit_cell_positions: xp.ndarray, min_coord: int, max_coord: int
-):
+def _get_displacements_1d(unit_cell_positions: NDArray, min_coord: int, max_coord: int):
     """Set up a matrix dict `displacements` containing the
     displacements between any two positions.
     """
@@ -254,17 +252,24 @@ def _get_displacements_1d(
 @pytest.mark.parametrize(
     "min_coord, max_coord", [(-1, 1), (-4, 4), (-5, 8), (7, 9), (2, 10)]
 )
+@pytest.mark.parametrize("sparse_matrices", [True, False])
 @pytest.mark.filterwarnings(
-    r"ignore:Dropped \d* unit cell interaction matrices after wrapping:UserWarning"
+    r"ignore:Dropped \d* unit cell interaction matrices after wrapping:UserWarning",
+    "ignore:Changing the sparsity structure of a csr_array is expensive.",
 )
 def test_wrap_matrix_dict_1d(
-    unit_cell_positions: xp.ndarray,
-    wrapped_unit_cell_positions: xp.ndarray,
-    orbital_cell_offsets: xp.ndarray,
+    unit_cell_positions: NDArray,
+    wrapped_unit_cell_positions: NDArray,
+    orbital_cell_offsets: NDArray,
     min_coord: int,
     max_coord: int,
+    sparse_matrices: bool,
 ):
     displacements = _get_displacements_1d(unit_cell_positions, min_coord, max_coord)
+    if sparse_matrices:
+        displacements = {
+            key: sparse.csr_array(matrix) for key, matrix in displacements.items()
+        }
     n_matrices_original = len(displacements)
     _wrap_matrix_dict(displacements, orbital_cell_offsets, transport_ind=0)
     n_matrices_wrapped = len(displacements)
@@ -275,6 +280,8 @@ def test_wrap_matrix_dict_1d(
 
     for key, matrix in displacements.items():
         reference_matrix = reference_displacements[key]
+        if sparse_matrices:
+            matrix = matrix.toarray()
         assert xp.allclose(matrix, reference_matrix)
 
     # Check that if no intermediate transport coordinates are missing
@@ -293,27 +300,27 @@ def test_wrap_matrix_dict_1d(
 
 
 def _get_distances_3d(
-    unit_cell_positions: xp.ndarray,
+    unit_cell_positions: NDArray,
     cells: list[tuple[int, int, int]],
-    lattice_vectors: xp.ndarray,
-) -> dict[tuple[int, int, int], xp.ndarray]:
+    lattice_vectors: NDArray,
+) -> dict[tuple[int, int, int], NDArray]:
     """Set up a matrix dict `distances` containing the distances between
     any two positions.
 
     Parameters
     ----------
-    unit_cell_positions : xp.ndarray
+    unit_cell_positions : NDArray
         Vectors pointing to each atom in the unit cell.
         unit_cell_positions[atom, dim]
     cells : list[tuple[int, int, int]]
         Interaction cells to be generated.
-    lattice_vectors : xp.ndarray
+    lattice_vectors : NDArray
         The lattice vectors.
         transport_lattice_vector[lattice_vector_index, dim]
 
     Returns
     -------
-    distances : dict[tuple[int, int, int], xp.ndarray]
+    distances : dict[tuple[int, int, int], NDArray]
         The distances between the atoms in the home cell and the
         `cells`.
 
@@ -375,11 +382,16 @@ def _get_distances_3d(
     ],
 )
 @pytest.mark.parametrize("n_atoms", [1, 8])
+@pytest.mark.parametrize("sparse_matrices", [True, False])
 @pytest.mark.filterwarnings(
-    r"ignore:Dropped \d* unit cell interaction matrices after wrapping:UserWarning"
+    r"ignore:Dropped \d* unit cell interaction matrices after wrapping:UserWarning",
+    "ignore:Changing the sparsity structure of a csr_array is expensive.",
 )
 def test_wrap_matrix_dict_3d(
-    cells: list[tuple[int, int, int]], n_atoms: int, transport_ind: int
+    cells: list[tuple[int, int, int]],
+    n_atoms: int,
+    transport_ind: int,
+    sparse_matrices: bool,
 ):
     # Set up a 1D system with the unit cell [0, 1)
     rng = xp.random.default_rng(seed=0)
@@ -394,6 +406,8 @@ def test_wrap_matrix_dict_3d(
     orbital_cell_offsets = orbital_cell_offsets.astype(xp.int64)
 
     distances = _get_distances_3d(unit_cell_positions, cells, lattice_vectors)
+    if sparse_matrices:
+        distances = {key: sparse.csr_array(matrix) for key, matrix in distances.items()}
     _wrap_matrix_dict(distances, orbital_cell_offsets, transport_ind=transport_ind)
 
     reference_distances = _get_distances_3d(
@@ -402,4 +416,6 @@ def test_wrap_matrix_dict_3d(
 
     for key, matrix in distances.items():
         reference_matrix = reference_distances[key]
+        if sparse_matrices:
+            matrix = matrix.toarray()
         assert xp.allclose(matrix, reference_matrix)

@@ -1992,6 +1992,15 @@ class DeviceConfig(BaseModel):
 
     """
 
+    load_potential: bool = True
+    """Whether to load the electrostatic potential of the device.
+
+    If `True`, the potential is read from the file `potential.npy` in
+    the [`input_dir`](quatrex#input_dir), if it exists. If `False`, the
+    file is ignored and the potential is zero, i.e. flat.
+
+    """
+
     interaction_cutoff_shape: Literal["box", "sphere"] = "box"
     """The shape of the region inside of which orbitals interact.
 

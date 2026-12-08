@@ -129,7 +129,12 @@ def solver(
     solver = ExcitonSolver.__new__(ExcitonSolver)
     solver.config = SimpleNamespace(
         compute=SimpleNamespace(dsdbsparse_type=DSDBCOO),
-        exciton=SimpleNamespace(eta=0.0),
+        exciton=SimpleNamespace(
+            eta=0.0,
+            kernel_terms=("exchange", "direct"),
+            include_hermitian_part=True,
+            copy_boundary_blocks=False,
+        ),
     )
     solver.spin_deg = 2
     solver.long_range_coulomb = None

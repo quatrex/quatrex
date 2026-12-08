@@ -25,7 +25,11 @@ from qttools.comm import comm
 from qttools.datastructures import DSDBCOO, DSDBSparse
 from qttools.utils.gpu_utils import get_device, get_host
 from quatrex.exciton import ExcitonSolver
-from quatrex.exciton.bse_solver import _full_data, _full_elements
+from quatrex.exciton.bse_solver import (
+    _copy_boundary_blocks,
+    _full_data,
+    _full_elements,
+)
 
 NUM_ELECTRON_ENERGIES = 7
 NUM_EXCITON_ENERGIES = 3
@@ -157,7 +161,12 @@ def solver(
     solver = ExcitonSolver.__new__(ExcitonSolver)
     solver.config = SimpleNamespace(
         compute=SimpleNamespace(dsdbsparse_type=DSDBCOO),
-        exciton=SimpleNamespace(eta=0.0),
+        exciton=SimpleNamespace(
+            eta=0.0,
+            kernel_terms=("exchange", "direct"),
+            include_hermitian_part=True,
+            copy_boundary_blocks=False,
+        ),
     )
     solver.spin_deg = 2
     solver.long_range_coulomb = None
@@ -310,12 +319,14 @@ def test_pair_matrix_bta(
 
 
 @pytest.mark.parametrize("eta", [0.0, 1e-12, 0.07])
+@pytest.mark.parametrize("include_hermitian_part", [True, False])
 def test_L0(
     solver: ExcitonSolver,
     mask: np.ndarray,
     g_greater: DSDBSparse,
     g_lesser: DSDBSparse,
     eta: float,
+    include_hermitian_part: bool,
 ):
     """Tests the non-interacting pair propagator against a dense reference.
 
@@ -345,7 +356,8 @@ def test_L0(
     the energy differences to the energy window.
 
     With a broadening $\\eta$, the retarded part is convolved with a
-    Lorentzian that is normalized on the energy grid.
+    Lorentzian that is normalized on the energy grid. Without the
+    hermitian part, the retarded part is $D / 2$.
 
     """
     num_pairs = solver.size
@@ -374,7 +386,7 @@ def test_L0(
         )
     difference = ref_greater - ref_lesser
     ref_retarded = difference / 2
-    for m in range(NUM_ELECTRON_ENERGIES):
+    for m in range(NUM_ELECTRON_ENERGIES if include_hermitian_part else 0):
         principal_value = np.zeros(shape[1:], dtype=complex)
         for n in range(NUM_ELECTRON_ENERGIES):
             if n != m:
@@ -412,6 +424,7 @@ def test_L0(
     ref_retarded = ref_retarded[:NUM_EXCITON_ENERGIES]
 
     solver.config.exciton.eta = eta
+    solver.config.exciton.include_hermitian_part = include_hermitian_part
 
     solver._alloc_L0_bta()
     solver._calc_L0_less_fft_bta(g_greater, g_lesser, solver.electron_energies)
@@ -429,6 +442,10 @@ def _create_matrix(
     return DSDBCOO.from_sparray(coo, block_sizes, (1,), symmetry=symmetry)
 
 
+@pytest.mark.parametrize(
+    "kernel_terms",
+    [("exchange", "direct"), ("exchange",), ("direct",), ()],
+)
 @pytest.mark.parametrize("long_range", [False, True])
 @pytest.mark.parametrize("kernel_symmetry", [None, "hermitian"])
 def test_kernel(
@@ -437,11 +454,12 @@ def test_kernel(
     block_sizes: np.ndarray,
     kernel_symmetry: str | None,
     long_range: bool,
+    kernel_terms: tuple[str, ...],
 ):
     """Tests the kernel against a dense reference.
 
-    The bare interaction couples the diagonal pairs, and the screened
-    interaction is on the diagonal of the pair matrix:
+    The bare interaction (exchange) couples the diagonal pairs, and the
+    screened interaction (direct) is on the diagonal of the pair matrix:
 
     $$
     K_{(ij),(kl)} = 2 \\, V_{ik} \\, \\delta_{ij} \\delta_{kl}
@@ -449,6 +467,7 @@ def test_kernel(
     $$
 
     """
+    solver.config.exciton.kernel_terms = kernel_terms
     rng = np.random.default_rng(4)
     num_sites = mask.shape[0]
     v = mask * (rng.random(mask.shape) + 1j * rng.random(mask.shape) + 0.5)
@@ -468,8 +487,10 @@ def test_kernel(
     perm_row = get_host(solver.permuted_sparsity.row)
     perm_col = get_host(solver.permuted_sparsity.col)
     reference = np.zeros((solver.size, solver.size), dtype=complex)
-    reference[:num_sites, :num_sites] = solver.spin_deg * v
-    reference[np.diag_indices(solver.size)] -= w[perm_row, perm_col]
+    if "exchange" in kernel_terms:
+        reference[:num_sites, :num_sites] = solver.spin_deg * v
+    if "direct" in kernel_terms:
+        reference[np.diag_indices(solver.size)] -= w[perm_row, perm_col]
 
     assert np.allclose(get_host(solver.kernel_bta.toarray()), reference)
 
@@ -637,7 +658,6 @@ def test_rpa_limit(
         for ie in range(NUM_EXCITON_ENERGIES):
             x = np.linalg.inv(np.eye(num_sites) - polarization["r"][ie] @ v)
             reference = v @ x @ polarization[name][ie] @ x.conj().T @ v.conj().T
-            reference = 1j * reference.imag
             reference = mask * (reference - reference.conj().T) / 2
             assert np.abs(reference).max() > 0
             assert np.allclose(dense[ie], reference)
@@ -705,7 +725,7 @@ def test_full_kernel(
             pair = x @ dense[name][ie] @ x.conj().T
             p2 = np.zeros((num_sites, num_sites), dtype=complex)
             p2[np.ix_(reorder, reorder)] = pair[:num_sites, :num_sites]
-            reference = 1j * (solver.spin_deg * v @ p2 @ v.conj().T).imag
+            reference = solver.spin_deg * v @ p2 @ v.conj().T
             reference = mask * (reference - reference.conj().T) / 2
             assert np.abs(reference).max() > 0
             assert np.allclose(result[ie], reference)
@@ -767,3 +787,46 @@ def test_bta_structure(solver: ExcitonSolver):
         block_row = (pair_row[in_arrow] - solver.tipsize) // smaller
         block_col = (pair_col[in_arrow] - solver.tipsize) // smaller
         assert (np.abs(block_row - block_col) > 1).any()
+
+
+@pytest.mark.parametrize("num_blocks", [3, 5])
+def test_copy_boundary_blocks(num_blocks: int):
+    """Tests that the boundary blocks are the periodic continuation."""
+    size = 2
+    n = num_blocks * size
+    rng = np.random.default_rng(3)
+    a = rng.random((n, n)) + 1j * rng.random((n, n))
+    a = (a - a.conj().T) / 2
+    original = a.copy()
+    offsets = np.arange(num_blocks + 1) * size
+
+    _copy_boundary_blocks(a, offsets)
+
+    def block(m, i, j):
+        return m[i * size : (i + 1) * size, j * size : (j + 1) * size]
+
+    last = num_blocks - 1
+    for i in range(num_blocks):
+        for j in range(num_blocks):
+            if abs(i - j) >= last - 1:
+                continue
+            # The nearest interior block on the same block diagonal.
+            shift = 1 if 0 in (i, j) else -1 if last in (i, j) else 0
+            expected = block(original, i + shift, j + shift)
+            assert np.allclose(block(a, i, j), expected), (i, j)
+    # The corners are kept, and the blocks next to them have no interior
+    # block on their diagonal, so they are continued from each other.
+    assert np.allclose(block(a, 0, last), block(original, 0, last))
+    assert np.allclose(block(a, last, 0), block(original, last, 0))
+    assert np.allclose(block(a, last, 1), block(a, last - 1, 0))
+    assert np.allclose(block(a, 1, last), block(a, 0, last - 1))
+    # The skew-hermitian symmetry is kept.
+    assert np.allclose(a, -a.conj().T)
+
+
+def test_copy_boundary_blocks_needs_equal_blocks():
+    """Tests that unequal or too few blocks are refused."""
+    with pytest.raises(ValueError):
+        _copy_boundary_blocks(np.zeros((5, 5)), np.array([0, 2, 3, 5]))
+    with pytest.raises(ValueError):
+        _copy_boundary_blocks(np.zeros((4, 4)), np.array([0, 2, 4]))

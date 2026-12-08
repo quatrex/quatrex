@@ -119,18 +119,20 @@ $$
 \mathbf{V}_{ik} - \delta_{ik} \delta_{jl} \, \mathbf{W}_{ij}.
 $$
 
-- The first part is the bare Coulomb interaction $\mathbf{V}$ between
-  the densities of two diagonal pairs. It is the Hartree part of the
-  kernel, which is responsible for the screening. A pair of one spin
-  interacts with the pairs of both spins, hence the spin degeneracy
-  $n_s = 2$.
-- The second part is the attraction between the electron and the hole
-  of a pair by the screened interaction $\mathbf{W}$. It is diagonal in
-  the pair basis and does not couple the two spins. This part binds the
-  excitons.
+- The first part, the exchange term, is the bare Coulomb interaction
+  $\mathbf{V}$ between the densities of two diagonal pairs. It is
+  responsible for the screening. A pair of one spin interacts with the
+  pairs of both spins, hence the spin degeneracy $n_s = 2$.
+- The second part, the direct term, is the attraction between the
+  electron and the hole of a pair by the screened interaction
+  $\mathbf{W}$. It is diagonal in the pair basis and does not couple
+  the two spins. This part binds the excitons.
 
-With the first part alone, the diagonal pairs decouple from the others
-and the BSE reduces to the random phase approximation of GW.
+With the exchange term alone, the diagonal pairs decouple from the
+others and the BSE reduces to the random phase approximation of GW.
+The terms in the kernel are selected with
+[`kernel_terms`](../parameters/exciton.md#kernel_terms), which
+includes both by default.
 
 !!! note "Static screening"
     The kernel does not depend on the energy: The interaction between

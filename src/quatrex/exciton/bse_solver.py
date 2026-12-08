@@ -140,6 +140,38 @@ def _skew_hermitian_part(a: NDArray) -> NDArray:
     return (a - a.conj().T) / 2
 
 
+def _copy_boundary_blocks(a: NDArray, block_offsets: NDArray) -> None:
+    """Replaces the boundary blocks of a matrix by the inner ones.
+
+    The blocks of the first block row and column are set to the blocks
+    of the second, shifted by one block along the diagonal, and those of
+    the last block row and column to the ones of the second to last. The
+    blocks in the two off-diagonal corners are kept. The correction
+    keeps a matrix hermitian or skew-hermitian.
+
+    Parameters
+    ----------
+    a : NDArray
+        The dense matrix, modified in place.
+    block_offsets : NDArray
+        The offsets of the blocks, which must all have the same size.
+
+    """
+    sizes = np.diff(np.asarray(get_host(block_offsets)))
+    if sizes.size < 3 or np.any(sizes != sizes[0]):
+        raise ValueError(
+            "Copying the boundary blocks needs at least three blocks of the "
+            f"same size, got block sizes {sizes.tolist()}."
+        )
+    s = int(sizes[0])
+    # The first block row and column.
+    a[:s, :-s] = a[s : 2 * s, s:]
+    a[:-s, :s] = a[s:, s : 2 * s]
+    # The last block row and column.
+    a[-s:, s:] = a[-2 * s : -s, :-s]
+    a[s:, -s:] = a[:-s, -2 * s : -s]
+
+
 class ExcitonSolver(SubsystemSolver):
     """Solves the exciton dynamics.
 
@@ -547,7 +579,15 @@ class ExcitonSolver(SubsystemSolver):
                 local = xp.empty((num_local, w.rows.size), dtype=self.dtype)
                 for ie in range(num_local):
                     tmp = self.spin_deg * (v @ P2_w[:, :, ie] @ v.conj().T)
-                    tmp = _skew_hermitian_part(tmp.imag * 1j)
+                    # NOTE: The full skew-hermitian part. Its real part
+                    # is antisymmetric and only vanishes for a symmetric
+                    # Green's function, i.e. a real Hamiltonian.
+                    tmp = _skew_hermitian_part(tmp)
+                    if self.config.exciton.copy_boundary_blocks:
+                        # NOTE: Without open boundary conditions, the
+                        # polarization of the leads is missing near the
+                        # ends of the device.
+                        _copy_boundary_blocks(tmp, w.block_offsets)
                     local[ie] = tmp[w.rows, w.cols]
                 values.append(local)
 
@@ -761,21 +801,26 @@ class ExcitonSolver(SubsystemSolver):
             print(" Calculating BSE kernel in BTA ordering...", flush=True)
 
         W = screened_coulomb_matrix
+        kernel_terms = self.config.exciton.kernel_terms
 
         self.kernel_bta = sps.lil_array(
             (self.size, self.size),
             dtype=self.dtype,
         )
-        # The bare interaction couples all the diagonal pairs.
-        sites = np.arange(self.num_sites)
-        tip = self._pair_index(sites, sites)
-        self.kernel_bta[tip[:, None], tip[None, :]] = -self.spin_deg * get_host(
-            self._dense_bare_coulomb()
-        )
+        if "exchange" in kernel_terms:
+            # The bare interaction couples all the diagonal pairs.
+            sites = np.arange(self.num_sites)
+            tip = self._pair_index(sites, sites)
+            self.kernel_bta[tip[:, None], tip[None, :]] = -self.spin_deg * get_host(
+                self._dense_bare_coulomb()
+            )
 
-        rows = self._pair_index(*_full_elements(W))
-        cols = rows
-        self.kernel_bta[rows, cols] += get_host(_full_data(W)).reshape(-1, rows.size)[0]
+        if "direct" in kernel_terms:
+            # The screened attraction is diagonal in the pair basis.
+            rows = self._pair_index(*_full_elements(W))
+            self.kernel_bta[rows, rows] += get_host(_full_data(W)).reshape(
+                -1, rows.size
+            )[0]
 
         # NOTE: The kernel is real, K = spin_deg * V - W. With the
         # polarization P = spin_deg * L0 on the diagonal pairs,
@@ -913,17 +958,18 @@ class ExcitonSolver(SubsystemSolver):
             # Kramers-Kronig relation. The principal value integral
             # runs over all the energies, not only the exciton ones.
             difference = LG[G_nen - 1 :] + LG[G_nen - 1 :: -1].conj()
-            hermitian = (
-                1j
-                * energy_step
-                / (2 * np.pi)
-                * hilbert_transform(difference, G_energies)
-            )
             # NOTE: The retarded L0 is the sum of its hermitian and its
             # skew-hermitian part, as matrices in the pair basis. These
             # are not aligned to the complex axes.
-            retarded = hermitian + difference / 2
-            del difference, hermitian
+            retarded = difference / 2
+            if self.config.exciton.include_hermitian_part:
+                retarded += (
+                    1j
+                    * energy_step
+                    / (2 * np.pi)
+                    * hilbert_transform(difference, G_energies)
+                )
+            del difference
 
             if broadening is None:
                 self.L0_r_bta.data[..., batch] = retarded[

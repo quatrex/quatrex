@@ -1583,7 +1583,13 @@ class ExcitonConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    start_iteration: PositiveInt = 1
+    start_iteration: NonNegativeInt = 1
+    """The first SCBA iteration in which the BSE is solved.
+
+    In iteration 0, the BSE is solved with the non-interacting Green's
+    function and an unscreened kernel.
+
+    """
 
     energy_window_num: PositiveInt | None = None
     energy_window_step: PositiveInt | None = None
@@ -1602,6 +1608,55 @@ class ExcitonConfig(BaseModel):
     is in general not positive semi-definite, which leads to unphysical
     poles of the response. The screened interaction of the kernel still
     has the sparsity pattern of the Green's functions.
+
+    """
+
+    kernel_terms: tuple[Literal["exchange", "direct"], ...] = (
+        "exchange",
+        "direct",
+    )
+    """Which terms to include in the kernel of the BSE.
+
+    - `"exchange"`: The bare Coulomb interaction between the densities
+      of two diagonal pairs, times the spin degeneracy. It screens the
+      response.
+    - `"direct"`: The attraction between the electron and the hole of a
+      pair by the statically screened interaction. It binds the
+      excitons.
+
+    With `"exchange"` alone, the BSE reduces to the random phase
+    approximation of GW, and without any term the correlation function
+    is the non-interacting pair propagator.
+
+    """
+
+    include_hermitian_part: bool = True
+    """Whether the retarded pair propagator includes its hermitian part.
+
+    The hermitian part of $L^{0,R}$ follows from the Kramers-Kronig
+    relation, by a Hilbert transform of $L^{0,>} - L^{0,<}$. If
+    `False`, only the skew-hermitian part
+    $(L^{0,>} - L^{0,<}) / 2$ is kept. This is the same approximation
+    as GW without `"polarization"` in
+    `coulomb_screening.energy_renormalization_terms`, so that with
+    `kernel_terms = ("exchange",)` and the truncated Coulomb matrix
+    (`long_range_coulomb = False`), the BSE gives the screened
+    interaction of GW. Without the hermitian part, the direct term
+    cannot bind excitons below the gap.
+
+    """
+
+    copy_boundary_blocks: bool = False
+    """Whether to replace the boundary blocks of the screened interaction.
+
+    The BSE is solved without open boundary conditions, so the screened
+    interaction $W^{\lessgtr} = V \chi^{\lessgtr} V^\dagger$ misses the
+    polarization of the leads near the ends of the device. If `True`,
+    the blocks of the first block row and column are replaced by the
+    blocks of the second, shifted by one block along the diagonal, and
+    the same for the last ones. This is the periodic continuation of the
+    inner blocks, as the spill-over correction of GW assumes. All blocks
+    must have the same size.
 
     """
 

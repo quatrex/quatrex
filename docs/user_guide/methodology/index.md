@@ -20,6 +20,10 @@ framework and some of the key methods implemented in `quatrex`.
 - **[Non-Equilibrium Green's Function Formalism](negf.md)** — A
   description of the NEGF formalism for transport simulations including
   scattering and the implemented scattering self-energies.
+- **[Bethe-Salpeter Equation](bse.md)** — How the screened Coulomb
+  interaction and the optical absorption are computed with interacting
+  electron-hole pairs (excitons) instead of the polarization of
+  independent pairs.
 - **[Electrostatics](electrostatics.md)** — How to compute the
   electrostatic potential self-consistently with the NEGF formalism,
   including the Poisson equation and the connection between localized

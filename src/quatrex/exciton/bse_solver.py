@@ -14,7 +14,6 @@ from qttools.utils.gpu_utils import get_host
 from qttools.utils.mpi_utils import (
     distributed_load,
     get_local_slice,
-    get_section_sizes,
 )
 from quatrex.core.config import QuatrexConfig
 from quatrex.core.subsystem import SubsystemSolver
@@ -65,7 +64,7 @@ def _full_elements(matrix: DSDBSparse) -> tuple[np.ndarray, np.ndarray]:
     )
 
 
-def _full_data(matrix: DSDBSparse) -> NDArray:
+def _full_data(matrix: DSDBSparse, gather: bool = False) -> NDArray:
     """Returns the data of all the non-zero elements of a matrix.
 
     This matches the ordering of `_full_elements`. With symmetric
@@ -76,6 +75,10 @@ def _full_data(matrix: DSDBSparse) -> NDArray:
     ----------
     matrix : DSDBSparse
         The matrix.
+    gather : bool, optional
+        Whether to gather the elements of all the ranks. The matrix has
+        to be in nnz distribution for this, where a rank only has a
+        section of the elements.
 
     Returns
     -------
@@ -83,13 +86,36 @@ def _full_data(matrix: DSDBSparse) -> NDArray:
         The data of all the non-zero elements along the last axis.
 
     """
+    data = matrix.data
+    if gather and comm.stack.size > 1:
+        if matrix.distribution_state != "nnz":
+            raise ValueError("The elements can only be gathered in nnz distribution.")
+        data = comm.stack.all_gather_v(data, axis=-1)
     if matrix.symmetry is None:
-        return matrix.data
+        return data
     mirrored = xp.asarray(matrix.rows != matrix.cols)
     return xp.concatenate(
-        (matrix.data, symmetry_ops[matrix.symmetry](matrix.data[..., mirrored])),
+        (data, symmetry_ops[matrix.symmetry](data[..., mirrored])),
         axis=-1,
     )
+
+
+def _local_stack_indices(matrix: DSDBSparse) -> np.ndarray:
+    """Returns the global stack indices of the local stack of a matrix.
+
+    Parameters
+    ----------
+    matrix : DSDBSparse
+        The matrix.
+
+    Returns
+    -------
+    np.ndarray
+        The indices of the local energies among all the energies.
+
+    """
+    offsets = np.asarray(get_host(matrix.stack_section_offsets))
+    return np.arange(int(offsets[comm.stack.rank]), int(offsets[comm.stack.rank + 1]))
 
 
 def _skew_hermitian_part(a: NDArray) -> NDArray:
@@ -456,6 +482,11 @@ class ExcitonSolver(SubsystemSolver):
             The output matrices. The order is (lesser, greater,
             retarded).
         """
+        if comm.block.size > 1:
+            raise NotImplementedError(
+                "The exciton solver does not support a block-distributed device."
+            )
+
         # NOTE: The pair basis is made of all the non-zero elements of
         # the single-particle matrices, also the ones that are not
         # stored because of symmetric storage.
@@ -490,24 +521,38 @@ class ExcitonSolver(SubsystemSolver):
 
             w_lesser, w_greater = out
 
-            # NOTE: Only the exciton energies are filled in below. The
-            # data of the output matrices is not initialized when it is
-            # allocated, so the other energies have to be zeroed here.
-            w_lesser.data[:] = 0.0
-            w_greater.data[:] = 0.0
-
             if comm.rank == 0:
                 print(" Computing W...", flush=True)
 
-            for ie in range(self.exciton_energies.shape[0]):
+            # The local exciton energies.
+            num_local = P2_lesser.shape[-1]
+            values = []
+            for w, P2_w in ((w_lesser, P2_lesser), (w_greater, P2_greater)):
+                local = xp.empty((num_local, w.rows.size), dtype=self.dtype)
+                for ie in range(num_local):
+                    tmp = self.spin_deg * (v @ P2_w[:, :, ie] @ v.conj().T)
+                    tmp = _skew_hermitian_part(tmp.imag * 1j)
+                    local[ie] = tmp[w.rows, w.cols]
+                values.append(local)
 
-                tmp = self.spin_deg * (v @ P2_lesser[:, :, ie] @ v.conj().T)
-                tmp = _skew_hermitian_part(tmp.imag * 1j)
-                w_lesser.data[ie, :] = tmp[w_lesser.rows, w_lesser.cols]
+            # NOTE: The exciton energies are the first energies of the
+            # screened interaction, but the two are distributed
+            # differently over the ranks: A rank does in general not
+            # have the screened interaction at its exciton energies.
+            if comm.stack.size > 1:
+                values = [comm.stack.all_gather_v(local, axis=0) for local in values]
 
-                tmp = self.spin_deg * (v @ P2_greater[:, :, ie] @ v.conj().T)
-                tmp = _skew_hermitian_part(tmp.imag * 1j)
-                w_greater.data[ie, :] = tmp[w_greater.rows, w_greater.cols]
+            for w, value in zip((w_lesser, w_greater), values):
+                if w.distribution_state != "stack":
+                    w.dtranspose(discard=True)
+                energies = _local_stack_indices(w)
+                filled = energies < self.num_E
+                # NOTE: Only the exciton energies are filled in. The
+                # data of the output matrices is not initialized when
+                # it is allocated, so the other energies are zeroed.
+                data = xp.zeros_like(w.data)
+                data[: int(filled.sum())] = value[energies[filled]]
+                w.data = data
 
         # if comm.rank == 0:
         #     print("Writing output of BSE for debug...", flush=True)
@@ -566,16 +611,25 @@ class ExcitonSolver(SubsystemSolver):
             the bare interaction.
 
         """
-        # TODO: This sums over the local energies only, as the rest of
-        # the exciton solver it does not work on several ranks yet.
         energies = get_host(energies)
         weights = np.zeros(energies.size)
         weights[1:] = (energies[1] - energies[0]) / energies[1:]
-        weights = xp.asarray(weights)
 
+        # NOTE: A rank has a section of the energies, the integral is
+        # the sum over all the ranks.
+        for w in (w_lesser, w_greater):
+            if w.distribution_state != "stack":
+                raise ValueError(
+                    "The screened interaction has to be in stack distribution."
+                )
+        weights = xp.asarray(weights[_local_stack_indices(w_greater)])
         difference = _full_data(w_greater) - _full_data(w_lesser)
         integral = xp.tensordot(weights, difference, axes=(0, 0))
         del difference
+        if comm.stack.size > 1:
+            local_integral = xp.ascontiguousarray(integral)
+            integral = xp.empty_like(local_integral)
+            comm.stack.all_reduce(local_integral, integral)
 
         # The transposed elements.
         rows, cols = _full_elements(w_lesser)
@@ -718,7 +772,15 @@ class ExcitonSolver(SubsystemSolver):
             print("  Calculating L0 BTA...", flush=True)
         start_time = time.time()
 
-        G_nen = GG.shape[0]
+        # NOTE: In nnz distribution, a rank has all the energies of a
+        # section of the elements. L0 is computed for the local section
+        # of the pair matrix, which needs single-particle elements of
+        # other ranks. The single-particle matrices are much smaller
+        # than L0, so they are gathered as a whole.
+        gg = _full_data(GG, gather=True)
+        gl = _full_data(GL, gather=True)
+        G_nen = gg.shape[0]
+
         # NOTE: L0 is the pair propagator of one spin. The spin degeneracy
         # is in the kernel and in the screened interaction instead,
         # since the screened part of the kernel does not couple the
@@ -729,23 +791,24 @@ class ExcitonSolver(SubsystemSolver):
         )  # only works for equispaced energies
         broadening = self._broadening_weights(G_energies, step_E)
 
-        n = GG.shape[0] + GL.shape[0] - 1
+        n = 2 * G_nen - 1
 
-        GG_fft = xp.fft.fftn(_full_data(GG), (n,), axes=(0,))
-        GL_fft = xp.fft.fftn(_full_data(GL)[::-1], (n,), axes=(0,))
+        GG_fft = xp.fft.fftn(gg, (n,), axes=(0,))
+        GL_fft = xp.fft.fftn(gl[::-1], (n,), axes=(0,))
+        del gg, gl
 
-        batch_counts, _ = get_section_sizes(
-            self.nnz,
-            int(np.ceil(self.nnz / batch_size)),
-        )
+        # The local section of the elements of the pair matrix.
+        offsets = get_host(self.L0_greater_bta.nnz_section_offsets)
+        first = int(offsets[comm.stack.rank])
+        local_nnz = int(offsets[comm.stack.rank + 1]) - first
 
-        batch_displacements = np.cumsum(np.concatenate(([0], np.array(batch_counts))))
-
-        for start, end in zip(batch_displacements, batch_displacements[1:]):
+        for start in range(0, local_nnz, batch_size):
+            end = min(start + batch_size, local_nnz)
             batch = slice(start, end)
+            pairs = slice(first + start, first + end)
 
             L_t = xp.multiply(
-                GG_fft[:, self.ik_bta[batch]], GL_fft[:, self.Lj_bta[batch]]
+                GG_fft[:, self.ik_bta[pairs]], GL_fft[:, self.Lj_bta[pairs]]
             )
 
             LG = prefactor * xp.fft.ifftn(L_t, axes=(0,))

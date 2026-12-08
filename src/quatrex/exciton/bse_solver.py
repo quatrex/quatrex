@@ -11,10 +11,7 @@ from qttools.datastructures import DSDBSparse
 from qttools.datastructures.dsdbsparse import symmetry_ops
 from qttools.profiling import Profiler
 from qttools.utils.gpu_utils import get_host
-from qttools.utils.mpi_utils import (
-    distributed_load,
-    get_local_slice,
-)
+from qttools.utils.mpi_utils import distributed_load, get_local_slice
 from quatrex.core.config import QuatrexConfig
 from quatrex.core.subsystem import SubsystemSolver
 from quatrex.coulomb_screening.polarization import hilbert_transform
@@ -763,7 +760,6 @@ class ExcitonSolver(SubsystemSolver):
         if comm.rank == 0:
             print(" Calculating BSE kernel in BTA ordering...", flush=True)
 
-        V = self.coulomb_matrix
         W = screened_coulomb_matrix
 
         self.kernel_bta = sps.lil_array(

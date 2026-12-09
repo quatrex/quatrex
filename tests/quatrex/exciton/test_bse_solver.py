@@ -25,11 +25,7 @@ from qttools.comm import comm
 from qttools.datastructures import DSDBCOO, DSDBSparse
 from qttools.utils.gpu_utils import get_device, get_host
 from quatrex.exciton import ExcitonSolver
-from quatrex.exciton.bse_solver import (
-    _copy_boundary_blocks,
-    _full_data,
-    _full_elements,
-)
+from quatrex.exciton.bse_solver import _copy_boundary_blocks, _full_data, _full_elements
 
 NUM_ELECTRON_ENERGIES = 7
 NUM_EXCITON_ENERGIES = 3

@@ -255,7 +255,7 @@ def test_solve(
             pair = x @ L0[name][energy] @ x.conj().T
             p2 = np.zeros((num_sites, num_sites), dtype=complex)
             p2[np.ix_(reorder, reorder)] = pair[:num_sites, :num_sites]
-            reference = 1j * (solver.spin_deg * v @ p2 @ v.conj().T).imag
+            reference = solver.spin_deg * v @ p2 @ v.conj().T
             reference = mask * (reference - reference.conj().T) / 2
             assert np.abs(reference).max() > 0
             assert np.allclose(result[ie], reference)

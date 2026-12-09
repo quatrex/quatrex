@@ -19,6 +19,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 import scipy.sparse as sps
+from mpi4py.MPI import COMM_WORLD as global_comm
 
 from qttools import sparse, xp
 from qttools.comm import comm
@@ -30,6 +31,12 @@ from quatrex.exciton.bse_solver import _copy_boundary_blocks, _full_data, _full_
 NUM_ELECTRON_ENERGIES = 7
 NUM_EXCITON_ENERGIES = 3
 ENERGY_STEP = 0.1
+
+# NOTE: The dense references assume that one rank holds the whole energy
+# stack. The distributed solver is tested in `test_bse_solver_dist.py`.
+pytestmark = pytest.mark.skipif(
+    global_comm.size > 1, reason="Serial test, see test_bse_solver_dist.py."
+)
 
 
 @pytest.fixture(autouse=True, scope="module")

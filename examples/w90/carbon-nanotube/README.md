@@ -697,11 +697,11 @@ coulomb_matrix = get_composed_coulomb_matrix(
 )
 
 # Save unit cell data
-Path("inputs-unit-cell").mkdir(exist_ok=True)
-ase.io.write("inputs-unit-cell/structure.xyz", wannier_centers)
+Path("inputs").mkdir(exist_ok=True)
+ase.io.write("inputs/structure.xyz", wannier_centers)
 ase.io.write("atoms_and_centers.xyz", (atoms, wannier_centers))
-save_blocks_dict("inputs-unit-cell/hamiltonian.h5", hamiltonian)
-save_blocks_dict("inputs-unit-cell/coulomb_matrix.h5", coulomb_matrix)
+save_blocks_dict("inputs/hamiltonian.h5", hamiltonian)
+save_blocks_dict("inputs/coulomb_matrix.h5", coulomb_matrix)
 ```
 
 </details>
@@ -814,7 +814,7 @@ potential = get_potential(
     boundary_potentials=boundary_potentials,
 )
 
-np.save("inputs-unit-cell/potential.npy", potential)
+np.save("inputs/potential.npy", potential)
 ```
 
 </details>

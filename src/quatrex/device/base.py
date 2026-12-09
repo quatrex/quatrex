@@ -198,6 +198,7 @@ class BaseDevice:
 
         """
 
+        assert config.input_dir is not None
         structure_file = config.input_dir / "structure.xyz"
         if not structure_file.exists():
             raise FileNotFoundError(f"Structure file {structure_file} not found.")
@@ -208,10 +209,14 @@ class BaseDevice:
         lattice_vectors = xp.asarray(lattice_vectors)
         atom_coordinates = xp.asarray(atom_coordinates)
 
-        transport_ind = "abc".index(config.device.transport_direction)
+        transport_direction = config.device.transport_direction
+        transport_ind = (
+            None if transport_direction is None else "abc".index(transport_direction)
+        )
 
         atom_cell_offsets = None
         if config.device.construct_from_unit_cell:
+            assert transport_ind is not None
             atom_coordinates, atom_cell_offsets = (
                 BaseDevice._wrap_structure_to_unit_cell(
                     atom_coordinates, lattice_vectors, transport_ind
@@ -229,6 +234,8 @@ class BaseDevice:
         )
 
         if config.device.construct_from_unit_cell:
+            assert config.device.neighbor_cell_cutoff is not None
+            assert transport_ind is not None
             orbital_coordinates = create_coordinate_grid(
                 orbital_coordinates,
                 config.device.num_transport_cells

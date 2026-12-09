@@ -8,7 +8,6 @@ from dataclasses import dataclass, field
 import numpy as np
 from mpi4py import MPI
 from mpi4py.MPI import COMM_WORLD as global_comm
-from scipy import sparse as sps
 
 from qttools import NDArray, xp
 from qttools.comm import comm, distributed_max
@@ -724,6 +723,16 @@ class SCBA(TransportSolver):
                     outputs[f"{name}_{iteration}.npy"] = data
                     outputs["exciton_energies.npy"] = self.exciton_energies
 
+            # NOTE: The static interaction is computed in every
+            # iteration and used in the kernel of the next one.
+            static = self.static_screened_coulomb
+            if self.config.outputs.exciton_static_screening and static is not None:
+                outputs[f"exciton_w_static_{iteration}.npy"] = static.data
+                outputs["exciton_w_static_elements.npy"] = xp.stack(
+                    (xp.asarray(static.rows), xp.asarray(static.cols))
+                )
+                outputs["exciton_v_bare.npy"] = self.exciton_solver.coulomb_matrix.data
+
         if self.config.outputs.self_energy_density:
             outputs.update(
                 {
@@ -739,32 +748,6 @@ class SCBA(TransportSolver):
 
         for filename, data in outputs.items():
             xp.save(self.config.output_dir / filename, data)
-
-    def _save_checkpoint(self) -> None:
-        """Saves the Green's function to disk."""
-        if not os.path.exists(self.config.output_dir):
-            os.mkdir(self.config.output_dir)
-
-        xp.save(
-            self.config.output_dir / "g_lesser.npy",
-            self.data.g_lesser.data,
-        )
-        xp.save(
-            self.config.output_dir / "g_greater.npy",
-            self.data.g_greater.data,
-        )
-        xp.save(
-            self.config.output_dir / "g_retarded.npy",
-            self.data.g_retarded.data,
-        )
-        xp.save(
-            self.config.output_dir / "coulomb.npy",
-            self.coulomb_screening_solver.coulomb_matrix.data,
-        )
-        sps.save_npz(
-            self.config.output_dir / "sparsity.npz",
-            self.device.sparsity_pattern,
-        )
 
     def _compute_excess_charge_densities(self):
         """Computes the charge density from the local density of states.
@@ -870,8 +853,6 @@ class SCBA(TransportSolver):
                     out=(self.data.g_lesser, self.data.g_greater, self.data.g_retarded),
                 )
                 self._compute_electron_observables()
-
-                self._save_checkpoint()
 
                 self.data.g_retarded.free_data()
 

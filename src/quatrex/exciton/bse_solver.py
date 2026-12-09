@@ -224,7 +224,6 @@ class ExcitonSolver(SubsystemSolver):
                 "=========================================================", flush=True
             )
             print(" Initializing BSE solver...", flush=True)
-            print(" System info ", flush=True)
         self.electron_energies = electron_energies
         self.exciton_energies = energies
         # The sparsity pattern of the single-particle GF.
@@ -232,7 +231,9 @@ class ExcitonSolver(SubsystemSolver):
         self.num_sites = num_sites
         self.sparsity = sparsity_pattern.tocoo()
         if comm.rank == 0:
-            print(f"  1-particle matrix NNZ ={self.sparsity.nnz}", flush=True)
+            print(
+                f" System info: 1-particle matrix NNZ ={self.sparsity.nnz}", flush=True
+            )
         self._load_coulomb_matrix()
 
     def _calc_pair_basis(self, rows: NDArray, cols: NDArray):
@@ -263,7 +264,7 @@ class ExcitonSolver(SubsystemSolver):
             print("  1-particle DoF (N) =", self.num_sites, flush=True)
             print("  2-particle DoF (N^2) =", self.num_sites**2, flush=True)
             print(
-                " Computing 2-particle matrix sparsity pattern...",
+                "  Computing 2-particle matrix sparsity pattern...",
                 flush=True,
             )
 
@@ -313,7 +314,7 @@ class ExcitonSolver(SubsystemSolver):
         self.tipsize = self.num_sites
 
         if comm.rank == 0:
-            print(" Determine BTA block sizes...", flush=True)
+            print("  Determine BTA block sizes...", flush=True)
         first, last = row_extents(
             pair_row, pair_col, num_pairs - self.tipsize, self.tipsize
         )
@@ -342,7 +343,7 @@ class ExcitonSolver(SubsystemSolver):
         )
 
         if comm.rank == 0:
-            print(" Computing cross product indices BTA...", flush=True)
+            print("  Computing cross product indices BTA...", flush=True)
         # NOTE: Both index arrays follow the ordering of the data of the
         # pair matrices, which is sorted by blocks and not the ordering
         # of the pair sparsity pattern. The factors are read from the
@@ -798,7 +799,7 @@ class ExcitonSolver(SubsystemSolver):
 
     def _calc_kernel_bta(self, screened_coulomb_matrix):
         if comm.rank == 0:
-            print(" Calculating BSE kernel in BTA ordering...", flush=True)
+            print("  Calculating BSE kernel in BTA ordering...", flush=True)
 
         W = screened_coulomb_matrix
         kernel_terms = self.config.exciton.kernel_terms
@@ -1084,14 +1085,7 @@ class ExcitonSolver(SubsystemSolver):
             (self.tipsize, self.tipsize, local_nen), dtype=self.L0_greater_bta.dtype
         )
 
-        # P3 = xp.zeros(
-        #     (self.tipsize, self.blocksize * self.arrow_num_blocks, local_nen),
-        #     dtype=self.L0_r_bta.dtype,
-        # )
-
         for ie in range(local_nen):
-
-            print(" rank=", comm.rank, "ie=", ie + 1, "/", local_nen, flush=True)
 
             # build system matrix: A = I - L0 @ K
             # Note: SerinV takes BTA pointing down, so the block ordering should be reversed and
@@ -1290,54 +1284,6 @@ class ExcitonSolver(SubsystemSolver):
             reorder = self.permuted_sparsity.row[: self.tipsize]
             P2_greater[reorder[:, None], reorder, ie] = tmp[:, :]
 
-            # extract Gamma from upper-arrow block of L = A^{-1} @ L0, and Gamma_ijk := L_iijk
-            # L_01 = A_00 @ L0_01 + A_01 @ L0_11
-
-            # tmp2 = xp.zeros(
-            #     (self.tipsize, self.blocksize, self.num_blocks), dtype=xp.complex128
-            # )
-            # for k in range(self.num_blocks):
-            #     tmp2[:, :, k] += (
-            #         xp.transpose(xp.flip(X_arrow_tip_block_serinv))
-            #         @ self.L0mat.stack[ie].blocks[0, k + 1]
-            #     )
-            #     tmp2[:, :, k] += (
-            #         xp.transpose(xp.flip(X_arrow_right_blocks_serinv[-k - 1, :, :]))
-            #         @ self.L0mat.stack[ie].blocks[k + 1, k + 1]
-            #     )
-            #     if k > 0:
-            #         tmp2[:, :, k] += (
-            #             xp.transpose(
-            #                 xp.flip(X_arrow_right_blocks_serinv[-(k - 1) - 1, :, :])
-            #             )
-            #             @ self.L0mat.stack[ie].blocks[k, k + 1]
-            #         )
-            #     if k < self.num_blocks - 1:
-            #         tmp2[:, :, k] += (
-            #             xp.transpose(
-            #                 xp.flip(X_arrow_right_blocks_serinv[-(k + 1) - 1, :, :])
-            #             )
-            #             @ self.L0mat.stack[ie].blocks[k + 2, k + 1]
-            #         )
-
-            # i = self.table[0, :self.tipsize]
-            # j = self.table[0, self.tipsize:self.size]
-            # k = self.table[1, self.tipsize:self.size]
-            # P3[:, :, ie] = tmp2.reshape(
-            #     (tmp2.shape[0], tmp2.shape[1] * tmp2.shape[2])
-            # )
-
-            # for row in range(self.tipsize):
-            #     i = self.table[0, row]
-            #     for ib in range(self.num_blocks):
-            #         for ic in range(self.blocksize):
-            #             col = ib * self.blocksize + ic + self.tipsize
-
-            #             if col < self.size:
-            #                 j = self.table[0, col]
-            #                 k = self.table[1, col]
-
-            #             P3[self.table[0, :], j, k, ie] = tmp2[:, ic, ib]
         finish_time = time.time()
         print(
             " rank ",

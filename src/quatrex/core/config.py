@@ -1800,6 +1800,17 @@ class OutputConfig(BaseModel):
 
     """
 
+    exciton_static_screening: bool = False
+    """Whether to save the static screening of the exciton solver.
+
+    This will output, for every iteration, the statically screened
+    Coulomb interaction used in the BSE kernel
+    (`exciton_w_static_*.npy`), the row and column indices of its
+    elements (`exciton_w_static_elements.npy`) and the bare Coulomb
+    interaction of the exciton solver (`exciton_v_bare.npy`).
+
+    """
+
     coulomb_screening_density: bool = False
     """Whether to save the Coulomb screening density.
 

@@ -232,8 +232,9 @@ class SCBAConfig(BaseModel):
     convergence_tol: PositiveFloat = 1e-5
     """The convergence tolerance for the SCBA iterations.
 
-    !!! warning
-        This parameter currently has no effect.
+    The iterations stop once both the largest self-energy update and the
+    relative difference between the contact currents are below this
+    tolerance.
 
     """
 
@@ -1448,8 +1449,9 @@ class PhotonConfig(BaseModel):
     """Parameters for photons and electron-photon interactions.
 
     !!! warning
-        The photon solver is not implemented yet. The parameters in this
-        section are not used and may be subject to change in the future.
+        The photon solver is not implemented yet. Only the
+        `"pseudo-scattering"` model is available. It does not use the
+        solver, OBC, and Lyapunov parameters in this section.
 
     """
 
@@ -1460,6 +1462,38 @@ class PhotonConfig(BaseModel):
     solver: SolverConfig = SolverConfig()
     obc: OBCConfig = OBCConfig()
     lyapunov: LyapunovConfig = LyapunovConfig()
+
+    model: Literal["pseudo-scattering", "negf"] = "pseudo-scattering"
+    """Which model to use for the electron-photon interaction.
+
+    The `"negf"` model is not implemented yet.
+
+    """
+
+    photon_energy: NonNegativeFloat | None = None
+    """The energy of the monochromatic light in eV."""
+
+    polarization: list | None = None
+    """The polarization vector of the light. It is normalized internally."""
+
+    interaction_matrix_file: str | None = None
+    """The file containing the electron-photon interaction matrix.
+
+    !!! warning
+        This parameter currently has no effect.
+
+    """
+
+    monochromatic_injection: bool = False
+    """Whether the light is monochromatic.
+
+    !!! warning
+        This parameter currently has no effect.
+
+    """
+
+    light_intensity: NonNegativeFloat = 0.0
+    """The intensity of the light in W/m^2."""
 
 
 class PhononConfig(BaseModel):

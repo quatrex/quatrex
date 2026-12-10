@@ -67,6 +67,7 @@ class DCSX:
         "add_",
         "_data",
         "get_tile",
+        "is_allocated",
     ]
 
     def __init__(

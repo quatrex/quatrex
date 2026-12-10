@@ -24,7 +24,7 @@ block_size = 32
     temperature = 20
 
 [scba] # ===============================================================
-max_iterations = 10
+max_iterations = 3
 mixing_factor = 0.5
 
 photon = true
@@ -37,13 +37,13 @@ device_currents = true
 electron_density = true
 hole_density = true
 
-self_energy_density = true
+self_energy_density = false
 
 [electron] # ===========================================================
 # Energy grid.
 energy_window_min = -5
 energy_window_max = -3
-energy_window_num = 200
+energy_window_num = 100
 
 solver.algorithm = "rgf"
 solver.max_batch_size = 1000
@@ -61,4 +61,4 @@ model = "pseudo-scattering"
 photon_energy = 0.550              # eV
 polarization = [1.0, 0.0, 0.0]
 light_intensity = 1e8              # W/m^2
-interaction_cutoff = 50            # Å
+interaction_cutoff = 10            # Å

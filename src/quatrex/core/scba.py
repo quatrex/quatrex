@@ -118,7 +118,7 @@ class SCBAData:
 
         # TODO: The interactions with photons are not yet
         # implemented.
-        if config.scba.photon:
+        if config.scba.photon and config.photon.model == "negf":
             raise NotImplementedError
 
         # Allocate the data for the Green's functions and self-energies.
@@ -286,11 +286,19 @@ class SCBA(TransportSolver):
 
         # ----- Photons ------------------------------------------------
         if self.config.scba.photon:
-            energies_path = self.config.input_dir / "photon_energies.npy"
-            self.photon_energies = distributed_load(energies_path)
-            self.pi_photon = PiPhoton(...)
-            self.photon_solver = PhotonSolver(self.config, self.photon_energies)
-            self.sigma_photon = SigmaPhoton(...)
+            if self.config.photon.model == "negf":
+                energies_path = self.config.input_dir / "photon_energies.npy"
+                self.photon_energies = distributed_load(energies_path)
+                self.pi_photon = PiPhoton(...)
+                self.photon_solver = PhotonSolver(self.config, self.photon_energies)
+                self.sigma_photon = SigmaPhoton(...)
+
+            elif self.config.photon.model == "pseudo-scattering":
+                self.sigma_photon = SigmaPhoton(
+                    self.config,
+                    self.device,
+                    electron_energies=self.electron_energies,
+                )
 
         # ----- Phonons ------------------------------------------------
         if self.config.scba.phonon:
@@ -403,7 +411,9 @@ class SCBA(TransportSolver):
         right_current = xp.sum(i_right) * dE
         avg_current = (left_current + right_current) / 2
         current_diff = xp.abs(left_current - right_current)
-        rel_current_diff = current_diff / xp.abs(avg_current)
+        # Avoid division by zero if no current flows.
+        epsilon = 1e-16
+        rel_current_diff = current_diff / max(xp.abs(avg_current), epsilon)
 
         current_conservation = self.observables.current_conservation
 
@@ -431,6 +441,16 @@ class SCBA(TransportSolver):
                 flush=True,
             )
 
+        max_diff = max(
+            max_diff_sigma_lesser,
+            max_diff_sigma_greater,
+            max_diff_sigma_retarded_hermitian,
+        )
+        if (
+            rel_current_diff < self.config.scba.convergence_tol
+            and max_diff < self.config.scba.convergence_tol
+        ):
+            return True
         return False  # TODO: :-)
 
     @profiler.profile(label="SCBA: Phonon interactions", level="default", comm=comm)
@@ -449,7 +469,19 @@ class SCBA(TransportSolver):
     @profiler.profile(label="SCBA: Photon interactions", level="default", comm=comm)
     def _compute_photon_interaction(self):
         """Computes the photon interaction."""
-        raise NotImplementedError
+        if self.config.photon.model == "negf":
+            raise NotImplementedError
+
+        elif self.config.photon.model == "pseudo-scattering":
+            self.sigma_photon.compute(
+                self.data.g_lesser,
+                self.data.g_greater,
+                out=(
+                    self.data.sigma_lesser,
+                    self.data.sigma_greater,
+                    self.data.sigma_retarded_hermitian,
+                ),
+            )
 
     @profiler.profile(label="SCBA: Electron interactions", level="default", comm=comm)
     def _compute_coulomb_screening_interaction(self):
@@ -794,14 +826,22 @@ class SCBA(TransportSolver):
                     label="SCBA: stack->nnz transpose back", level="default", comm=comm
                 ):
                     for m in (self.data.g_lesser, self.data.g_greater):
-                        m.dtranspose(discard=True)  # These can be safely discarded.
+                        (
+                            m.dtranspose(discard=True)
+                            if m.distribution_state != "stack"
+                            else None
+                        )  # These can be safely discarded.
                         assert m.distribution_state == "stack"
                     for m in (
                         self.data.sigma_lesser,
                         self.data.sigma_greater,
                         self.data.sigma_retarded_hermitian,
                     ):
-                        m.dtranspose(discard=False)  # This must not be discarded.
+                        (
+                            m.dtranspose(discard=False)
+                            if m.distribution_state != "stack"
+                            else None
+                        )  # This must not be discarded.
                         assert m.distribution_state == "stack"
 
             # Symmetrize the self-energy.

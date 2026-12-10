@@ -1,0 +1,64 @@
+simulation_dir = "."
+input_dir = "../inputs"
+
+formalism = "negf"
+
+[device]
+transport_direction = "a"
+block_size = 32
+
+    [[device.contacts]]
+    name = "source"
+    origin = [0.1551, 0.0, 0.0]
+    lattice_vectors = [[4.27615261, 0, 0], [0, 50, 0], [0, 0, 50]]
+    transport_direction = "a"
+    fermi_level = -3.9
+    temperature = 20
+
+    [[device.contacts]]
+    name = "drain"
+    origin = [102.694, 0.0, 0.0]
+    lattice_vectors = [[-4.27615261, 0, 0], [0, 50, 0], [0, 0, 50]]
+    transport_direction = "a"
+    fermi_level = -3.901
+    temperature = 20
+
+[scba] # ===============================================================
+max_iterations = 10
+mixing_factor = 0.5
+
+photon = true
+
+symmetric = true
+
+[outputs] # Select which outputs to write.
+electron_ldos = true
+device_currents = true
+electron_density = true
+hole_density = true
+
+self_energy_density = true
+
+[electron] # ===========================================================
+# Energy grid.
+energy_window_min = -5
+energy_window_max = -3
+energy_window_num = 200
+
+solver.algorithm = "rgf"
+solver.max_batch_size = 1000
+
+obc.algorithm = "spectral"
+obc.nevp_solver = "full"
+
+obc.max_decay = 15
+obc.min_decay = 1e-3
+
+obc.memoizer.mode = "off"
+
+[photon]
+model = "pseudo-scattering"
+photon_energy = 0.550              # eV
+polarization = [1.0, 0.0, 0.0]
+light_intensity = 1e8              # W/m^2
+interaction_cutoff = 50            # Å

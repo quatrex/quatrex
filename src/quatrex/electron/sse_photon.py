@@ -2,14 +2,8 @@
 
 """Includes the scattering self-energy from the electron-photon interaction."""
 
-from scipy.constants import (
-    angstrom,
-    electron_mass,
-    elementary_charge,
-    epsilon_0,
-    hbar,
-    speed_of_light,
-)
+import numpy as np
+from scipy.constants import angstrom, epsilon_0, speed_of_light
 
 from qttools import NDArray, xp
 from qttools.comm import comm
@@ -22,6 +16,7 @@ from quatrex.contact.scba import SCBAContact, get_inverse_order, order_block
 from quatrex.core.config import QuatrexConfig
 from quatrex.core.sse import ScatteringSelfEnergy
 from quatrex.device import SCBADevice
+from quatrex.device.inputs import _assemble_kpoint, load_matrices
 
 profiler = Profiler()
 
@@ -67,20 +62,18 @@ class SigmaPhoton(ScatteringSelfEnergy):
             )
             self.downshift = self.upshift
 
-            if any(k > 1 for k in config.device.kpoint_grid):
-                raise NotImplementedError(
-                    "The electron-photon interaction does not support k-points."
-                )
-
             polarization = xp.array(config.photon.polarization, dtype=float)
-            intensity = config.photon.light_intensity
-
             polarization = polarization / xp.linalg.norm(polarization)
             self.interaction_matrix = self.compute_interaction_matrix(
                 polarization,
                 device.hamiltonians,
                 device.orbital_coordinates,
-                intensity,
+            )
+            self._add_periodic_image_shifts(config, polarization)
+            self.prefactor = (
+                config.photon.light_intensity
+                * angstrom**2
+                / (2 * epsilon_0 * speed_of_light * self.photon_energy**2)
             )
 
             return
@@ -92,9 +85,18 @@ class SigmaPhoton(ScatteringSelfEnergy):
         polarization: NDArray,
         hamiltonian: DSDBSparse,
         orbital_positions: NDArray,
-        intensity: float,
     ) -> DSDBSparse:
         """Computes the electron-photon interaction matrix.
+
+        This is the commutator i * [r, H] along the polarization, in
+        eV * Angstrom. It does not contain the light intensity.
+
+        Note
+        ----
+        The photon carries no momentum, so the interaction matrix is
+        diagonal in k. The distances here are those between orbitals in
+        the same transverse cell. The lattice vectors to the periodic
+        images are added in `_add_periodic_image_shifts`.
 
         Parameters
         ----------
@@ -104,8 +106,6 @@ class SigmaPhoton(ScatteringSelfEnergy):
             The device Hamiltonian.
         orbital_positions : NDArray
             The orbital coordinates in Angstrom.
-        intensity : float
-            The light intensity in W/m^2.
 
         Returns
         -------
@@ -114,22 +114,55 @@ class SigmaPhoton(ScatteringSelfEnergy):
             the Hamiltonian.
 
         """
-        prefactor = (
-            angstrom
-            * 1j
-            * (hbar * elementary_charge / electron_mass)
-            / (2.0e0 * epsilon_0 * speed_of_light)
-        )
-        prefactor *= intensity / elementary_charge / self.photon_energy**2
         interaction_matrix = self.dsdbsparse_type.empty_like(hamiltonian)
         if hamiltonian.symmetry is not None:
-            interaction_matrix.symmetry = "skew-hermitian"
+            interaction_matrix.symmetry = "hermitian"
         interaction_matrix.allocate_data()
 
         rows, cols = hamiltonian.spy()
         distances = (orbital_positions[rows] - orbital_positions[cols]) @ polarization
-        interaction_matrix.data = prefactor * distances * hamiltonian.data
+        interaction_matrix.data = 1j * distances * hamiltonian.data
         return interaction_matrix
+
+    def _add_periodic_image_shifts(
+        self, config: QuatrexConfig, polarization: NDArray
+    ) -> None:
+        """Adds the distances to the transverse periodic images.
+
+        The Hamiltonian at a k-point is the sum of exp(i k R) H(R) over
+        the transverse lattice vectors R, and the distance of the
+        hopping H_ij(R) is r_i - r_j - R. This adds the part from R, i.e.
+        the sum of -i * R * exp(i k R) H(R) along the polarization. It
+        vanishes if the polarization is perpendicular to all R.
+
+        Parameters
+        ----------
+        config : QuatrexConfig
+            The configuration object.
+        polarization : NDArray
+            The normalized polarization vector of the light.
+
+        """
+        shifts = xp.asarray(self.device.lattice_vectors) @ polarization
+        shifts["abc".index(config.device.transport_direction)] = 0.0
+        if not xp.any(shifts):
+            return
+
+        matrix_dict = {
+            cell: -1j * float(xp.asarray(cell) @ shifts) * matrix
+            for cell, matrix in load_matrices(config, "hamiltonian").items()
+            if any(cell)
+        }
+        if not matrix_dict:
+            return
+
+        _assemble_kpoint(
+            out_matrix=self.interaction_matrix,
+            matrix_dict=matrix_dict,
+            kpoint_grid=np.array(config.device.kpoint_grid),
+            kpoint_shift=np.array(config.device.kpoint_shift),
+            kshift=0,
+        )
 
     def _contact_spillover_sandwich(
         self, g_: DSDBSparse, sigma_: DSDBSparse, contact: SCBAContact
@@ -252,7 +285,7 @@ class SigmaPhoton(ScatteringSelfEnergy):
         # a block-reordering in the DSDBSparse object.
         self.interaction_matrix.block_sizes = g_lesser.block_sizes
 
-        # locally compute the sigma^<> = M G^<> M for local energies
+        # locally compute sigma^<> = prefactor * M G^<> M for local energies
 
         bd_sandwich(
             self.interaction_matrix,
@@ -262,7 +295,8 @@ class SigmaPhoton(ScatteringSelfEnergy):
             end_block=end_block,
         )
         self._apply_spillover_sandwich(g_lesser, lesser)
-        # M@G^<@M
+        lesser.data *= self.prefactor
+        # prefactor * M@G^<@M
 
         bd_sandwich(
             self.interaction_matrix,
@@ -272,7 +306,8 @@ class SigmaPhoton(ScatteringSelfEnergy):
             end_block=end_block,
         )
         self._apply_spillover_sandwich(g_greater, greater)
-        # M@G^>@M
+        greater.data *= self.prefactor
+        # prefactor * M@G^>@M
 
         # The energy shifts need the nnz distribution. The Green's functions
         # are transposed back, as other interactions expect them in nnz

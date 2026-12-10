@@ -60,5 +60,5 @@ obc.memoizer.mode = "off"
 model = "pseudo-scattering"
 photon_energy = 0.550              # eV
 polarization = [1.0, 0.0, 0.0]
-light_intensity = 1e8              # W/m^2
-interaction_cutoff = 10            # Å
+light_intensity = 1e10              # W/m^2
+interaction_cutoff = 10.0            # Å

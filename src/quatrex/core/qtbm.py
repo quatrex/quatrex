@@ -5,7 +5,6 @@
 import os
 import warnings
 from dataclasses import dataclass, field
-from typing import Any
 
 import numpy as np
 import scipy.sparse as sps
@@ -142,8 +141,8 @@ class QTBM(TransportSolver):
                 )
 
         bare_system_matrix_view = "upper"
-        # Check if we can use real arithmetic for the system matrix
-        # and solvers (only possible for reduced method with real
+        # Check if we can use real arithmetic for the system matrix and
+        # solvers (only possible for reduced method with real
         # Hamiltonian and no k-point shift)
         if (
             not self.device.are_matrices_complex
@@ -161,34 +160,64 @@ class QTBM(TransportSolver):
                         "Using real arithmetic for the solver.",
                         flush=True,
                     )
-            bare_system_matrix_type = "real_symmetric_indefinite"
+            bare_system_matrix_dtype = xp.float64
+            bare_system_matrix_property = "symmetric_indefinite"
 
         else:
-            bare_system_matrix_type = "complex_hermitian_indefinite"
+            bare_system_matrix_dtype = xp.complex128
+            bare_system_matrix_property = "hermitian_indefinite"
 
+        solver_name = self.config.electron.solver.direct_solver
         if self.low_rank_obc:
+            system_matrix_dtype = bare_system_matrix_dtype
+            system_matrix_property = bare_system_matrix_property
             system_matrix_view = bare_system_matrix_view
-            system_matrix_type = bare_system_matrix_type
+
+            solver_cls = wave_function_solver.resolve_solver_class(
+                solver_name, comm=comm.block
+            )
+            if "upper" not in solver_cls.valid_views:
+                if comm.rank == 0:
+                    print(
+                        f"Solver '{solver_cls.__name__}' does not support "
+                        "'upper' view; falling back to full-matrix LU solve "
+                        "for low-rank OBC.",
+                        flush=True,
+                    )
+                system_matrix_view = "full"
+                system_matrix_property = "general"
         else:
+            system_matrix_dtype = xp.complex128
+            system_matrix_property = "general"
             system_matrix_view = "full"
-            system_matrix_type = "complex_nonsymmetric"
 
-        self.system_matrix_is_real = "real" in system_matrix_type
+        self.system_matrix_is_real = system_matrix_dtype == xp.float64
 
-        self._solver, self._solver_runtime_config = self._configure_solver(
-            self.config.electron.solver.direct_solver,
-            matrix_type=system_matrix_type,
+        local_rows = (
+            int(self.device.row_offsets[comm.block.rank]),
+            int(self.device.row_offsets[comm.block.rank + 1]),
+        )
+        solver_options = (
+            {"petsc_options": self.config.electron.solver.petsc_options}
+            if self.config.electron.solver.petsc_options is not None
+            else None
+        )
+        self._solver = wave_function_solver.configure_solver(
+            solver_name=solver_name,
+            matrix_dtype=system_matrix_dtype,
+            matrix_property=system_matrix_property,
             matrix_view=system_matrix_view,
-            row_offsets=self.device.row_offsets,
-            petsc_options=self.config.electron.solver.petsc_options,
+            comm=comm.block,
+            local_rows=local_rows,
+            solver_options=solver_options,
         )
 
         self._allocate_bare_system_matrix(
-            np.float64 if "real" in bare_system_matrix_type else np.complex128
+            np.float64 if bare_system_matrix_dtype == xp.float64 else np.complex128
         )
         if not self.low_rank_obc:
             self._allocate_system_matrix(
-                np.float64 if "real" in system_matrix_type else np.complex128
+                np.float64 if self.system_matrix_is_real else np.complex128
             )
 
         if self.config.outputs.bond_currents:
@@ -199,86 +228,6 @@ class QTBM(TransportSolver):
 
         free_mempool()
 
-    @staticmethod
-    def _configure_solver(
-        solver_name: str,
-        matrix_type: str,
-        matrix_view: str,
-        row_offsets: NDArray,
-        petsc_options: dict[str, Any] | None = None,
-    ) -> tuple[wave_function_solver.WFSolver, dict]:
-        """Configures the wavefunction solver based on the config.
-
-        Parameters
-        ----------
-        solver_name : str
-            The name of the solver to use for solving the linear system.
-        matrix_type : str
-            The type of the system matrix, describing properties like
-            symmetry and definiteness.
-        matrix_view : str
-            The view of the system matrix sparsity, indicating which
-            part of the matrix to use for symmetric matrices.
-        row_offsets : NDArray
-            The row offsets partitioning the system matrix across MPI
-            ranks.
-        petsc_options : dict[str, Any], optional
-            Dictionary of PETSc options to configure the solver.
-
-        Returns
-        -------
-        tuple[WFSolver, dict]
-            A tuple containing the configured wavefunction solver
-            instance and a dictionary of runtime configuration options.
-
-        """
-        runtime_config = {
-            "reuse_analysis": True,
-            "reuse_factorization": False,
-        }
-
-        local_rows = (row_offsets[comm.block.rank], row_offsets[comm.block.rank + 1])
-
-        distributed = {
-            "cudss": wave_function_solver.cuDSS,
-            "petsc": wave_function_solver.PETSc,
-            "mock": wave_function_solver.Mock,
-            "auto": wave_function_solver.auto_select_solver,
-        }
-        serial = {
-            "mumps": wave_function_solver.MUMPS,
-            "superlu": wave_function_solver.SuperLU,
-            "pardiso": wave_function_solver.PARDISO,
-            "thomas": wave_function_solver.Thomas,
-        }
-
-        kwargs: dict[str, Any] = {
-            "matrix_type": matrix_type,
-            "matrix_view": matrix_view,
-        }
-
-        if solver_name in serial:
-            return serial[solver_name](**kwargs), runtime_config
-
-        if solver_name in distributed:
-            if solver_name in ("petsc", "auto"):
-                if petsc_options is None:
-                    raise ValueError(
-                        "PETSc options must be provided when "
-                        "potentially using the PETSc solver."
-                    )
-                kwargs["petsc_options"] = petsc_options
-            return (
-                distributed[solver_name](
-                    **kwargs,
-                    comm=comm.block,
-                    local_rows=local_rows,
-                ),
-                runtime_config,
-            )
-
-        raise ValueError(f"Unknown direct solver: {solver_name}")
-
     @profiler.profile("QTBM: Allocate bare system matrix", level="debug")
     def _allocate_bare_system_matrix(
         self, bare_system_matrix_dtype: type[np.float64] | type[np.complex128]
@@ -287,7 +236,8 @@ class QTBM(TransportSolver):
 
         Parameters
         ----------
-        bare_system_matrix_dtype : type[np.float64] | type[np.complex128]
+        bare_system_matrix_dtype : type[np.float64] |
+        type[np.complex128]
             The data type for the bare system matrix, either real or
             complex.
 
@@ -360,8 +310,7 @@ class QTBM(TransportSolver):
         contact_rows = {}
         contact_cols = {}
         for contact in self.device.contacts:
-            # (0,1,2) 3x3 matrix ->
-            # (0,0,0,1,1,1,2,2,2)
+            # (0,1,2) 3x3 matrix -> (0,0,0,1,1,1,2,2,2)
             row_orbs = xp.asarray(contact.local_orbital_indices)
             contact_rows[contact.name] = xp.repeat(
                 row_orbs, len(contact.orbital_indices)
@@ -506,7 +455,8 @@ class QTBM(TransportSolver):
                 (0, np.cumsum(num_reflected))
             )
 
-            # Add the injection vector in the contact elements of the rhs
+            # Add the injection vector in the contact elements of the
+            # rhs
             for i, contact in enumerate(self.device.contacts):
                 if contact in obc_results:
                     if contact.comm is None:
@@ -676,8 +626,7 @@ class QTBM(TransportSolver):
         self.bare_system_matrix.multiply_(-0.5 * self.device.potential)
         self.bare_system_matrix.data += full_data
 
-        # Add the Hamiltonian
-        # -H
+        # Add the Hamiltonian -H
         self._add_quantity_to_bare(
             self.device.hamiltonians,
             kpoint,
@@ -769,7 +718,8 @@ class QTBM(TransportSolver):
         obc_results: dict[QTBMContact, OBCResult],
         energy_ind: int,
     ) -> NDArray:
-        """Recovers the full-rank wavefunction from the low-rank solution.
+        """Recovers the full-rank wavefunction from the low-rank
+        solution.
 
         Parameters
         ----------
@@ -799,8 +749,8 @@ class QTBM(TransportSolver):
             total_num_injected = num_injected.sum()
             offsets_reflected = np.hstack((0, np.cumsum(num_reflected)))
 
-            # Apply the correction to the injected modes
-            # according to the reduced method
+            # Apply the correction to the injected modes according to
+            # the reduced method
 
             # Generate the device-sized pseudo-inverse
             phi_inv_tot = self._assemble_pseudo_inverse(
@@ -837,7 +787,8 @@ class QTBM(TransportSolver):
                 phi = phi.view(xp.complex128)
                 phi = xp.asfortranarray(phi)
 
-            # NOTE: xp.split returns views, so this does not copy the data.
+            # NOTE: xp.split returns views, so this does not copy the
+            # data.
             phi_injected, phi_reflected = xp.split(phi, [total_num_injected], axis=1)
 
             all_reflected = comm.block.all_gather_v(phi_reflected, axis=0)
@@ -852,24 +803,27 @@ class QTBM(TransportSolver):
 
     @staticmethod
     def _spmm(matrix: DCSX | CSX, rhs: NDArray) -> NDArray:
-        """Computes sparse-dense product ``matrix @ rhs`` for complex ``rhs``.
+        """Computes sparse-dense product `matrix @ rhs` for complex
+        `rhs`.
 
-        Handles real (``xp.float64``) sparse matrices by viewing the
+        Handles real (`xp.float64`) sparse matrices by viewing the
         complex right-hand side as a real matrix with twice as many
         columns.
 
         Parameters
         ----------
         matrix : DCSX | CSX
-            Unsymmetrized sparse matrix of dtype ``complex128`` or
-            ``float64``.
+            Unsymmetrized sparse matrix of dtype `complex128` or
+            `float64`.
         rhs : NDArray
-            Complex dense matrix of shape ``(matrix.num_cols, num_modes)``.
+            Complex dense matrix of shape `(matrix.num_cols,
+            num_modes)`.
 
         Returns
         -------
         NDArray
-            Complex dense result of shape ``(matrix.num_rows, num_modes)``.
+            Complex dense result of shape `(matrix.num_rows,
+            num_modes)`.
 
         """
         if matrix.dtype == xp.complex128:
@@ -887,8 +841,8 @@ class QTBM(TransportSolver):
         obc_results: dict[QTBMContact, OBCResult],
         local_energy_ind: int,
     ) -> dict[QTBMContact, slice]:
-        """Returns column slices of ``phi`` corresponding to each contact's
-        injected modes.
+        """Returns column slices of `phi` corresponding to each
+        contact's injected modes.
 
         Parameters
         ----------
@@ -901,7 +855,8 @@ class QTBM(TransportSolver):
         Returns
         -------
         dict[QTBMContact, slice]
-            Mapping from each device contact to its injection column slice.
+            Mapping from each device contact to its injection column
+            slice.
 
         """
         num_injected, _ = self._get_obc_result_info(obc_results, local_energy_ind)
@@ -918,26 +873,26 @@ class QTBM(TransportSolver):
         phi_contact: NDArray,
         injection_slice: slice,
     ) -> NDArray:
-        """Computes the wavefunction in the first contact layer outside the
-        device.
+        """Computes the wavefunction in the first contact layer outside
+        the device.
 
         Parameters
         ----------
         contact : QTBMContact
             The contact for which to compute the boundary wavefunction.
         obc_result : OBCResult
-            Single-energy OBC result for ``contact``.
+            Single-energy OBC result for `contact`.
         phi_contact : NDArray
-            Device wavefunction evaluated on ``contact.orbital_indices``,
-            with shape ``(len(contact.orbital_indices), num_modes)``.
+            Device wavefunction evaluated on `contact.orbital_indices`,
+            with shape `(len(contact.orbital_indices), num_modes)`.
         injection_slice : slice
-            Column slice corresponding to modes injected from ``contact``.
+            Column slice corresponding to modes injected from `contact`.
 
         Returns
         -------
         NDArray
             Wavefunction in the first contact layer outside the device,
-            with shape ``(len(contact.orbital_indices), num_modes)``.
+            with shape `(len(contact.orbital_indices), num_modes)`.
 
         """
         phi_cont = xp.zeros(
@@ -979,11 +934,12 @@ class QTBM(TransportSolver):
         kpoint_ind: int,
         energy: float,
     ) -> dict[QTBMContact, float]:
-        r"""Checks the relative boundary spill-over residual for each contact.
+        r"""Checks the relative boundary spill-over residual for each
+        contact.
 
-        Reassembles the bare system matrix if needed (when
-        ``not self.low_rank_obc``) and evaluates the open-boundary
-        Schrödinger residual on each contact's boundary orbitals:
+        Reassembles the bare system matrix if needed (when `not
+        self.low_rank_obc`) and evaluates the open-boundary Schrödinger
+        residual on each contact's boundary orbitals:
 
         $$
         \varepsilon_{\text{rel}} =
@@ -991,9 +947,10 @@ class QTBM(TransportSolver):
              {\max(\lVert (M \psi)_c \rVert_F, \lVert M_{01} \psi_{\text{cont}} \rVert_F)}
         $$
 
-        Reductions are performed per contact over ``contact.comm``, and a
-        ``RuntimeWarning`` is emitted on ``contact.comm.rank == 0`` whenever
-        the relative error exceeds ``self.config.qtbm.spillover_error_threshold``.
+        Reductions are performed per contact over `contact.comm`, and a
+        `RuntimeWarning` is emitted on `contact.comm.rank == 0` whenever
+        the relative error exceeds
+        `self.config.qtbm.spillover_error_threshold`.
 
         Parameters
         ----------
@@ -1013,7 +970,8 @@ class QTBM(TransportSolver):
         Returns
         -------
         dict[QTBMContact, float]
-            Relative spill-over error for each contact present on this rank.
+            Relative spill-over error for each contact present on this
+            rank.
 
         """
         with profiler.profile_range(
@@ -1128,10 +1086,11 @@ class QTBM(TransportSolver):
 
             if len(contact_out.local_orbital_indices) > 0:
 
-                # Get the all the wavefunctions injected from contact 1 and
-                # extract the elements inside contact 2
+                # Get the all the wavefunctions injected from contact 1
+                # and extract the elements inside contact 2
 
-                # Wavefunctions injected from contact_in and evaluated at contact_out
+                # Wavefunctions injected from contact_in and evaluated
+                # at contact_out
                 phi_nt = phi[
                     contact_out.local_orbital_indices, injection_slices[contact_in]
                 ]
@@ -1276,10 +1235,9 @@ class QTBM(TransportSolver):
         # NOTE: I believe that assembling the overlap for a k-point is
         # faster than doing them SPMM for every r-point as done
         # previously, but this is not benchmarked yet. Reasoning is that
-        # we need to unsymmetrize.
-        # Doing every r-point is currently hard to bring back since the
-        # unsymmetrization logic is not trivial since k-points are
-        # symmetric, but not r-point matrices.
+        # we need to unsymmetrize. Doing every r-point is currently hard
+        # to bring back since the unsymmetrization logic is not trivial
+        # since k-points are symmetric, but not r-point matrices.
         self.bare_system_matrix.allocate_data()
         self.bare_system_matrix.data = 0.0
         self._add_quantity_to_bare(
@@ -1290,19 +1248,16 @@ class QTBM(TransportSolver):
         overlap_matrix = self.bare_system_matrix.expand_symmetry()
         self.bare_system_matrix.free_data()
 
-        # Compute the DOS
-        # diag(phi^H @ S @ phi)
-        # S @ phi needs to consider that
-        # the overlap matrices are infinite
+        # Compute the DOS diag(phi^H @ S @ phi) S @ phi needs to
+        # consider that the overlap matrices are infinite
 
-        # TODO: correctly do distributed SPMM
-        # For now allgather it.
+        # TODO: correctly do distributed SPMM For now allgather it.
         phi = comm.block.all_gather_v(phi, axis=0)
 
         phi_ortho = self._spmm(overlap_matrix, phi)
 
-        # Account for the spill over from the contacts
-        # i.e. since it assumed that matrices are infinite.
+        # Account for the spill over from the contacts i.e. since it
+        # assumed that matrices are infinite.
 
         for contact, obc_result in obc_results.items():
             orbital_indices = contact.orbital_indices
@@ -1573,6 +1528,7 @@ class QTBM(TransportSolver):
         excess_hole_density : NDArray
             The excess hole density computed from the local density of
             states.
+
         """
 
         if len(self.observables.electron_ldos) == 0:
@@ -1709,7 +1665,8 @@ class QTBM(TransportSolver):
                         self.bare_system_matrix.allocate_data()
                         self._assemble_bare_system_matrix(kpoint, energy)
 
-                        # Compute the boundary self-energy and injection vector.
+                        # Compute the boundary self-energy and injection
+                        # vector.
                         obc_results = {}
                         free_mempool()
 
@@ -1754,7 +1711,8 @@ class QTBM(TransportSolver):
                             self.system_matrix.allocate_data()
                             self.system_matrix.data = 0.0
                             cache_id = id(self.bare_system_matrix)
-                            # bare_system_matrix was unsymmetrized at the OBC
+                            # bare_system_matrix was unsymmetrized at
+                            # the OBC
                             self.system_matrix.add_(
                                 bare_system_matrix, cache_id=cache_id
                             )
@@ -1764,30 +1722,38 @@ class QTBM(TransportSolver):
                                 energy_ind=energy_ind,
                             )
 
-                        # Free unsymmetrized bare matrix before the linear
-                        # solve to minimize peak memory usage.
-                        del bare_system_matrix
-
-                        system_matrix = (
-                            self.system_matrix
-                            if not self.low_rank_obc
-                            else self.bare_system_matrix
-                        )
+                        # Select the matrix to solve and free the
+                        # unsymmetrized bare matrix early when possible
+                        # to minimize peak memory usage.
+                        if self.low_rank_obc:
+                            if self._solver.matrix_view == "upper":
+                                del bare_system_matrix
+                                active_matrix = self.bare_system_matrix
+                            else:
+                                active_matrix = bare_system_matrix
+                        else:
+                            del bare_system_matrix
+                            active_matrix = self.system_matrix
 
                         # Solve for the wavefunction
-                        # TODO: `_solver_runtime_config` should be part
-                        # of the solver initialization, not passed every
-                        # time.
+                        system_matrix = active_matrix.tocsr()
+                        if self._solver.preferred_format != "csr":
+                            system_matrix = system_matrix.asformat(
+                                self._solver.preferred_format
+                            )
+
                         if QTX_PROFILE_LEVEL == "debug":
                             print_memory_usage(
                                 f"Before solving the linear system {batch_start + energy_ind}",
                                 only_zero_rank=False,
                             )
-                        phi = self._solver.solve(
-                            system_matrix.tocsr(),
-                            rhs,
-                            **self._solver_runtime_config,
-                        )
+                        if not self._solver.is_analyzed:
+                            self._solver.analyze(system_matrix)
+                        self._solver.factorize(system_matrix)
+                        phi = self._solver.solve(rhs)
+
+                        if self.low_rank_obc and self._solver.matrix_view != "upper":
+                            del bare_system_matrix
 
                         if self.low_rank_obc:
                             phi = self._recover_full_rank_wavefunction(
@@ -1822,7 +1788,8 @@ class QTBM(TransportSolver):
                         del phi
                         del rhs
 
-                        # Keep an end-of-energy memory report for all methods.
+                        # Keep an end-of-energy memory report for all
+                        # methods.
                         print_memory_usage(f"End of energy iteration {energy_ind}")
                         free_mempool()
 

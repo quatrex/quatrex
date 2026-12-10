@@ -6,11 +6,15 @@ import warnings
 
 import numpy as np
 
-from qttools import NDArray, sparse
+from qttools import NDArray, sparse, xp
 from qttools.comm import comm as quatrex_comm
 from qttools.comm.comm import _SubCommunicator
-from qttools.wave_function_solver.auto_select import _select_non_distributed_solver
-from qttools.wave_function_solver.solver import WFSolver
+from qttools.wave_function_solver.solver import (
+    MATRIX_DTYPES,
+    MATRIX_PROPERTIES,
+    SolverState,
+    WFSolver,
+)
 
 
 class Mock(WFSolver):
@@ -20,129 +24,132 @@ class Mock(WFSolver):
     Note
     ----
     This solver only exists to allow for testing and development of
-    distributed QTBM.
+    distributed QTBM. It gathers the distributed matrix and right-hand
+    side onto all ranks and delegates to the best available
+    non-distributed solver.
 
     Parameters
     ----------
-    matrix_type : str, optional
-        The type of the system matrix. This describes properties like
-        symmetry and definiteness. If None, the solver will use a
-        general matrix type.
+    matrix_dtype : xp.dtype or type or str, optional
+        The data type of the system matrix. Default is
+        `xp.dtype("complex128")`.
+    matrix_property : str, optional
+        Symmetry and definiteness property of the system matrix. Default
+        is `"general"`.
     matrix_view : str, optional
-        The view of the system matrix sparsity. This solver supports
-        'full', 'upper', and 'lower' views. If None, the solver will use
-        the 'full' view.
+        Sparsity view of the system matrix. Default is `"full"`.
     comm : _SubCommunicator, optional
-        The communicator for distributed solves. If None, the solver
-        will assume a single-rank solve. This must be provided together
-        with local_rows.
-    local_rows : tuple, optional
-        A tuple specifying the local row distribution for distributed
-        solves. If None, the solver will assume a single-rank solve.
+        The communicator for distributed solves. Must be provided
+        together with `local_rows`.
+    local_rows : tuple[int, int], optional
+        Exclusive `(start_row, end_row)` range owned by this rank for
+        distributed solves. Must be provided together with `comm`.
 
     """
 
+    supports_analysis: bool = False
+    supports_factorization: bool = True
+    supports_distributed: bool = True
+    preferred_format: str = "csr"
+    valid_dtypes: tuple[xp.dtype, ...] = MATRIX_DTYPES
+    valid_properties: tuple[str, ...] = MATRIX_PROPERTIES
+    valid_views: tuple[str, ...] = ("full", "upper", "lower")
+
     def __init__(
         self,
-        matrix_type: str | None = None,
-        matrix_view: str | None = None,
+        matrix_dtype: xp.dtype | type | str = xp.complex128,
+        matrix_property: str = "general",
+        matrix_view: str = "full",
         comm: _SubCommunicator | None = None,
-        local_rows: tuple | None = None,
-    ):
+        local_rows: tuple[int, int] | None = None,
+    ) -> None:
         """Initializes the mock solver."""
-
-        if (comm is None) != (local_rows is None):
-            raise ValueError(
-                "Both comm and local_rows must be provided together for "
-                "distributed solves."
-            )
+        super().__init__(
+            matrix_dtype=matrix_dtype,
+            matrix_property=matrix_property,
+            matrix_view=matrix_view,
+            comm=comm,
+            local_rows=local_rows,
+        )
 
         if quatrex_comm.rank == 0:
             warnings.warn(
-                "Using MockDist solver. This is a mock implementation "
+                "Using Mock solver. This is a mock implementation "
                 "and may not be very fast.",
                 UserWarning,
             )
 
-        self._comm = comm
-        self._local_rows = local_rows
+        from qttools.wave_function_solver.configure import (
+            _select_non_distributed_solver,
+        )
 
         self._solver = _select_non_distributed_solver(
-            matrix_type=matrix_type,
-            matrix_view=matrix_view,
+            {
+                "matrix_dtype": self.matrix_dtype,
+                "matrix_property": self.matrix_property,
+                "matrix_view": self.matrix_view,
+            }
+        )
+        self._row_offsets: np.ndarray | None = None
+
+    def _gather_matrix(self, a: sparse.spmatrix) -> sparse.spmatrix:
+        """Gathers a row-partitioned sparse matrix across ranks."""
+        if not self._distributed:
+            return a
+
+        a_coo = a.tocoo()
+        local_length = np.array(a_coo.shape[0])
+        recv_buffer = np.empty((self._comm.size,), dtype=local_length.dtype)
+        self._comm.all_gather(local_length, recv_buffer, backend="device_mpi")
+        row_offsets = np.array([0] + list(np.cumsum(recv_buffer)))
+        self._row_offsets = row_offsets
+
+        data = self._comm.all_gather_v(a_coo.data, axis=0)
+        row_ind = self._comm.all_gather_v(
+            a_coo.row + row_offsets[self._comm.rank], axis=0
+        )
+        col_ind = self._comm.all_gather_v(a_coo.col, axis=0)
+
+        return sparse.csr_matrix(
+            (data, (row_ind, col_ind)),
+            shape=(int(row_offsets[-1]), a_coo.shape[1]),
         )
 
-    def solve(
-        self,
-        a: sparse.spmatrix,
-        b: NDArray,
-        reuse_analysis: bool = False,
-        reuse_factorization: bool = False,
-    ):
-        """Solves the sparse linear system a @ x = b using cuDSS.
+    def _factorize(self, a: sparse.spmatrix) -> None:
+        """Gathers and factorizes the system matrix with the serial
+        solver."""
+        a_global = self._gather_matrix(a)
+        fmt = self._solver.preferred_format
+        if a_global.format != fmt:
+            a_global = a_global.asformat(fmt)
+        # Re-analyze on each factorize because gathered buffers have new
+        # addresses.
+        self._solver.analyze(a_global)
+        self._solver.factorize(a_global)
 
-        Parameters
-        ----------
-        a : sparse.csr_matrix
-            The sparse system matrix in CSR format.
-        b : NDArray
-            The dense right-hand side array with shape (n, batchsize).
-        reuse_analysis : bool, optional
-            Whether to reuse the symbolic factorization from a previous
-            solve. Default is False. This is useful when solving
-            multiple linear systems with the same sparsity pattern but
-            different numerical values.
-        reuse_factorization : bool, optional
-            Whether to reuse the numerical factorization from a previous
-            solve. Default is False. This can only be True if
-            reuse_analysis is also True. Note that this must only be
-            True if the matrix values have not changed since the last
-            factorization.
-
-        Returns
-        -------
-        x : NDArray
-            The solution array with shape (n, batchsize).
-
-        """
-        if (reuse_factorization or reuse_analysis) and quatrex_comm.rank == 0:
-            warnings.warn(
-                "MockDist solver does not support reuse_analysis or "
-                "reuse_factorization. These options will be ignored.",
-                UserWarning,
-            )
-
-        if self._comm is not None:
-            a = a.tocoo()
-            data = a.data
-            row_ind = a.row
-            col_ind = a.col
-
-            local_length = np.array(a.shape[0])
-            recv_buffer = np.empty((self._comm.size,), dtype=local_length.dtype)
-            self._comm.all_gather(local_length, recv_buffer, backend="device_mpi")
-            row_offsets = np.array([0] + list(np.cumsum(recv_buffer)))
-
-            data = self._comm.all_gather_v(data, axis=0)
-            row_ind = self._comm.all_gather_v(
-                row_ind + row_offsets[self._comm.rank], axis=0
-            )
-            col_ind = self._comm.all_gather_v(col_ind, axis=0)
-
+    def _solve(self, b: NDArray) -> NDArray:
+        """Gathers the RHS, solves serially, and slices local rows."""
+        if self._distributed:
             b = self._comm.all_gather_v(b, axis=0)
 
-            a = sparse.csr_matrix(
-                (data, (row_ind, col_ind)), shape=(row_offsets[-1], a.shape[1])
-            )
+        out = self._solver.solve(b)
 
-        out = self._solver.solve(
-            a,
-            b,
-            reuse_analysis=False,
-            reuse_factorization=False,
-        )
-
-        if self._comm is not None:
-            out = out[row_offsets[self._comm.rank] : row_offsets[self._comm.rank + 1]]
+        if self._distributed:
+            start = self._row_offsets[self._comm.rank]
+            stop = self._row_offsets[self._comm.rank + 1]
+            out = out[start:stop]
 
         return out
+
+    def _reset(self) -> None:
+        """Resets the underlying serial solver and cached offsets."""
+        self._row_offsets = None
+        if getattr(self, "_solver", None) is not None:
+            self._solver.reset()
+
+    def close(self) -> None:
+        """Releases resources held by the underlying serial solver."""
+        self._row_offsets = None
+        if getattr(self, "_solver", None) is not None:
+            self._solver.close()
+        self._state = SolverState.UNINITIALIZED

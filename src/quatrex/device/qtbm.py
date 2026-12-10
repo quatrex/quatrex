@@ -33,6 +33,12 @@ class QTBMDevice(BaseDevice):
         Array of orbital coordinates.
     atom_coordinates : NDArray
         Array of atomic coordinates.
+    orbital_cell_offsets : NDArray | None
+        The coordinates of the unit cells each orbital has been wrapped
+        from in the transport direction.
+    atom_cell_offsets : NDArray | None
+        The coordinates of the unit cells each atom has been wrapped
+        from in the transport direction.
     atomic_species : NDArray
         Array of atom symbols for each atom. NOTE: This array is always on the
         host since CuPy does not support string arrays.
@@ -159,7 +165,11 @@ class QTBMDevice(BaseDevice):
 
         # NOTE: `load_matrices` enforces that all of them have the same
         # shape.
-        self.hamiltonians = load_matrices(self.config, "hamiltonian")
+        self.hamiltonians = load_matrices(
+            self.config,
+            "hamiltonian",
+            orbital_cell_offsets=self.orbital_cell_offsets,
+        )
 
         for r, h_r in self.hamiltonians.items():
             # assert all hamiltonians are sparse matrices
@@ -176,7 +186,9 @@ class QTBMDevice(BaseDevice):
                 self.hamiltonians[r].sort_indices()
 
         if (self.config.input_dir / "overlap.h5").exists():
-            self.overlap_matrices = load_matrices(self.config, "overlap")
+            self.overlap_matrices = load_matrices(
+                self.config, "overlap", orbital_cell_offsets=self.orbital_cell_offsets
+            )
 
             for r, s_r in self.overlap_matrices.items():
                 if s_r.shape != self.hamiltonians[(0, 0, 0)].shape:

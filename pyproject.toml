@@ -122,7 +122,7 @@ gpu = { features = ["common", "gpu"], solve-group = "gpu" }
 # the low-rank reference QTBM tests require pardiso to run. PETSc is
 # also included in the CI environment to ensure that distributed solving
 # it is tested as well.
-ci = { features = ["common", "dev", "pardiso", "petsc"], solve-group = "dev" }
+ci = { features = ["common", "dev", "pardiso", "petsc", "serinv"], solve-group = "dev" }
 
 hpc = { features = ["common", "hpc"], solve-group = "hpc", no-default-feature = true }
 
@@ -207,6 +207,15 @@ platforms = ["linux-64"]
     petsc = { version = "*", build = "complex*" }
     petsc4py = "*"
 
+# --- SerinV feature ---------------------------------------------------
+# SerinV is not published on PyPI or conda-forge, so it is installed
+# from git. The BSE solver needs `serinv.algs.ddbtasinv`, which is only
+# available on the dev_v2 branch.
+[tool.pixi.feature.serinv]
+platforms = ["linux-64"]
+
+    [tool.pixi.feature.serinv.pypi-dependencies]
+    serinv = { git = "https://github.com/vincent-maillou/serinv.git", branch = "dev_v2" }
 
 # --- Tasks ------------------------------------------------------------
 [tool.pixi.tasks.test]

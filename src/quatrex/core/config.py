@@ -262,6 +262,9 @@ class SCBAConfig(BaseModel):
     coulomb_screening: bool = False
     """Whether to include screened Coulomb interactions."""
 
+    exciton: bool = False
+    """Whether to include excitonic effects through the BSE."""
+
     photon: bool = False
     """Whether to include electron-photon interactions."""
 
@@ -1575,6 +1578,99 @@ class PhononConfig(BaseModel):
         return self
 
 
+class ExcitonConfig(BaseModel):
+    """Options for the excitonic degrees of freedom."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start_iteration: NonNegativeInt = 1
+    """The first SCBA iteration in which the BSE is solved.
+
+    In iteration 0, the BSE is solved with the non-interacting Green's
+    function and an unscreened kernel.
+
+    """
+
+    energy_window_num: PositiveInt | None = None
+    energy_window_step: PositiveInt | None = None
+
+    solver: SolverConfig = SolverConfig()
+    obc: OBCConfig = OBCConfig()
+    lyapunov: LyapunovConfig = LyapunovConfig()
+
+    long_range_coulomb: bool = True
+    """Whether the bare Coulomb interaction of the kernel is long-range.
+
+    If `True`, the bare interaction between the diagonal pairs is taken
+    from the input file with all its neighbor cells, and it is neither
+    truncated to the sparsity pattern of the Green's functions nor to
+    the `neighbor_cell_cutoff` of the device. A truncated Coulomb matrix
+    is in general not positive semi-definite, which leads to unphysical
+    poles of the response. The screened interaction of the kernel still
+    has the sparsity pattern of the Green's functions.
+
+    """
+
+    kernel_terms: tuple[Literal["exchange", "direct"], ...] = (
+        "exchange",
+        "direct",
+    )
+    """Which terms to include in the kernel of the BSE.
+
+    - `"exchange"`: The bare Coulomb interaction between the densities
+      of two diagonal pairs, times the spin degeneracy. It screens the
+      response.
+    - `"direct"`: The attraction between the electron and the hole of a
+      pair by the statically screened interaction. It binds the
+      excitons.
+
+    With `"exchange"` alone, the BSE reduces to the random phase
+    approximation of GW, and without any term the correlation function
+    is the non-interacting pair propagator.
+
+    """
+
+    include_hermitian_part: bool = True
+    """Whether the retarded pair propagator includes its hermitian part.
+
+    The hermitian part of $L^{0,R}$ follows from the Kramers-Kronig
+    relation, by a Hilbert transform of $L^{0,>} - L^{0,<}$. If
+    `False`, only the skew-hermitian part
+    $(L^{0,>} - L^{0,<}) / 2$ is kept. This is the same approximation
+    as GW without `"polarization"` in
+    `coulomb_screening.energy_renormalization_terms`, so that with
+    `kernel_terms = ("exchange",)` and the truncated Coulomb matrix
+    (`long_range_coulomb = False`), the BSE gives the screened
+    interaction of GW. Without the hermitian part, the direct term
+    cannot bind excitons below the gap.
+
+    """
+
+    copy_boundary_blocks: bool = False
+    """Whether to replace the boundary blocks of the screened interaction.
+
+    The BSE is solved without open boundary conditions, so the screened
+    interaction $W^{\lessgtr} = V \chi^{\lessgtr} V^\dagger$ misses the
+    polarization of the leads near the ends of the device. If `True`,
+    the blocks of the first block row and column are replaced by the
+    blocks of the second, shifted by one block along the diagonal, and
+    the same for the last ones. This is the periodic continuation of the
+    inner blocks, as the spill-over correction of GW assumes. All blocks
+    must have the same size.
+
+    """
+
+    eta_obc: NonNegativeFloat = 0  # eV
+    eta: NonNegativeFloat = 1e-12  # eV
+    """The broadening of the retarded non-interacting pair propagator.
+
+    The pair propagator is evaluated at the exciton energies shifted by
+    $i \\eta$, which damps the excitons below the gap. It only has an
+    effect if it is not much smaller than the energy spacing.
+
+    """
+
+
 class OutputConfig(BaseModel):
     """Options for the output of `quatrex` calculations.
 
@@ -1671,6 +1767,47 @@ class OutputConfig(BaseModel):
 
     !!! note
         This is primarily a debugging option.
+
+    """
+
+    exciton_absorption: bool = False
+    r"""Whether to save the absorption from the exciton solver.
+
+    This will output, for every iteration in which the BSE is solved,
+    the dynamical polarizability $\alpha_{ab}(\omega)$ of the device in
+    Å^3 (`exciton_polarizability_*.npy`), the imaginary part of the
+    macroscopic dielectric function,
+    $\varepsilon_2 = 4 \pi \, \mathrm{Im} \, \alpha / \Omega$ with the
+    volume $\Omega$ of the box of the device
+    (`exciton_epsilon_2_*.npy`), both with shape `(num_energies, 3, 3)`,
+    and the exciton energies (`exciton_energies.npy`).
+
+    !!! note
+        The volume of the box includes the vacuum around a wire or a
+        ribbon, so that only the shape of $\varepsilon_2$ is meaningful
+        for them.
+
+    """
+
+    exciton_response: bool = False
+    """Whether to save the retarded response from the exciton solver.
+
+    This will output the two-point response $P^R_{ij}(\\omega)$ of one
+    spin (`exciton_p2_retarded_*.npy`) with shape
+    `(num_energies, num_orbitals, num_orbitals)`, for every iteration in
+    which the BSE is solved, and the exciton energies
+    (`exciton_energies.npy`).
+
+    """
+
+    exciton_static_screening: bool = False
+    """Whether to save the static screening of the exciton solver.
+
+    This will output, for every iteration, the statically screened
+    Coulomb interaction used in the BSE kernel
+    (`exciton_w_static_*.npy`), the row and column indices of its
+    elements (`exciton_w_static_elements.npy`) and the bare Coulomb
+    interaction of the exciton solver (`exciton_v_bare.npy`).
 
     """
 
@@ -1926,6 +2063,30 @@ class DeviceConfig(BaseModel):
     structure file. The default is a single atom type "X" with one
     orbital per atom, which is useful when dealing with Wannier orbitals
     that are not atom-centered.
+
+    """
+
+    load_potential: bool = True
+    """Whether to load the electrostatic potential of the device.
+
+    If `True`, the potential is read from the file `potential.npy` in
+    the [`input_dir`](quatrex#input_dir), if it exists. If `False`, the
+    file is ignored and the potential is zero, i.e. flat.
+
+    """
+
+    interaction_cutoff_shape: Literal["box", "sphere"] = "box"
+    """The shape of the region inside of which orbitals interact.
+
+    The interaction cutoffs of the SCBA determine the sparsity pattern
+    of the Green's functions and of the self-energies.
+
+    - `"box"`: Only the distance along the transport direction is
+      compared to the cutoff, i.e. an orbital interacts with the whole
+      cross-section of the device within the cutoff.
+    - `"sphere"`: The Euclidean distance between the orbitals is
+      compared to the cutoff. This is not supported with k-points,
+      since the periodic images are not taken into account.
 
     """
 
@@ -2487,6 +2648,8 @@ class QuatrexConfig(BaseModel):
     """Parameters for the Coulomb screening."""
     photon: PhotonConfig | None = None
     """Parameters for the photon system."""
+    exciton: ExcitonConfig | None = None
+    """Parameters for the exciton system."""
 
     # --- Directory paths ----------------------------------------------
     config_file: Path
@@ -2593,6 +2756,29 @@ class QuatrexConfig(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def check_interaction_cutoff_shape(self) -> Self:
+        """Checks that the spherical cutoff is not used with k-points."""
+        if self.device.interaction_cutoff_shape == "sphere" and any(
+            k > 1 for k in self.device.kpoint_grid
+        ):
+            raise ValueError(
+                'device.interaction_cutoff_shape = "sphere" does not support '
+                "k-points, since the periodic images are not taken into account."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def check_exciton_kpoints(self) -> Self:
+        """Checks that the exciton solver is not used with k-points."""
+        if self.scba.exciton and any(k > 1 for k in self.device.kpoint_grid):
+            raise ValueError(
+                "The BSE (exciton) solver does not support k-points, but "
+                f"device.kpoint_grid is {tuple(self.device.kpoint_grid)}. Set "
+                "scba.exciton = false or use device.kpoint_grid = [1, 1, 1]."
+            )
+        return self
+
+    @model_validator(mode="after")
     def check_device_block_size(self) -> Self:
         """Checks that block size is consistent with other parameters."""
 
@@ -2680,6 +2866,26 @@ class QuatrexConfig(BaseModel):
             )
 
         return self
+
+    @model_validator(mode="after")
+    def check_exciton(self) -> Self:
+        """Validates that the exciton parameters are set if needed."""
+        if self.scba.exciton:
+            if self.exciton is None:
+                raise ValueError(
+                    "Exciton configuration must be provided if exciton is enabled in SCBA."
+                )
+            if not self.scba.coulomb_screening:
+                raise ValueError(
+                    "`scba.exciton` requires `scba.coulomb_screening` to be enabled."
+                )
+        return self
+
+    def get_exciton_start_iteration(self) -> int:
+        """Returns the SCBA iteration at which the BSE takes over."""
+        if not self.scba.exciton:
+            return 1000000
+        return self.exciton.start_iteration
 
 
 def _parse_config(

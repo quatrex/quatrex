@@ -84,12 +84,15 @@ class BaseDevice:
 
         self._init_orbitals()
 
-        self.potential = self._load_potential(
-            self.config.input_dir,
-            self.atom_coordinates,
-            self.atomic_species,
-            self.device_config.num_orbitals_per_atom,
-        )
+        if self.device_config.load_potential:
+            self.potential = self._load_potential(
+                self.config.input_dir,
+                self.atom_coordinates,
+                self.atomic_species,
+                self.device_config.num_orbitals_per_atom,
+            )
+        else:
+            self.potential = xp.zeros(self.num_orbitals)
 
         self.kpoints = monkhorst_pack(
             self.device_config.kpoint_grid, self.device_config.kpoint_shift

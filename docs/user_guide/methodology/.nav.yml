@@ -7,4 +7,5 @@ nav:
       - Lyapunov Problem : lyapunov.md
   - Quantum Transmitting Boundary Method : qtbm.md
   - Non-Equilibrium Green's Functions : negf.md
+  - Bethe-Salpeter Equation : bse.md
   - Electrostatics : electrostatics.md

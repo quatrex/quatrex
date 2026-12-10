@@ -188,6 +188,7 @@ class SCBADevice(BaseDevice):
             self.orbital_coordinates,
             max_interaction_cutoff,
             transport_direction=self.device_config.transport_direction,
+            strategy=self.device_config.interaction_cutoff_shape,
             start_idx=start_idx,
             end_idx=end_idx,
         )

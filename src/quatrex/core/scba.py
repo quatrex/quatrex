@@ -27,6 +27,7 @@ from quatrex.electron import (
     SigmaPhononPseudoScattering,
     SigmaPhoton,
 )
+from quatrex.exciton import ExcitonSolver
 from quatrex.grid import get_electron_energies, get_equal_spacing
 from quatrex.photon import PhotonSolver, PiPhoton
 
@@ -161,6 +162,11 @@ class Observables:
     p_lesser_density: NDArray = None
     p_greater_density: NDArray = None
 
+    # --- Excitons -----------------------------------------------------
+    exciton_response: NDArray = None
+    exciton_polarizability: NDArray = None
+    exciton_epsilon_2: NDArray = None
+
     # --- Photons ------------------------------------------------------
     pi_photon_retarded_density: NDArray = None
     pi_photon_lesser_density: NDArray = None
@@ -284,6 +290,21 @@ class SCBA(TransportSolver):
                 self.electron_energies,
             )
 
+        # ----- Excitons -----------------------------------------------
+        if self.config.scba.exciton:
+            self.exciton_energies = self._determine_exciton_energy_window(
+                self.config.exciton.energy_window_num
+            )
+            self.exciton_solver = ExcitonSolver(
+                self.config,
+                self.device,
+                energies=self.exciton_energies,
+                electron_energies=self.electron_energies,
+            )
+            # The statically screened interaction of the BSE kernel,
+            # from the screened interaction of the previous iteration.
+            self.static_screened_coulomb = None
+
         # ----- Photons ------------------------------------------------
         if self.config.scba.photon:
             energies_path = self.config.input_dir / "photon_energies.npy"
@@ -316,6 +337,39 @@ class SCBA(TransportSolver):
             device=self.device,
             electron_energies=self.electron_energies,
         )  # real data
+
+    def _determine_exciton_energy_window(self, num_energies: int | None = None):
+        """Determine the energy window for excitons."""
+        # NOTE: The exciton solver computes the two-particle correlation
+        # functions by FFT, i.e. on a grid that starts at zero energy
+        # and has the spacing of the electron energy grid.
+        energy_window_min = 0.0
+        energy_window_max = float(
+            self.electron_energies[-1] - self.electron_energies[0]
+        )
+        energy_step = self.electron_energies[1] - self.electron_energies[0]
+        if energy_step <= 0:
+            raise ValueError("Energy step must be positive.")
+        if energy_window_max <= energy_window_min:
+            raise ValueError("Invalid exciton energy window.")
+        if num_energies is None:
+            energy_window_num = (
+                int((energy_window_max - energy_window_min) / energy_step) + 1
+            )
+        else:
+            energy_window_num = num_energies
+            energy_window_max = energy_window_min + energy_step * (
+                energy_window_num - 1
+            )
+        if comm.rank == 0:
+            print(
+                f"Exciton energy window from {energy_window_min} to {energy_window_max} eV with a step of {energy_step}, thus {energy_window_num} grid points!"
+            )
+        return xp.linspace(
+            energy_window_min,
+            energy_window_max,
+            energy_window_num,
+        )
 
     def _stash_sigma(self) -> None:
         """Stash the current into the previous self-energy buffers."""
@@ -485,6 +539,11 @@ class SCBA(TransportSolver):
         self.data.p_greater.free_data()
         self.data.p_retarded_hermitian.free_data()
 
+        if self.config.scba.exciton:
+            # The kernel of the next exciton iteration is screened with
+            # this interaction.
+            self._update_static_screening()
+
         if "exchange" in self.config.coulomb_screening.energy_renormalization_terms:
             self.sigma_fock.compute(
                 self.data.g_lesser,
@@ -505,6 +564,19 @@ class SCBA(TransportSolver):
 
         self.data.w_greater.free_data()
         self.data.w_lesser.free_data()
+
+    def _update_static_screening(self) -> None:
+        """Updates the statically screened interaction of the BSE kernel.
+
+        It is computed from the current lesser and greater screened
+        interactions and used in the next exciton iteration.
+
+        """
+        self.static_screened_coulomb = self.exciton_solver.compute_static_screening(
+            self.data.w_lesser,
+            self.data.w_greater,
+            self.coulomb_screening_energies,
+        )
 
     @profiler.profile(label="SCBA: G observables", level="default", comm=comm)
     def _compute_electron_observables(self) -> None:
@@ -636,6 +708,30 @@ class SCBA(TransportSolver):
                         f"w_greater_density_{iteration}.npy": self.observables.w_greater_density,
                     }
                 )
+
+        if self.config.scba.exciton:
+            exciton_outputs = {
+                "exciton_p2_retarded": self.observables.exciton_response,
+                "exciton_polarizability": self.observables.exciton_polarizability,
+                "exciton_epsilon_2": self.observables.exciton_epsilon_2,
+            }
+            for name, data in exciton_outputs.items():
+                # NOTE: The BSE is not solved in the first iterations.
+                if data is not None and iteration >= (
+                    self.config.get_exciton_start_iteration()
+                ):
+                    outputs[f"{name}_{iteration}.npy"] = data
+                    outputs["exciton_energies.npy"] = self.exciton_energies
+
+            # NOTE: The static interaction is computed in every
+            # iteration and used in the kernel of the next one.
+            static = self.static_screened_coulomb
+            if self.config.outputs.exciton_static_screening and static is not None:
+                outputs[f"exciton_w_static_{iteration}.npy"] = static.data
+                outputs["exciton_w_static_elements.npy"] = xp.stack(
+                    (xp.asarray(static.rows), xp.asarray(static.cols))
+                )
+                outputs["exciton_v_bare.npy"] = self.exciton_solver.coulomb_matrix.data
 
         if self.config.outputs.self_energy_density:
             outputs.update(
@@ -781,8 +877,96 @@ class SCBA(TransportSolver):
                         m.dtranspose(discard=True)  # These can be safely discarded.
                         assert m.distribution_state == "nnz"
 
-                if self.config.scba.coulomb_screening:
+                if self.config.scba.coulomb_screening and (
+                    i < self.config.get_exciton_start_iteration()
+                ):
                     self._compute_coulomb_screening_interaction()
+
+                elif self.config.scba.coulomb_screening:
+                    if comm.rank == 0:
+                        print(
+                            "============== Enter BSE solver ==============",
+                            flush=True,
+                        )
+                    # The kernel is statically screened with the
+                    # screened interaction of the previous iteration.
+                    # Without a previous iteration, it is unscreened.
+                    WR = self.static_screened_coulomb
+                    if WR is None:
+                        WR = self.device.coulomb_matrix
+
+                    self.data.w_lesser.allocate_data()
+                    self.data.w_greater.allocate_data()
+
+                    self.exciton_solver.solve(
+                        self.data.g_greater,
+                        self.data.g_lesser,
+                        WR,
+                        out=(self.data.w_lesser, self.data.w_greater),
+                    )
+                    self._update_static_screening()
+
+                    if self.config.outputs.exciton_response:
+                        self.observables.exciton_response = (
+                            self.exciton_solver.gather_response()
+                        )
+                    if self.config.outputs.exciton_absorption:
+                        polarizability = self.exciton_solver.compute_polarizability(
+                            self.device.orbital_coordinates
+                        )
+                        volume = abs(
+                            float(
+                                xp.linalg.det(xp.asarray(self.device.lattice_vectors))
+                            )
+                        )
+                        self.observables.exciton_polarizability = polarizability
+                        self.observables.exciton_epsilon_2 = (
+                            4 * xp.pi * polarizability.imag / volume
+                        )
+
+                    # NOTE: There is no polarization in the BSE, only
+                    # the densities of the screened interaction are
+                    # updated.
+                    if self.config.outputs.coulomb_screening_density:
+                        self.observables.w_lesser_density = density(
+                            self.data.w_lesser
+                        ) / (2 * xp.pi)
+                        self.observables.w_greater_density = -density(
+                            self.data.w_greater
+                        ) / (2 * xp.pi)
+
+                    # NOTE: The exchange self-energy does not depend on
+                    # the screening, so it is the same as in GW. The
+                    # hermitian part of the self-energy is reset in
+                    # every iteration, so it has to be added here too.
+                    if (
+                        "exchange"
+                        in self.config.coulomb_screening.energy_renormalization_terms
+                    ):
+                        self.sigma_fock.compute(
+                            self.data.g_lesser,
+                            out=(self.data.sigma_retarded_hermitian,),
+                        )
+
+                    self.sigma_coulomb_screening.compute(
+                        self.data.g_lesser,
+                        self.data.g_greater,
+                        self.data.w_lesser,
+                        self.data.w_greater,
+                        out=(
+                            self.data.sigma_lesser,
+                            self.data.sigma_greater,
+                            self.data.sigma_retarded_hermitian,
+                        ),
+                    )
+                    self.data.w_lesser.free_data()
+                    self.data.w_greater.free_data()
+
+                    if comm.rank == 0:
+                        print(
+                            "============== Leave BSE solver ==============",
+                            flush=True,
+                        )
 
                 if self.config.scba.photon:
                     self._compute_photon_interaction()

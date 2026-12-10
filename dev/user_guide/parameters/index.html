@@ -825,6 +825,8 @@
       
         
       
+        
+      
     
     
     
@@ -2122,6 +2124,33 @@
           </nav>
         
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./post_process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Post Process
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -8291,6 +8320,8 @@
       
         
       
+        
+      
     
     
     
@@ -8359,6 +8390,33 @@
     
   
   plot_ldos
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/quatrex/post_processing/post_process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  post_process
 
     
   </span>
@@ -8865,6 +8923,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#postprocessconfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>PostProcessConfig</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#quatrexconfig" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -9057,6 +9126,7 @@ pre.toml-overview {
     <a href='band_edge/'>[compute.band_edge]</a>
     <a href='comm/'>[compute.comm]</a>
 <a href='pre_process/'>[pre_process]</a>
+<a href='post_process/'>[post_process]</a>
 </code></pre>
 <hr />
 <h2 id="parameter-overview">Parameter Overview<a class="headerlink" href="#parameter-overview" title="Permanent link">#</a></h2>
@@ -9916,6 +9986,11 @@ pre.toml-overview {
 <td><code>True</code></td>
 </tr>
 <tr>
+<td><a href="output/#bond_currents"><code>bond_currents</code></a></td>
+<td><code>bool</code></td>
+<td><code>False</code></td>
+</tr>
+<tr>
 <td><a href="output/#profiling_path"><code>profiling_path</code></a></td>
 <td><code>Path</code> or <code>None</code></td>
 <td><code>None</code></td>
@@ -10241,6 +10316,24 @@ pre.toml-overview {
 </tr>
 </tbody>
 </table>
+<h3 id="postprocessconfig"><a href="./post_process/"><code>PostProcessConfig</code></a><a class="headerlink" href="#postprocessconfig" title="Permanent link">#</a></h3>
+<p>Top-level configuration for all post-processing options.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Type</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="post_process/#combine_bond_currents"><code>combine_bond_currents</code></a></td>
+<td><code>bool</code></td>
+<td><code>True</code></td>
+</tr>
+</tbody>
+</table>
 <h3 id="quatrexconfig"><a href="./quatrex/"><code>QuatrexConfig</code></a><a class="headerlink" href="#quatrexconfig" title="Permanent link">#</a></h3>
 <p>Top-level simulation configuration.</p>
 <table>
@@ -10340,6 +10433,11 @@ pre.toml-overview {
 <tr>
 <td><a href="quatrex/#pre_process"><code>pre_process</code></a></td>
 <td><code>PreProcessConfig</code></td>
+<td>-</td>
+</tr>
+<tr>
+<td><a href="quatrex/#post_process"><code>post_process</code></a></td>
+<td><code>PostProcessConfig</code></td>
 <td>-</td>
 </tr>
 </tbody>

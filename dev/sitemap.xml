@@ -424,6 +424,9 @@
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/post_processing/plot_ldos/</loc>
       </url>
       <url>
+        <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/post_processing/post_process/</loc>
+      </url>
+      <url>
         <loc>https://quatrex.github.io/quatrex/dev/api/quatrex/pre_processsing/</loc>
       </url>
       <url>
@@ -554,6 +557,9 @@
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/photon/</loc>
+      </url>
+      <url>
+        <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/post_process/</loc>
       </url>
       <url>
         <loc>https://quatrex.github.io/quatrex/dev/user_guide/parameters/pre_process/</loc>

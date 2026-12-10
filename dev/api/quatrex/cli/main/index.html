@@ -811,6 +811,8 @@
       
         
       
+        
+      
     
     
     
@@ -2108,6 +2110,33 @@
           </nav>
         
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user_guide/parameters/post_process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Post Process
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -6510,6 +6539,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#quatrex.cli.main.post_process" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;post_process
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#quatrex.cli.main.mesh" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8410,6 +8450,8 @@
       
         
       
+        
+      
     
     
     
@@ -8478,6 +8520,33 @@
     
   
   plot_ldos
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../post_processing/post_process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  post_process
 
     
   </span>
@@ -8763,6 +8832,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#quatrex.cli.main.post_process" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;post_process
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#quatrex.cli.main.mesh" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8865,6 +8945,13 @@
             –
             <div class="doc-md-description">
               <p>Run pre-processing tasks for the provided configuration.</p>
+            </div>
+          </li>
+          <li class="doc-section-item field-body">
+            <b><code><a class="autorefs autorefs-internal" title="            post_process (quatrex.cli.main.post_process)" href="./#quatrex.cli.main.post_process">post_process</a></code></b>
+            –
+            <div class="doc-md-description">
+              <p>Run post-processing tasks for the provided configuration.</p>
             </div>
           </li>
           <li class="doc-section-item field-body">
@@ -8979,6 +9066,26 @@
     <div class="doc doc-contents ">
 
         <p>Run pre-processing tasks for the provided configuration.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="quatrex.cli.main.post_process" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-function"></code>            <span class="doc doc-object-name doc-function-name">post_process</span>
+
+
+<a href="#quatrex.cli.main.post_process" class="headerlink" title="Permanent link">#</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">post_process</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n"><span title="typing_extensions.Annotated">Annotated</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="typing.Optional" href="https://docs.python.org/3/library/typing.html#typing.Optional">Optional</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="pathlib.Path" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path">Path</a></span><span class="p">],</span> <span class="n"><span title="typer.Argument">Argument</span></span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n"><span title="typer.Argument(help)">help</span></span><span class="o">=</span><span class="s1">&#39;Path to the quatrex TOML configuration file.&#39;</span><span class="p">,</span> <span class="n"><span title="typer.Argument(dir_okay)">dir_okay</span></span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n"><span title="typer.Argument(resolve_path)">resolve_path</span></span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n"><span title="typer.Argument(exists)">exists</span></span><span class="o">=</span><span class="kc">True</span><span class="p">)]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">abort_on_exception</span><span class="p">:</span> <span class="n"><span title="typing_extensions.Annotated">Annotated</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span><span class="p">,</span> <span class="n"><span title="typer.Option">Option</span></span><span class="p">(</span><span class="o">--</span><span class="n"><span title="abort">abort</span></span> <span class="o">-</span> <span class="n"><span title="on">on</span></span> <span class="o">-</span> <span class="n"><span title="exception">exception</span></span> <span class="o">/</span> <span class="o">--</span><span class="n"><span title="no">no</span></span> <span class="o">-</span> <span class="n"><span title="abort">abort</span></span> <span class="o">-</span> <span class="n"><span title="on">on</span></span> <span class="o">-</span> <span class="n"><span title="exception">exception</span></span><span class="p">,</span> <span class="n"><span title="typer.Option(help)">help</span></span><span class="o">=</span><span class="s1">&#39;Force abort the entire MPI environment on an unhandled exception to prevent hanging processes.&#39;</span><span class="p">)]</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Run post-processing tasks for the provided configuration.</p>
 
 
     </div>

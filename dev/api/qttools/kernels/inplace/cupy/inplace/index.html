@@ -811,6 +811,8 @@
       
         
       
+        
+      
     
     
     
@@ -2108,6 +2110,33 @@
           </nav>
         
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../../user_guide/parameters/post_process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Post Process
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -4731,6 +4760,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;scatter_add_scaled_obc
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qttools.kernels.inplace.cupy.inplace.add_bond_resolved_current" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;add_bond_resolved_current
       </span>
     </span>
   </a>
@@ -8359,6 +8399,8 @@
       
         
       
+        
+      
     
     
     
@@ -8427,6 +8469,33 @@
     
   
   plot_ldos
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../quatrex/post_processing/post_process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  post_process
 
     
   </span>
@@ -8689,6 +8758,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#qttools.kernels.inplace.cupy.inplace.add_bond_resolved_current" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;add_bond_resolved_current
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -8745,6 +8825,13 @@
             –
             <div class="doc-md-description">
               <p>Adds array <code>b</code> to array <code>a</code> at indices <code>ind</code> in-place with OBC repetitions.</p>
+            </div>
+          </li>
+          <li class="doc-section-item field-body">
+            <b><code><a class="autorefs autorefs-internal" title="            add_bond_resolved_current (qttools.kernels.inplace.cupy.inplace.add_bond_resolved_current)" href="./#qttools.kernels.inplace.cupy.inplace.add_bond_resolved_current">add_bond_resolved_current</a></code></b>
+            –
+            <div class="doc-md-description">
+              <p>Add contribution for the bond resolved current.</p>
             </div>
           </li>
     </ul>
@@ -8900,6 +8987,75 @@
           –
           <div class="doc-md-description">
             <p>The scalar multiplier for <code>b</code> before adding it to <code>a</code>.</p>
+          </div>
+        </li>
+    </ul>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="qttools.kernels.inplace.cupy.inplace.add_bond_resolved_current" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-function"></code>            <span class="doc doc-object-name doc-function-name">add_bond_resolved_current</span>
+
+
+<a href="#qttools.kernels.inplace.cupy.inplace.add_bond_resolved_current" class="headerlink" title="Permanent link">#</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">add_bond_resolved_current</span><span class="p">(</span><span class="n">current</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">,</span> <span class="n">system_matrix</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="cupyx.scipy.sparse.csr_matrix" href="https://docs.cupy.dev/en/stable/reference/generated/cupyx.scipy.sparse.csr_matrix.html#cupyx.scipy.sparse.csr_matrix">csr_matrix</a></span> <span class="o">|</span> <span class="n"><a class="autorefs autorefs-external" title="cupyx.scipy.sparse.coo_matrix" href="https://docs.cupy.dev/en/stable/reference/generated/cupyx.scipy.sparse.coo_matrix.html#cupyx.scipy.sparse.coo_matrix">coo_matrix</a></span><span class="p">,</span> <span class="n">phi</span><span class="p">:</span> <span class="n"><span title="qttools.NDArray">NDArray</span></span><span class="p">,</span> <span class="n">row_offset</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">alpha</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span> <span class="o">|</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#complex">complex</a></span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Add contribution for the bond resolved current.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+            <b><code>current</code></b>
+              (<code><span title="qttools.NDArray">NDArray</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>The array to be updated with the bond resolved current.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>system_matrix</code></b>
+              (<code><a class="autorefs autorefs-external" title="cupyx.scipy.sparse.csr_matrix" href="https://docs.cupy.dev/en/stable/reference/generated/cupyx.scipy.sparse.csr_matrix.html#cupyx.scipy.sparse.csr_matrix">csr_matrix</a> | <a class="autorefs autorefs-external" title="cupyx.scipy.sparse.coo_matrix" href="https://docs.cupy.dev/en/stable/reference/generated/cupyx.scipy.sparse.coo_matrix.html#cupyx.scipy.sparse.coo_matrix">coo_matrix</a></code>)
+          –
+          <div class="doc-md-description">
+            <p>The system matrix in either CSR or COO format.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>phi</code></b>
+              (<code><span title="qttools.NDArray">NDArray</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>The wavefunction array.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>row_offset</code></b>
+              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></code>, default:
+                  <code>0</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Global row offset for the local <code>system_matrix</code> rows in <code>phi</code>.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>alpha</code></b>
+              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a> | <a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#complex">complex</a></code>, default:
+                  <code>1.0</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>The scalar multiplier for the contribution before adding it to <code>current</code>.</p>
           </div>
         </li>
     </ul>

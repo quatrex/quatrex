@@ -85,8 +85,8 @@ the polynomial eigenvalue problem. The idea is to use a contour integral
 to project the system onto a subspace and then solve a smaller
 eigenvalue problem. These methods can be more efficient, but require
 more complex implementation and careful parameter tuning. While many
-different contour integral methods exist, we currently support only
-Beyn's method.
+different contour integral methods exist, we currently support Beyn's
+method and a hybrid FEAST-Beyn method.
 
 <!-- NOTE: Included as snippet for dynamic coloring -->
 --8<-- "docs/assets/images/nevp/contour.svg"
@@ -139,6 +139,59 @@ method consists of the following steps:
     With the parameter [`use_qr`](../parameters/nevp.md#use_qr) the user
     can choose between a QR or SVD decomposition. The QR decomposition
     is faster, but leads to the contour algorithm being less robust.
+
+### Hybrid FEAST-Beyn Method
+
+The accuracy of Beyn's method is limited by the number of quadrature
+points. The hybrid FEAST-Beyn method[^3] (`"feast-beyn"`) uses the
+result of Beyn's method as the starting point of FEAST-type residual
+iterations. With the current eigenpairs $(\Lambda, \mathbf{X})$ and
+the residual $\mathbf{R} = [T(\lambda_k)\mathbf{x}_k]_k$, where
+$T(z) = \sum_{n=-b}^{b} z^n \hat{\mathbf{m}}_n$, the moments
+
+$$
+\begin{equation}
+\mathbf{Q}_p = \frac{1}{2\pi i} \oint_\Gamma z^p
+\left( \mathbf{X} - T(z)^{-1}\mathbf{R} \right)
+(z\mathbf{I} - \Lambda)^{-1} \, dz, \quad p = 0, 1
+\label{eq:feast_beyn}
+\end{equation}
+$$
+
+are projected and solved as in Beyn's method. The operator inverses
+$T(z)^{-1}$ are computed once and reused in all iterations, so every
+iteration only costs matrix multiplications. In practice, far fewer
+quadrature points than for Beyn's method are required.
+
+The method also chooses the subspace size by itself. The number of
+eigenvalues inside the annulus is counted with the argument principle,
+
+$$
+\begin{equation}
+n_\Gamma = \frac{1}{2\pi i} \oint_\Gamma
+\mathrm{tr}\left( T(z)^{-1} T'(z) \right) dz,
+\label{eq:eig_count}
+\end{equation}
+$$
+
+and the subspace size is set to
+[`feast_subspace_factor`](../parameters/obc.md#feast_subspace_factor)
+$\times\, n_\Gamma$. Unconverged eigenvalues that are far (relative
+distance [`feast_spurious_tol`](../parameters/obc.md#feast_spurious_tol))
+from every eigenvalue of the previous iteration are considered spurious
+and discarded.
+
+!!! warning "Eigenvalues close to the contour"
+    The eigenvalue count is only accurate if no eigenvalues lie close
+    to the contour. Since propagating modes lie on the unit circle, an
+    inner radius [`r_i`](../parameters/obc.md#r_i) very close to one
+    leads to an unreliable count and a too small subspace. Moreover,
+    single-moment contour methods cannot resolve more eigenvalues than
+    the block size, which limits the outer radius
+    [`r_o`](../parameters/obc.md#r_o).
+
+[^3]: Brenneck, Julien, and Eric Polizzi. "An iterative method for
+    contour-based nonlinear eigensolvers." arXiv:2007.03000 (2020).
 
 ## Eigenvalue Filtering
 

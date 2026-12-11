@@ -15,7 +15,7 @@ from qttools.comm import comm as quatrex_comm
 from qttools.comm.comm import _SubCommunicator
 from qttools.datastructures.csx_routines import allgather_csx, remove_duplicate_entries
 from qttools.datastructures.dcsx import DCSX
-from qttools.nevp import NEVP, Beyn, Full
+from qttools.nevp import NEVP, Beyn, FeastBeyn, Full
 from qttools.profiling import Profiler
 from qttools.toeplitz.circulant import construct_circulant_cell
 from quatrex.bandstructure.contact import contact_band_structure
@@ -806,6 +806,22 @@ class QTBMContact(BaseContact):
                 project_compute_location=nevp_config.project_compute_location,
                 use_qr=nevp_config.use_qr,
                 contour_batch_size=nevp_config.contour_batch_size,
+                use_pinned_memory=nevp_config.use_pinned_memory,
+            )
+        if obc_config.nevp_solver == "feast-beyn":
+            return FeastBeyn(
+                r_o=obc_config.r_o ** (1 / self.transport_repetitions),
+                r_i=obc_config.r_i ** (1 / self.transport_repetitions),
+                num_quad_points=obc_config.num_quad_points,
+                m_0=None if obc_config.feast_auto_subspace else obc_config.m_0,
+                subspace_factor=obc_config.feast_subspace_factor,
+                max_iterations=obc_config.feast_max_iterations,
+                tol=obc_config.feast_tol,
+                spurious_tol=obc_config.feast_spurious_tol,
+                num_threads_contour=nevp_config.num_threads_contour,
+                eig_compute_location=nevp_config.eig_compute_location,
+                project_compute_location=nevp_config.project_compute_location,
+                use_qr=nevp_config.use_qr,
                 use_pinned_memory=nevp_config.use_pinned_memory,
             )
         if obc_config.nevp_solver == "full":

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from qttools import NDArray, sparse, xp
-from qttools.nevp import NEVP, Beyn, Full
+from qttools.nevp import NEVP, Beyn, FeastBeyn, Full
 from qttools.utils.mpi_utils import distributed_load
 from quatrex.core.config import parse_config, setup_context
 
@@ -34,6 +34,13 @@ NEVP_SOLVERS = [
     ),
     pytest.param(
         Beyn(r_o=10, r_i=0.99, m_0=32, num_quad_points=15, use_qr=True), id="Beyn"
+    ),
+    pytest.param(
+        FeastBeyn(r_o=10, r_i=0.8, num_quad_points=16, use_qr=False), id="FeastBeyn"
+    ),
+    pytest.param(
+        FeastBeyn(r_o=10, r_i=0.8, num_quad_points=16, use_qr=True),
+        id="FeastBeyn-qr",
     ),
     pytest.param(Full(), id="Full"),
 ]

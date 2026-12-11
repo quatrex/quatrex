@@ -643,7 +643,7 @@ class OBCConfig(BaseModel):
 
     """
 
-    nevp_solver: Literal["beyn", "full"] = "full"
+    nevp_solver: Literal["beyn", "feast-beyn", "full"] = "full"
     r"""The NEVP solver to use for the spectral OBC algorithm.
 
     The contact eigenvalue problem is a polynomial eigenvalue problem of
@@ -666,6 +666,15 @@ class OBCConfig(BaseModel):
       [`m_0`](#m_0), and [`num_quad_points`](#num_quad_points)
       parameters for configuration of the contour integral method.
 
+    - `"feast-beyn"`: Uses the hybrid FEAST-Beyn method[^feast-beyn].
+      A Beyn step is refined with FEAST-type residual iterations that
+      reuse the operator inverses at the quadrature points, which
+      allows for far fewer quadrature points than `"beyn"`. The
+      subspace size is estimated by counting the eigenvalues inside the
+      contour. Also see the [`r_o`](#r_o), [`r_i`](#r_i),
+      [`num_quad_points`](#num_quad_points) and the `feast_*`
+      parameters.
+
     - `"full"`: Uses a full dense eigensolver to solve for all
       eigenvalues, linearizing the original polynomial problem. This
       results in a doubled problem size which is also not reduced by
@@ -677,6 +686,9 @@ class OBCConfig(BaseModel):
     [^beyn]: W.-J. Beyn, An integral method for solving nonlinear
         eigenvalue problems, Linear Algebra and its Applications, 2012,
         https://doi.org/10.1016/j.laa.2011.03.030.
+
+    [^feast-beyn]: J. Brenneck and E. Polizzi, An Iterative Method for
+        Contour-Based Nonlinear Eigensolvers, arXiv:2007.03000, 2020.
 
     """
 
@@ -847,6 +859,48 @@ class OBCConfig(BaseModel):
 
     num_quad_points: PositiveInt = 20
     """The number of quadrature points for the contour integrals."""
+
+    # Parameters for the hybrid FEAST-Beyn NEVP solver.
+    feast_auto_subspace: bool = True
+    """Whether to estimate the subspace size in `"feast-beyn"`.
+
+    If `True`, the number of eigenvalues inside the contour is counted
+    with the argument principle and the subspace size is set to
+    [`feast_subspace_factor`](#feast_subspace_factor) times this
+    number. If `False`, [`m_0`](#m_0) is used instead.
+
+    The count requires the quadrature to be accurate, i.e., no
+    eigenvalues very close to the contour. In particular, `r_i` close
+    to one makes the count unreliable.
+
+    !!! note
+        The operator inverses at all quadrature points are kept in
+        memory for the FEAST iterations. This requires
+        `2 * num_quad_points * block_size**2` complex numbers per energy.
+        For this reason, `"feast-beyn"` does not batch the quadrature
+        and ignores
+        [`contour_batch_size`](../parameters/nevp.md#contour_batch_size).
+
+    """
+
+    feast_subspace_factor: PositiveFloat = 1.5
+    """Ratio of subspace size to the number of eigenvalues inside the
+    contour in `"feast-beyn"`. Only used if
+    [`feast_auto_subspace`](#feast_auto_subspace) is `True`."""
+
+    feast_max_iterations: NonNegativeInt = 5
+    """Maximum number of FEAST iterations after the initial Beyn step in
+    `"feast-beyn"`."""
+
+    feast_tol: PositiveFloat = 1e-8
+    r"""Convergence tolerance of `"feast-beyn"` on the relative residual
+    $\|T(\lambda)x\| / (\|x\| \sum_n \|a_n\|_F |\lambda|^n)$ of all
+    non-spurious eigenpairs inside the contour."""
+
+    feast_spurious_tol: PositiveFloat = 1e-2
+    """Relative distance an unconverged eigenvalue may have from all
+    eigenvalues of the previous iteration before it is flagged as
+    spurious in `"feast-beyn"`. Spurious eigenpairs are discarded."""
 
     memoizer: MemoizerConfig = MemoizerConfig()
     """Options for memoizing the surface Green's functions."""
@@ -2140,6 +2194,9 @@ class NEVPConfig(BaseModel):
     `contour_batch_size` parameter determines the number of quadrature
     points to use in each batch. If set to `None`, the entire quadrature
     is performed in a single batch.
+
+    Not used by the `"feast-beyn"` solver, which keeps the operator
+    inverses at all quadrature points in memory anyway.
 
     """
 

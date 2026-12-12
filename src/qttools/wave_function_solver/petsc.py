@@ -24,12 +24,10 @@ try:
     petsc_matrix_properties = {
         "symmetric_positive_definite": petsc.Mat.Option.SPD,
         "symmetric_indefinite": petsc.Mat.Option.SYMMETRIC,
-        "hermitian_positive_definite": petsc.Mat.Option.HERMITIAN,
+        "hermitian_positive_definite": petsc.Mat.Option.SPD,
         "hermitian_indefinite": petsc.Mat.Option.HERMITIAN,
-        "general": petsc.Mat.Option.STRUCTURALLY_SYMMETRIC,
+        "general": None,
     }
-    # NOTE: We set structural symmetric for general matrices, since in
-    # QTBM, the matrices are always structurally symmetric.
 
     petsc4py_config = petsc4py.get_config()
     petsc_dir = os.environ.get("PETSC_DIR", petsc4py_config.get("PETSC_DIR", None))
@@ -158,13 +156,16 @@ class PETSc(WFSolver):
         Exclusive `(start_row, end_row)` range owned by this rank for
         distributed solves. Must be provided together with `comm`.
     petsc_options : dict, optional
-        Dictionary of PETSc options. Defaults to
+        Dictionary of PETSc options merged on top of
         `DEFAULT_PETSC_OPTIONS`. This can be used to set options like
         the solver type, preconditioner, and tolerances. To select an
-        external direct solver, something like `{ksp_type: "preonly",
+        external direct solver, something like `{"ksp_type": "preonly",
         "pc_type": "lu", "pc_factor_mat_solver_type": "superlu_dist"}`
         can be used. See the PETSc documentation for more details on
         available options.
+    structurally_symmetric : bool, optional
+        If `True`, marks the PETSc matrix as structurally symmetric
+        (`MAT_STRUCTURALLY_SYMMETRIC`). Default is `False`.
 
     """
 
@@ -184,6 +185,7 @@ class PETSc(WFSolver):
         comm: _SubCommunicator | None = None,
         local_rows: tuple[int, int] | None = None,
         petsc_options: dict | None = None,
+        structurally_symmetric: bool = False,
     ) -> None:
         """Initializes the PETSc solver."""
         if not petsc_available:
@@ -211,29 +213,33 @@ class PETSc(WFSolver):
         self._sparse_mat_type = _get_petsc_mat_type(self._distributed, dense=False)
         self._dense_mat_type = _get_petsc_mat_type(self._distributed, dense=True)
         self._mproperty = petsc_matrix_properties[self.matrix_property]
+        self._structurally_symmetric = structurally_symmetric
 
-        petsc_options = (
-            dict(petsc_options) if petsc_options else DEFAULT_PETSC_OPTIONS.copy()
-        )
+        merged_options = DEFAULT_PETSC_OPTIONS.copy()
+        if petsc_options:
+            merged_options.update(petsc_options)
 
-        if petsc_options["ksp_type"] not in _ALLOWED_KSP_TYPES:
+        if merged_options["ksp_type"] not in _ALLOWED_KSP_TYPES:
             raise ValueError(
-                f"Iterative KSP type '{petsc_options['ksp_type']}' is not "
+                f"Iterative KSP type '{merged_options['ksp_type']}' is not "
                 f"supported. Use one of {sorted(_ALLOWED_KSP_TYPES)}."
             )
-        if petsc_options["pc_type"] not in _ALLOWED_PC_TYPES:
+        if merged_options["pc_type"] not in _ALLOWED_PC_TYPES:
             raise ValueError(
-                f"PC type '{petsc_options['pc_type']}' is not a direct solver. "
+                f"PC type '{merged_options['pc_type']}' is not a direct solver. "
                 f"Use one of {sorted(_ALLOWED_PC_TYPES)}."
             )
 
-        self._mat_solver_type = petsc_options.get("pc_factor_mat_solver_type")
+        self._mat_solver_type = merged_options.get("pc_factor_mat_solver_type")
         self._last_nrhs: int | None = None
+        self._warned_index_upcast: set[str] = set()
         prefix = f"qttools_{id(self)}_"
+        self._options_prefix: str | None = prefix
+        self._option_keys: tuple[str, ...] = tuple(merged_options.keys())
         self._ksp = petsc.KSP().create(comm=self._mpi_comm)
         self._ksp.setOptionsPrefix(prefix)
         options = petsc.Options(prefix)
-        for key, value in petsc_options.items():
+        for key, value in merged_options.items():
             options.setValue(key, value)
         self._ksp.setFromOptions()
         self._matrix = None
@@ -256,6 +262,12 @@ class PETSc(WFSolver):
         if getattr(self, "_matrix", None) is not None:
             self._matrix.destroy()
             self._matrix = None
+        if getattr(self, "_options_prefix", None) is not None:
+            options = petsc.Options(self._options_prefix)
+            for key in self._option_keys:
+                options.delValue(key)
+            self._options_prefix = None
+            self._option_keys = ()
         self._state = SolverState.UNINITIALIZED
 
     def __del__(self) -> None:
@@ -280,6 +292,8 @@ class PETSc(WFSolver):
 
         if self._mproperty is not None:
             mat.setOption(self._mproperty, True)
+        if self._structurally_symmetric:
+            mat.setOption(petsc.Mat.Option.STRUCTURALLY_SYMMETRIC, True)
 
         libpetsc.MatSetPreallocationCOO(
             mat.handle,
@@ -332,7 +346,8 @@ class PETSc(WFSolver):
                         f"Data type of a.{name} ({arr.dtype}) cannot be safely "
                         f"cast to PETSc int type ({petsc_int_dtype})."
                     )
-                if quatrex_comm.rank == 0:
+                if name not in self._warned_index_upcast and quatrex_comm.rank == 0:
+                    self._warned_index_upcast.add(name)
                     warnings.warn(
                         f"Data type of a.{name} ({arr.dtype}) does not match "
                         f"PETSc int type ({petsc_int_dtype}); upcasting to "
@@ -344,8 +359,7 @@ class PETSc(WFSolver):
             label="PETSc: factorization", level="default", comm=self._comm
         ):
             self._reset()
-            # Copy since PETSc may modify the matrix in-place.
-            self._matrix = self._create_petsc_csr(a.copy())
+            self._matrix = self._create_petsc_csr(a)
             self._ksp.setOperators(self._matrix)
             self._ksp.setUp()
 

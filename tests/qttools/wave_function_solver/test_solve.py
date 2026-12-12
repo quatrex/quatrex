@@ -5,6 +5,7 @@ import os
 import pytest
 from mpi4py.MPI import COMM_WORLD as comm
 
+import qttools.wave_function_solver.configure as configure_module
 from qttools import NDArray, sparse, xp
 from qttools.comm.comm import _SubCommunicator
 from qttools.utils.mpi_utils import get_section_sizes
@@ -42,10 +43,11 @@ def _assemble_banded_matrix(
         format=format,
     )
     is_complex = xp.issubdtype(dtype, xp.complexfloating)
+    rng = xp.random.default_rng(seed=42)
     if is_complex:
-        scale = xp.random.rand(*a.data.shape) + 1j * xp.random.rand(*a.data.shape)
+        scale = rng.random(a.data.shape) + 1j * rng.random(a.data.shape)
     else:
-        scale = xp.random.rand(*a.data.shape)
+        scale = rng.random(a.data.shape)
     a = a.astype(dtype)
     a.data = (a.data * scale).astype(dtype)
     a.setdiag(xp.abs(a.diagonal() * 10).astype(dtype))
@@ -69,10 +71,13 @@ def _assemble_system(
     if use_banded:
         a = _assemble_banded_matrix(n, sparse_format, dtype=dtype)
     else:
-        a = sparse.random(n, n, density=0.1, format=sparse_format, dtype=float)
+        rng = xp.random.RandomState(seed=42)
+        a = sparse.random(
+            n, n, density=0.1, format=sparse_format, dtype=float, random_state=rng
+        )
         if is_complex:
             a = a + 1j * sparse.random(
-                n, n, density=0.1, format=sparse_format, dtype=float
+                n, n, density=0.1, format=sparse_format, dtype=float, random_state=rng
             )
         a = a + sparse.diags([2.0] * n, format=sparse_format, dtype=float)
         a = a.astype(dtype).asformat(sparse_format)
@@ -99,10 +104,11 @@ def _assemble_system(
     else:
         a_view = a
 
+    rng = xp.random.default_rng(seed=42)
     if is_complex:
-        b = (xp.random.rand(n, m) + 1j * xp.random.rand(n, m)).astype(dtype)
+        b = (rng.random((n, m)) + 1j * rng.random((n, m))).astype(dtype)
     else:
-        b = xp.random.rand(n, m).astype(dtype)
+        b = rng.random((n, m)).astype(dtype)
     b = xp.asarray(b, order=order)
     return a, a_view, b
 
@@ -441,6 +447,7 @@ def test_invalid_matrix_metadata():
     solver_c.factorize(a)
     with pytest.raises(ValueError, match="matrix_dtype"):
         solver_c.solve(b.real.astype(xp.float64))
+    solver_c.close()
 
 
 @pytest.mark.skipif(not nvmath_available, reason="Requires nvmath-python package")
@@ -470,12 +477,13 @@ def test_cudss_indptr_indices_constancy():
         assert xp.allclose(a_copy @ x2, b, atol=1e-6)
 
 
-def test_configure_solver():
+def test_configure_solver(monkeypatch):
     """Tests the configure_solver factory and resolve_solver_class
     helpers."""
     s_superlu = configure_solver("superlu")
     assert isinstance(s_superlu, SuperLU)
     assert resolve_solver_class("superlu") is SuperLU
+    s_superlu.close()
 
     s_thomas = configure_solver(
         "thomas",
@@ -485,21 +493,87 @@ def test_configure_solver():
         solver_options={"overwrite_b": True},
     )
     assert isinstance(s_thomas, Thomas)
+    s_thomas.close()
 
     with pytest.warns(UserWarning, match="Mock"):
         s_mock = configure_solver("mock")
     assert isinstance(s_mock, Mock)
     s_mock.close()
 
+    # Default auto selection.
     s_auto = configure_solver("auto")
     expected_auto_cls = resolve_solver_class("auto")
     assert isinstance(s_auto, expected_auto_cls)
     s_auto.close()
 
+    # Auto selection with real dtype agrees with resolve_solver_class.
+    expected_real_cls = resolve_solver_class("auto", matrix_dtype=xp.float64)
+    s_auto_real = configure_solver("auto", matrix_dtype=xp.float64)
+    assert isinstance(s_auto_real, expected_real_cls)
+    s_auto_real.close()
+
+    # Auto selection with float32 falls back to a solver supporting float32.
+    expected_f32_cls = resolve_solver_class("auto", matrix_dtype=xp.float32)
+    s_auto_f32 = configure_solver("auto", matrix_dtype=xp.float32)
+    assert isinstance(s_auto_f32, expected_f32_cls)
+    assert xp.dtype("float32") in expected_f32_cls.valid_dtypes
+    s_auto_f32.close()
+
+    # Auto selection with upper view: succeeds when an upper-view solver is
+    # available, otherwise raises a clear ValueError from both helpers.
+    has_upper_solver = (xp.__name__ == "cupy" and configure_module.cudss_available) or (
+        xp.__name__ == "numpy" and configure_module.pardiso_available
+    )
+    if has_upper_solver:
+        expected_upper_cls = resolve_solver_class(
+            "auto",
+            matrix_dtype=xp.float64,
+            matrix_property="symmetric_indefinite",
+            matrix_view="upper",
+        )
+        s_auto_upper = configure_solver(
+            "auto",
+            matrix_dtype=xp.float64,
+            matrix_property="symmetric_indefinite",
+            matrix_view="upper",
+        )
+        assert isinstance(s_auto_upper, expected_upper_cls)
+        assert "upper" in expected_upper_cls.valid_views
+        s_auto_upper.close()
+
+    # solver_options are forwarded in "auto" (except petsc_options for
+    # non-PETSc solvers).
+    s_auto_petsc_opt = configure_solver(
+        "auto",
+        solver_options={"petsc_options": {"ksp_type": "preonly"}},
+    )
+    s_auto_petsc_opt.close()
+    with pytest.raises(TypeError):
+        configure_solver("auto", solver_options={"nonexistent_option": True})
+
     with pytest.raises(ValueError, match="Unknown direct solver"):
         configure_solver("nonexistent")
     with pytest.raises(ValueError, match="Unknown direct solver"):
         resolve_solver_class("nonexistent")
+
+    # When no upper-view solver is available, both helpers reject upper view
+    # instead of falling back to SuperLU.
+    monkeypatch.setattr(configure_module, "cudss_available", False)
+    monkeypatch.setattr(configure_module, "pardiso_available", False)
+    with pytest.raises(ValueError, match="No available serial solver supports"):
+        resolve_solver_class(
+            "auto",
+            matrix_dtype=xp.float64,
+            matrix_property="symmetric_indefinite",
+            matrix_view="upper",
+        )
+    with pytest.raises(ValueError, match="No available serial solver supports"):
+        configure_solver(
+            "auto",
+            matrix_dtype=xp.float64,
+            matrix_property="symmetric_indefinite",
+            matrix_view="upper",
+        )
 
 
 def _make_subcomm() -> _SubCommunicator:
@@ -572,7 +646,7 @@ def test_distributed_reuse_and_different_systems(
         )
 
     fmt = solver_spec.solver_type.preferred_format
-    a1, b1, a2, b2 = None, None, None, None
+    a1, b1, a2, b2, b_odd, b_small = None, None, None, None, None, None
     if comm.rank == 0:
         a1, _, b1 = _assemble_system(
             n,
@@ -588,11 +662,27 @@ def test_distributed_reuse_and_different_systems(
             order=solver_spec.order,
             use_banded=solver_spec.use_banded,
         )
+        _, _, b_odd = _assemble_system(
+            n,
+            2 * m + 1,
+            sparse_format=fmt,
+            order=solver_spec.order,
+            use_banded=solver_spec.use_banded,
+        )
+        _, _, b_small = _assemble_system(
+            n,
+            1,
+            sparse_format=fmt,
+            order=solver_spec.order,
+            use_banded=solver_spec.use_banded,
+        )
 
     a1 = comm.bcast(a1, root=0)
     b1 = comm.bcast(b1, root=0)
     a2 = comm.bcast(a2, root=0)
     b2 = comm.bcast(b2, root=0)
+    b_odd = comm.bcast(b_odd, root=0)
+    b_small = comm.bcast(b_small, root=0)
 
     section_sizes, __ = get_section_sizes(n, comm.size)
     section_offsets = [sum(section_sizes[:i]) for i in range(comm.size + 1)]
@@ -606,13 +696,20 @@ def test_distributed_reuse_and_different_systems(
     b2_local = xp.require(
         b2[local_rows[0] : local_rows[1], :], requirements=solver_spec.order
     )
+    b_odd_local = xp.require(
+        b_odd[local_rows[0] : local_rows[1], :], requirements=solver_spec.order
+    )
+    b_small_local = xp.require(
+        b_small[local_rows[0] : local_rows[1], :], requirements=solver_spec.order
+    )
 
     with solver_spec.solver_type(
         comm=_make_subcomm(),
         local_rows=local_rows,
         **solver_spec.solver_options,
     ) as solver:
-        # 1. Solve first system and reuse factorization.
+        # 1. Solve first system and reuse factorization with varying
+        #    nrhs (exact multiple, non-multiple larger, and smaller).
         solver.analyze(a1_local)
         solver.factorize(a1_local)
         x1_local = solver.solve(b1_local)
@@ -622,6 +719,15 @@ def test_distributed_reuse_and_different_systems(
         x1b_local = solver.solve(b2_local)
         x1b = xp.concatenate(comm.allgather(x1b_local), axis=0)
         assert xp.allclose(a1 @ x1b, b2, atol=1e-6)
+
+        x1_odd_local = solver.solve(b_odd_local)
+        x1_odd = xp.concatenate(comm.allgather(x1_odd_local), axis=0)
+        assert xp.allclose(a1 @ x1_odd, b_odd, atol=1e-6)
+
+        if m > 1:
+            x1_small_local = solver.solve(b_small_local)
+            x1_small = xp.concatenate(comm.allgather(x1_small_local), axis=0)
+            assert xp.allclose(a1 @ x1_small, b_small, atol=1e-6)
 
         # 2. Update values in-place (constant indptr/indices) and reuse
         #    analysis.

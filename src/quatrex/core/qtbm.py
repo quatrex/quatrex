@@ -174,7 +174,9 @@ class QTBM(TransportSolver):
             system_matrix_view = bare_system_matrix_view
 
             solver_cls = wave_function_solver.resolve_solver_class(
-                solver_name, comm=comm.block
+                solver_name,
+                comm=comm.block,
+                matrix_dtype=system_matrix_dtype,
             )
             if "upper" not in solver_cls.valid_views:
                 if comm.rank == 0:
@@ -190,6 +192,13 @@ class QTBM(TransportSolver):
             system_matrix_dtype = xp.complex128
             system_matrix_property = "general"
             system_matrix_view = "full"
+            solver_cls = wave_function_solver.resolve_solver_class(
+                solver_name,
+                comm=comm.block,
+                matrix_dtype=system_matrix_dtype,
+                matrix_property=system_matrix_property,
+                matrix_view=system_matrix_view,
+            )
 
         self.system_matrix_is_real = system_matrix_dtype == xp.float64
 
@@ -197,11 +206,11 @@ class QTBM(TransportSolver):
             int(self.device.row_offsets[comm.block.rank]),
             int(self.device.row_offsets[comm.block.rank + 1]),
         )
-        solver_options = (
-            {"petsc_options": self.config.electron.solver.petsc_options}
-            if self.config.electron.solver.petsc_options is not None
-            else None
-        )
+        solver_options: dict = {}
+        if self.config.electron.solver.petsc_options is not None:
+            solver_options["petsc_options"] = self.config.electron.solver.petsc_options
+        if solver_cls is wave_function_solver.PETSc:
+            solver_options["structurally_symmetric"] = True
         self._solver = wave_function_solver.configure_solver(
             solver_name=solver_name,
             matrix_dtype=system_matrix_dtype,
@@ -236,8 +245,7 @@ class QTBM(TransportSolver):
 
         Parameters
         ----------
-        bare_system_matrix_dtype : type[np.float64] |
-        type[np.complex128]
+        bare_system_matrix_dtype : type[np.float64] | type[np.complex128]
             The data type for the bare system matrix, either real or
             complex.
 
@@ -1248,16 +1256,17 @@ class QTBM(TransportSolver):
         overlap_matrix = self.bare_system_matrix.expand_symmetry()
         self.bare_system_matrix.free_data()
 
-        # Compute the DOS diag(phi^H @ S @ phi) S @ phi needs to
-        # consider that the overlap matrices are infinite
+        # Compute the DOS: diag(phi^H @ S @ phi).
+        # S @ phi needs to consider that the overlap matrices are
+        # infinite.
 
-        # TODO: correctly do distributed SPMM For now allgather it.
+        # TODO: correctly do distributed SPMM. For now allgather it.
         phi = comm.block.all_gather_v(phi, axis=0)
 
         phi_ortho = self._spmm(overlap_matrix, phi)
 
-        # Account for the spill over from the contacts i.e. since it
-        # assumed that matrices are infinite.
+        # Account for the spill over from the contacts, i.e., since it
+        # is assumed that matrices are infinite.
 
         for contact, obc_result in obc_results.items():
             orbital_indices = contact.orbital_indices
@@ -1751,6 +1760,7 @@ class QTBM(TransportSolver):
                             self._solver.analyze(system_matrix)
                         self._solver.factorize(system_matrix)
                         phi = self._solver.solve(rhs)
+                        del system_matrix, active_matrix
 
                         if self.low_rank_obc and self._solver.matrix_view != "upper":
                             del bare_system_matrix

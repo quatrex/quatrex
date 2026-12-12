@@ -55,7 +55,7 @@ class WFSolver(ABC):
         `xp.dtype("complex128")`.
     matrix_property : str, optional
         Symmetry and definiteness property of the system matrix. Must be
-        one of :data:`MATRIX_PROPERTIES`. Default is `"general"`.
+        one of `MATRIX_PROPERTIES`. Default is `"general"`.
     matrix_view : str, optional
         Sparsity view of the system matrix (`"full"`, `"upper"`, or
         `"lower"`). Default is `"full"`.

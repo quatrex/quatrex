@@ -27,7 +27,37 @@ _SOLVER_REGISTRY: dict[str, type[WFSolver]] = {
 }
 
 
-def _select_distributed_solver_class() -> type[WFSolver]:
+def _solver_supports(
+    solver_cls: type[WFSolver],
+    dtype: xp.dtype | None,
+    matrix_property: str | None,
+    matrix_view: str | None,
+) -> bool:
+    """Checks whether `solver_cls` supports the requested matrix metadata."""
+    if dtype is not None and dtype not in solver_cls.valid_dtypes:
+        return False
+    if (
+        matrix_property is not None
+        and matrix_property not in solver_cls.valid_properties
+    ):
+        return False
+    if matrix_view is not None and matrix_view not in solver_cls.valid_views:
+        return False
+    if (
+        solver_cls is PARDISO
+        and matrix_property is not None
+        and matrix_property != "general"
+        and matrix_view not in (None, "upper")
+    ):
+        return False
+    return True
+
+
+def _select_distributed_solver_class(
+    matrix_dtype: xp.dtype | type | str | None = None,
+    matrix_property: str | None = None,
+    matrix_view: str | None = None,
+) -> type[WFSolver]:
     """Selects the best wave function solver class for distributed
     execution."""
     if not (cudss_available or petsc_available):
@@ -35,13 +65,25 @@ def _select_distributed_solver_class() -> type[WFSolver]:
             "Distributed execution requires cuDSS or PETSc to be available."
         )
 
+    dtype = xp.dtype(matrix_dtype) if matrix_dtype is not None else None
+    candidates: list[type[WFSolver]] = []
     if xp.__name__ == "cupy" and cudss_available:
-        return cuDSS
+        candidates.append(cuDSS)
+    if petsc_available:
+        candidates.append(PETSc)
 
-    if not petsc_available:
+    if not candidates:
         raise ValueError("Distributed CPU execution requires PETSc to be available.")
 
-    return PETSc
+    for solver_cls in candidates:
+        if _solver_supports(solver_cls, dtype, matrix_property, matrix_view):
+            return solver_cls
+
+    raise ValueError(
+        "No available distributed solver supports "
+        f"matrix_dtype={matrix_dtype!r}, matrix_property={matrix_property!r}, "
+        f"matrix_view={matrix_view!r}."
+    )
 
 
 def _select_non_distributed_solver_class(
@@ -51,45 +93,45 @@ def _select_non_distributed_solver_class(
 ) -> type[WFSolver]:
     """Selects the best wave function solver class for serial
     execution."""
+    dtype = xp.dtype(matrix_dtype) if matrix_dtype is not None else None
+    candidates: list[type[WFSolver]] = []
+
     if xp.__name__ == "cupy":
         if cudss_available:
-            return cuDSS
-        return SuperLU
+            candidates.append(cuDSS)
+        candidates.append(SuperLU)
+    else:
+        if pardiso_available:
+            candidates.append(PARDISO)
+        if mumps_available:
+            candidates.append(MUMPS)
+        candidates.append(SuperLU)
 
-    dtype = xp.dtype(matrix_dtype) if matrix_dtype is not None else None
+    for solver_cls in candidates:
+        if _solver_supports(solver_cls, dtype, matrix_property, matrix_view):
+            return solver_cls
 
-    if pardiso_available:
-        dtype_ok = dtype is None or dtype in PARDISO.valid_dtypes
-        view_ok = matrix_view is None or matrix_view in PARDISO.valid_views
-        prop_ok = (
-            matrix_property is None
-            or matrix_property == "general"
-            or matrix_view in (None, "upper")
-        )
-        if dtype_ok and view_ok and prop_ok:
-            return PARDISO
-
-    if mumps_available:
-        dtype_ok = dtype is None or dtype in MUMPS.valid_dtypes
-        prop_ok = matrix_property is None or matrix_property in MUMPS.valid_properties
-        view_ok = matrix_view is None or matrix_view in MUMPS.valid_views
-        if dtype_ok and prop_ok and view_ok:
-            return MUMPS
-
-    return SuperLU
+    raise ValueError(
+        "No available serial solver supports "
+        f"matrix_dtype={matrix_dtype!r}, matrix_property={matrix_property!r}, "
+        f"matrix_view={matrix_view!r}."
+    )
 
 
 def resolve_solver_class(
     solver_name: str,
     comm: _SubCommunicator | None = None,
+    matrix_dtype: xp.dtype | type | str | None = None,
+    matrix_property: str | None = None,
+    matrix_view: str | None = None,
 ) -> type[WFSolver]:
     """Resolves the concrete solver class that will handle matrix
     solves.
 
     For `"auto"`, this returns the solver class that auto-selection will
-    pick for the active backend and communicator size. For `"mock"`,
-    this returns the underlying serial solver class that `Mock`
-    delegates to so callers can inspect its supported views and
+    pick for the active backend, communicator size, and matrix metadata.
+    For `"mock"`, this returns the underlying serial solver class that
+    `Mock` delegates to so callers can inspect its supported views and
     properties.
 
     Parameters
@@ -98,6 +140,12 @@ def resolve_solver_class(
         Name of the direct solver or `"auto"`.
     comm : _SubCommunicator, optional
         Communicator used to determine whether execution is distributed.
+    matrix_dtype : xp.dtype or type or str, optional
+        The data type of the system matrix.
+    matrix_property : str, optional
+        Symmetry and definiteness property of the system matrix.
+    matrix_view : str, optional
+        Sparsity view of the system matrix.
 
     Returns
     -------
@@ -107,62 +155,28 @@ def resolve_solver_class(
     """
     if solver_name == "auto":
         if comm is not None and comm.size > 1:
-            return _select_distributed_solver_class()
-        return _select_non_distributed_solver_class()
+            return _select_distributed_solver_class(
+                matrix_dtype=matrix_dtype,
+                matrix_property=matrix_property,
+                matrix_view=matrix_view,
+            )
+        return _select_non_distributed_solver_class(
+            matrix_dtype=matrix_dtype,
+            matrix_property=matrix_property,
+            matrix_view=matrix_view,
+        )
 
     if solver_name == "mock":
-        return _select_non_distributed_solver_class()
+        return _select_non_distributed_solver_class(
+            matrix_dtype=matrix_dtype,
+            matrix_property=matrix_property,
+            matrix_view=matrix_view,
+        )
 
     if solver_name in _SOLVER_REGISTRY:
         return _SOLVER_REGISTRY[solver_name]
 
     raise ValueError(f"Unknown direct solver: '{solver_name}'.")
-
-
-def _select_distributed_solver(
-    inputs: dict[str, Any],
-    solver_options: dict[str, Any],
-) -> WFSolver:
-    """Selects and instantiates the best distributed wave function
-    solver."""
-    solver_cls = _select_distributed_solver_class()
-    if quatrex_comm.rank == 0:
-        print(
-            f"Auto-selecting {solver_cls.__name__} solver for distributed execution.",
-            flush=True,
-        )
-
-    if solver_cls is PETSc:
-        petsc_options = solver_options.get("petsc_options")
-        return PETSc(**inputs, petsc_options=petsc_options)
-
-    return solver_cls(**inputs)
-
-
-def _select_non_distributed_solver(
-    inputs: dict[str, Any],
-) -> WFSolver:
-    """Selects and instantiates the best serial wave function solver."""
-    solver_cls = _select_non_distributed_solver_class(
-        matrix_dtype=inputs.get("matrix_dtype"),
-        matrix_property=inputs.get("matrix_property"),
-        matrix_view=inputs.get("matrix_view"),
-    )
-    if quatrex_comm.rank == 0:
-        print(f"Auto-selecting {solver_cls.__name__} solver.", flush=True)
-    return solver_cls(**inputs)
-
-
-def _auto_select_solver(
-    inputs: dict[str, Any],
-    solver_options: dict[str, Any],
-) -> WFSolver:
-    """Auto-selects the best available wave function solver."""
-    comm = inputs.get("comm")
-    if comm is not None and comm.size > 1:
-        return _select_distributed_solver(inputs, solver_options)
-
-    return _select_non_distributed_solver(inputs)
 
 
 def configure_solver(
@@ -215,13 +229,32 @@ def configure_solver(
         "local_rows": local_rows,
     }
 
-    if solver_name not in ("petsc", "auto"):
+    if solver_name == "auto":
+        solver_cls = resolve_solver_class(
+            "auto",
+            comm=comm,
+            matrix_dtype=matrix_dtype,
+            matrix_property=matrix_property,
+            matrix_view=matrix_view,
+        )
+        if quatrex_comm.rank == 0:
+            suffix = (
+                " for distributed execution"
+                if comm is not None and comm.size > 1
+                else ""
+            )
+            print(
+                f"Auto-selecting {solver_cls.__name__} solver{suffix}.",
+                flush=True,
+            )
+        if solver_cls is not PETSc:
+            opts.pop("petsc_options", None)
+        return solver_cls(**inputs, **opts)
+
+    if solver_name != "petsc":
         opts.pop("petsc_options", None)
 
     if solver_name in _SOLVER_REGISTRY:
         return _SOLVER_REGISTRY[solver_name](**inputs, **opts)
-
-    if solver_name == "auto":
-        return _auto_select_solver(inputs, opts)
 
     raise ValueError(f"Unknown direct solver: '{solver_name}'.")

@@ -80,15 +80,18 @@ class Mock(WFSolver):
             )
 
         from qttools.wave_function_solver.configure import (
-            _select_non_distributed_solver,
+            _select_non_distributed_solver_class,
         )
 
-        self._solver = _select_non_distributed_solver(
-            {
-                "matrix_dtype": self.matrix_dtype,
-                "matrix_property": self.matrix_property,
-                "matrix_view": self.matrix_view,
-            }
+        solver_cls = _select_non_distributed_solver_class(
+            matrix_dtype=self.matrix_dtype,
+            matrix_property=self.matrix_property,
+            matrix_view=self.matrix_view,
+        )
+        self._solver = solver_cls(
+            matrix_dtype=self.matrix_dtype,
+            matrix_property=self.matrix_property,
+            matrix_view=self.matrix_view,
         )
         self._row_offsets: np.ndarray | None = None
 

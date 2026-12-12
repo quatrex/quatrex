@@ -13,7 +13,7 @@ except ImportError:
 from qttools import NDArray, sparse, xp
 from qttools.comm.comm import _SubCommunicator
 from qttools.profiling import Profiler
-from qttools.wave_function_solver.solver import MATRIX_PROPERTIES, SolverState, WFSolver
+from qttools.wave_function_solver.solver import MATRIX_PROPERTIES, WFSolver
 
 profiler = Profiler()
 
@@ -135,8 +135,3 @@ class PARDISO(WFSolver):
             if hasattr(self._context, "close"):
                 self._context.close()
             self._context = None
-
-    def close(self) -> None:
-        """Releases all PARDISO resources held by the solver."""
-        self._reset()
-        self._state = SolverState.UNINITIALIZED

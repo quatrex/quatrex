@@ -110,6 +110,10 @@ class cuDSS(WFSolver):
     inclusive, we use the exclusive convention in this solver to be
     consistent with Python slicing.
 
+    The solver also supports multithreading via the cuDSS threading
+    layer, which can be set via the `CUDSS_THREADING_LIB` environment
+    variable.
+
     To reuse symbolic analysis across multiple `factorize` calls, the
     `indptr` and `indices` device buffers of the CSR matrix must remain
     at the same memory addresses as when `analyze` was called (only

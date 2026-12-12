@@ -13,7 +13,7 @@ except ImportError:
 from qttools import NDArray, sparse, xp
 from qttools.comm.comm import _SubCommunicator
 from qttools.profiling import Profiler
-from qttools.wave_function_solver.solver import SolverState, WFSolver
+from qttools.wave_function_solver.solver import WFSolver
 
 profiler = Profiler()
 
@@ -118,8 +118,3 @@ class MUMPS(WFSolver):
             if hasattr(self._context, "destroy"):
                 self._context.destroy()
             self._context = None
-
-    def close(self) -> None:
-        """Releases all MUMPS resources held by the solver."""
-        self._reset()
-        self._state = SolverState.UNINITIALIZED

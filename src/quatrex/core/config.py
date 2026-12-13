@@ -535,16 +535,15 @@ class SolverConfig(BaseModel):
     """The direct solver to use in `wf` simulations.
 
     If set to `"auto"`, the solver is automatically chosen based on the
-    matrix type and the available direct solver libraries.
+    active backend and available direct solver libraries (cuDSS on GPU,
+    PETSc for distributed CPU, and PARDISO, MUMPS, or SuperLU as serial
+    CPU fallbacks).
 
     In runs with [`low_rank_obc`](qtbm#low_rank_obc) = true, the system
-    matrix will be Hermitian or even real and symmetric in gamma-only
-    simulations. In those cases, libraries that can exploit the symmetry
-    are preferred, i.e., cuDSS on GPU and PARDISO on CPU.
-
-    On GPU, SuperLU is the only fallback option if cuDSS is not
-    available. On CPU, if PARDISO is not available, the fallback options
-    are MUMPS and then SuperLU.
+    matrix is Hermitian or real symmetric in gamma-only simulations.
+    Solvers supporting `"upper"` triangular storage (e.g., cuDSS,
+    PARDISO, Thomas) exploit this symmetry directly, while full-view
+    LU solvers fall back to solving the expanded full matrix.
 
     The Thomas solver involves a straight-forward tiling of the system
     matrix into blocks without reordering. It is therefore important

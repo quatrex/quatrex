@@ -774,8 +774,12 @@ def test_distributed_reuse_and_different_systems(
     ) as solver:
         # 1. Solve first system and reuse factorization with varying
         #    nrhs (exact multiple, non-multiple larger, and smaller).
+        indptr_before = a1_local.indptr.copy()
+        indices_before = a1_local.indices.copy()
         solver.analyze(a1_local)
         solver.factorize(a1_local)
+        assert xp.array_equal(a1_local.indptr, indptr_before)
+        assert xp.array_equal(a1_local.indices, indices_before)
         x1_local = solver.solve(b1_local)
         x1 = xp.concatenate(comm.allgather(x1_local), axis=0)
         assert xp.allclose(a1 @ x1, b1, atol=1e-6)

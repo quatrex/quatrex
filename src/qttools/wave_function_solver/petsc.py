@@ -344,7 +344,12 @@ class PETSc(WFSolver):
         petsc_int_dtype = xp.dtype(petsc.IntType)
         n_local, n = a.shape
         rows = xp.repeat(xp.arange(n_local, dtype=petsc_int_dtype), xp.diff(a.indptr))
-        indices = a.indices.astype(petsc_int_dtype, copy=False)
+        # NOTE: MatSetPreallocationCOO reorders coo_i and coo_j in-place
+        # (e.g. moving diagonal-block columns first for MATMPIAIJ or
+        # sorting unsorted rows). `rows` is newly allocated, so we must
+        # also pass a copy of `a.indices` to avoid corrupting `a`.
+        indices = a.indices.astype(petsc_int_dtype, copy=True)
+        data = xp.ascontiguousarray(a.data)
 
         sizes = (n, n)
         if self._local_rows is not None:
@@ -377,7 +382,7 @@ class PETSc(WFSolver):
         # in-place, and call MatSetValuesCOO again.
         libpetsc.MatSetValuesCOO(
             mat.handle,
-            _get_data_pointer(a.data),
+            _get_data_pointer(data),
             petsc.InsertMode.INSERT_VALUES,
         )
         mat.assemble()

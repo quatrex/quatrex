@@ -86,6 +86,10 @@ class PARDISO(WFSolver):
             local_rows=local_rows,
         )
 
+        # NOTE: The matrix view option is not explicitly passed to
+        # PARDISO. For matrices with symmetric structure, the solver
+        # always uses the upper triangular part, so this is just a hint
+        # to the user.
         if self.matrix_property != "general" and self.matrix_view != "upper":
             raise ValueError(
                 "Invalid matrix_view: 'full' is not valid for symmetric or "
@@ -95,10 +99,6 @@ class PARDISO(WFSolver):
         is_complex = bool(xp.issubdtype(self.matrix_dtype, xp.complexfloating))
         pardiso_type = _PARDISO_MATRIX_TYPES.get((is_complex, self.matrix_property))
         if pardiso_type is None or pardiso_type not in MATRIX_TYPES:
-            # NOTE: The matrix view option is not explicitely passed to
-            # PARDISO. For matrices with symmetric structure, the solver
-            # always uses the upper triangular part, so this is just a
-            # hint to the user.
             raise ValueError(
                 f"Unsupported combination of matrix_dtype='{self.matrix_dtype}' "
                 f"and matrix_property='{self.matrix_property}' for PARDISO."

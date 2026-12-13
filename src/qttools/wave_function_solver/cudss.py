@@ -72,6 +72,7 @@ try:
     _handler = DeviceMemHandler(None, _alloc_cb, _free_cb, b"cupy_pool")
     cudss_available = True
 
+
 except ImportError:
     cudss_available = False
 
@@ -209,6 +210,7 @@ class cuDSS(WFSolver):
                     "'libcudss_commlayer_<mpi|nccl>.so' shared library."
                 )
 
+            # Set up communication layer.
             cudss.set_comm_layer(self._solver_handle, comm_lib)
 
             # Keep the communicator alive to avoid garbage collection of
@@ -234,6 +236,8 @@ class cuDSS(WFSolver):
                         "The provided communicator does not have an NCCL communicator. "
                         "Please set the backend to NCCL."
                     )
+                # Keep this pointer alive to avoid garbage collection of
+                # the underlying NCCL communicator.
                 self._nccl_comm = ctypes.c_void_p(comm._nccl_comm._comm.comm)
                 device_comm_address = ctypes.addressof(self._nccl_comm)
                 device_comm_size = ctypes.sizeof(self._nccl_comm)
@@ -287,8 +291,7 @@ class cuDSS(WFSolver):
         self.close()
 
     def _validate_csr(self, a: sparse.spmatrix) -> None:
-        """Validates that `a` is a CuPy CSR matrix with int32
-        indices."""
+        """Validates that `a` is a CuPy CSR matrix indices."""
         if get_array_module_name(a) != "cupyx":
             raise ValueError(
                 "System matrix a must be a CuPy sparse CSR matrix on the GPU. "
@@ -296,29 +299,55 @@ class cuDSS(WFSolver):
             )
         if not sparse.isspmatrix_csr(a):
             raise ValueError(f"cuDSS requires a CSR matrix, got {type(a).__name__}.")
-        if a.indices.dtype != cp.int32 or a.indptr.dtype != cp.int32:
+        # Check that the matrix type matches the solver's matrix_dtype
+        if a.dtype != self.matrix_dtype:
             raise ValueError(
-                "Matrix has unsupported index data type. "
-                "Expected int32 for both indices and indptr, "
-                f"but got {a.indices.dtype} and {a.indptr.dtype}."
+                f"cuDSS requires a matrix of dtype {self.matrix_dtype}, got {a.dtype}."
             )
 
     def _create_cudss_csr(self, a: sparse.csr_matrix) -> int:
-        """Creates a new cuDSS CSR descriptor for `a`."""
+        """Creates a new cuDSS CSR descriptor for `a`.
+
+        Parameters
+        ----------
+        a : sparse.csr_matrix
+            The sparse system matrix in CSR format.
+
+        Returns
+        -------
+        csr_handle : int
+            The cuDSS matrix handle for the matrix `a`.
+
+        """
         # NOTE: We assume that the matrix is always square and in the
-        # case of a distributed matrix, partitioned along the rows.
+        # case of a distributed matrix, we partition the matrix along
+        # the rows.
         nrows = ncols = a.shape[1]
+
+        nnz = a.nnz
+        # TODO: Official documentation says nnz should be global.
+        # if self._comm is not None:
+        #     nnz = self._comm._mpi_comm.allreduce(nnz)
+
+        if a.indptr.dtype == cp.int32:
+            _index_dtype = nvmath.CudaDataType.CUDA_R_32I
+        elif a.indptr.dtype == cp.int64:
+            _index_dtype = nvmath.CudaDataType.CUDA_R_64I
+        else:
+            raise ValueError(
+                f"cuDSS requires CSR matrix indices to be int32 or int64, got {a.indptr.dtype}."
+            )
 
         csr_handle = cudss.matrix_create_csr(
             nrows=nrows,
             ncols=ncols,
-            nnz=a.nnz,
+            nnz=nnz,
             row_start=a.indptr.data.ptr,
             row_end=0,
             col_indices=a.indices.data.ptr,
             values=a.data.data.ptr,
-            offset_type=nvmath.CudaDataType.CUDA_R_32I,
-            index_type=nvmath.CudaDataType.CUDA_R_32I,
+            offset_type=_index_dtype,
+            index_type=_index_dtype,
             value_type=self._value_type,
             mtype=self._mproperty,
             mview=self._mview,
@@ -331,14 +360,33 @@ class cuDSS(WFSolver):
         return csr_handle
 
     def _create_cudss_array(self, arr: NDArray, nrows_global: int) -> int:
-        """Creates a cuDSS wrapper for a column-major dense array."""
+        """Creates a cuDSS wrapper for a column-major dense array.
+
+        Used for the right-hand side and solution.
+
+        Parameters
+        ----------
+        arr : NDArray
+            The dense array for which to create the cuDSS wrapper.
+        nrows_global : int
+            The global number of rows of the array, which is required
+            for distributed solves. If `arr` is a local slice of a
+            distributed array, this should be the total number of rows
+            in the global array.
+
+        Returns
+        -------
+        array_handle : int
+            The cuDSS matrix handle for the array `arr`.
+
+        """
         array_handle = cudss.matrix_create_dn(
-            nrows=nrows_global,
-            ncols=arr.shape[1],
-            ld=arr.shape[0],
+            nrows=nrows_global,  # global number of rows
+            ncols=arr.shape[1],  # global number of columns
+            ld=arr.shape[0],  # local (!) leading dimension
             values=arr.data.ptr,
             value_type=self._value_type,
-            layout=cudss.Layout.COL_MAJOR,
+            layout=cudss.Layout.COL_MAJOR,  # Fortran order
         )
 
         if self._cudss_local_rows is not None:
@@ -349,7 +397,21 @@ class cuDSS(WFSolver):
     def _execute_phase(
         self, phase: "cudss.Phase", matrix: int, solution: int, rhs: int
     ) -> None:
-        """Executes a specific phase of the cuDSS solver."""
+        """Executes a specific phase of the cuDSS solver.
+
+        Parameters
+        ----------
+        phase : cudss.Phase
+            The phase of the solver to execute (`ANALYSIS`,
+            `FACTORIZATION`, `SOLVE`).
+        matrix : int
+            The cuDSS handle for the system matrix.
+        solution : int
+            The cuDSS handle for the solution array.
+        rhs : int
+            The cuDSS handle for the right-hand side array.
+
+        """
         synchronize_current_stream()
         cudss.execute(
             handle=self._solver_handle,
@@ -363,12 +425,22 @@ class cuDSS(WFSolver):
         synchronize_current_stream()
 
     def _analyze(self, a: sparse.csr_matrix) -> None:
-        """Performs symbolic factorization of the CSR matrix `a`."""
-        self._validate_csr(a)
+        """Performs symbolic factorization of the CSR matrix `a`.
 
+        Parameters
+        ----------
+        a : sparse.csr_matrix
+            The sparse system matrix in CSR format.
+
+        """
+
+        # NOTE: We want to profile inside the method to be able to set
+        # the communicator.
         with profiler.profile_range(
             label="cuDSS: analysis", level="default", comm=self._comm
         ):
+            self._validate_csr(a)
+
             self._reset()
             self._matrix_handle = self._create_cudss_csr(a)
             self._indptr_ptr = a.indptr.data.ptr
@@ -403,9 +475,18 @@ class cuDSS(WFSolver):
                 print(message, flush=True)
 
     def _factorize(self, a: sparse.csr_matrix) -> None:
-        """Performs numerical factorization of the CSR matrix `a`."""
+        """Performs numerical factorization of the CSR matrix `a`.
+
+        Parameters
+        ----------
+        a : sparse.csr_matrix
+            The sparse system matrix in CSR format.
+
+        """
         self._validate_csr(a)
 
+        # It seems for reuse of analysis only indices need to stay at
+        # the same memory location. The data can be updated.
         if a.indptr.data.ptr != self._indptr_ptr:
             raise ValueError(
                 "Cannot reuse cuDSS analysis with a different matrix row pointer "
@@ -427,11 +508,28 @@ class cuDSS(WFSolver):
             self._execute_phase(cudss.Phase.FACTORIZATION, self._matrix_handle, 0, 0)
 
     def _solve(self, b: NDArray) -> NDArray:
-        """Solves the factorized linear system for `b`."""
+        """Solves the factorized linear system for `b`.
+
+        Parameters
+        ----------
+        b : NDArray
+            The dense right-hand side array on the GPU with shape
+            `(n,)` or `(n, batchsize)`.
+
+        Returns
+        -------
+        x : NDArray
+            The solution array with the same shape as `b`.
+
+        """
         if get_array_module_name(b) != "cupy":
             raise ValueError(
                 "Right-hand side b must be a CuPy array on the GPU. "
                 "Please transfer it to the GPU before calling this method."
+            )
+        if b.dtype != self.matrix_dtype:
+            raise ValueError(
+                f"cuDSS requires a right-hand side of dtype {self.matrix_dtype}, got {b.dtype}."
             )
 
         with profiler.profile_range(
@@ -441,9 +539,12 @@ class cuDSS(WFSolver):
             if b.ndim == 1:
                 b = b.reshape(-1, 1)
 
+            # b needs to be fortran contiguous for cuDSS
             b = cp.asfortranarray(b)
             x = cp.zeros_like(b, order="F")
 
+            # Dense descriptors are cheap and their column count changes,
+            # so they are recreated on every call.
             solution_handle = rhs_handle = None
             try:
                 solution_handle = self._create_cudss_array(

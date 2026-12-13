@@ -4,13 +4,14 @@
 
 from __future__ import annotations
 
-# NOTE: petsc4py does not provide a direct way to access the underlying
-# PETSc C library, so we use ctypes to load it manually. Specifically,
-# we want to access the `MatSetPreallocationCOO` and `MatSetValuesCOO`
-# functions, which allow us to set up a matrix in COO format directly on
-# the GPU. Other construction methods (e.g., `MatSetValues`) would
-# require transferring the matrix to the CPU first, and then back to the
-# GPU, which is not so nice. Same story for `MatCreateXXXAIJWithArrays`.
+# NOTE: petsc4py does not provide a direct way to access the
+# underlying PETSc C library, so we use ctypes to load it manually.
+# Specifically, we want to access the `MatSetPreallocationCOO` and
+# `MatSetValuesCOO` functions, which allow us to set up a matrix in
+# COO format directly on the GPU. Other construction methods (e.g.,
+# `MatSetValues`) would require transferring the matrix to the CPU
+# first, and then back to the GPU, which is not so nice. Same story
+# for `MatCreateXXXAIJWithArrays`.
 import ctypes
 import os
 import warnings
@@ -18,6 +19,7 @@ import warnings
 from qttools.utils.gpu_utils import get_array_module_name
 
 try:
+
     import petsc4py
     from petsc4py import PETSc as petsc
 
@@ -29,6 +31,8 @@ try:
         "general": None,
     }
 
+    # The get_config() function ignores environment variables but the
+    # actual `from petsc4py import PETSc` import logic does not.
     petsc4py_config = petsc4py.get_config()
     petsc_dir = os.environ.get("PETSC_DIR", petsc4py_config.get("PETSC_DIR", None))
     petsc_arch = os.environ.get("PETSC_ARCH", petsc4py_config.get("PETSC_ARCH", None))
@@ -36,6 +40,9 @@ try:
     try:
         libpetsc = ctypes.CDLL(f"{petsc_dir}/{petsc_arch}/lib/libpetsc.so")
     except OSError:
+        # If the PETSc library is not found, we can try to load it from
+        # the system library path. This may work if PETSc was installed
+        # system-wide or via a package manager.
         print(
             f"Could not load PETSc library from {petsc_dir}/{petsc_arch}. "
             f"Trying to load from system library path."
@@ -43,33 +50,37 @@ try:
         libpetsc = ctypes.CDLL("libpetsc.so")
 
     libpetsc.MatSetPreallocationCOO.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_longlong,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
+        ctypes.c_void_p,  # Mat A
+        ctypes.c_longlong,  # PetscCount ncoo
+        ctypes.c_void_p,  # PetscInt coo_i[]
+        ctypes.c_void_p,  # PetscInt coo_j[]
     ]
-    libpetsc.MatSetPreallocationCOO.restype = ctypes.c_int
+    libpetsc.MatSetPreallocationCOO.restype = ctypes.c_int  # PetscErrorCode
 
     libpetsc.MatSetValuesCOO.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_int,
+        ctypes.c_void_p,  # Mat A
+        ctypes.c_void_p,  # const PetscScalar coo_v[]
+        ctypes.c_int,  # InsertMode imode
     ]
-    libpetsc.MatSetValuesCOO.restype = ctypes.c_int
+    libpetsc.MatSetValuesCOO.restype = ctypes.c_int  # PetscErrorCode
 
+    # NOTE: To have a copy-free allocation of the rhs and the solution
+    # vector on the GPU, we need to use another PETSc function that is
+    # not exposed in petsc4py.
     libpetsc.MatSeqDenseSetPreallocation.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_void_p,
+        ctypes.c_void_p,  # Mat B
+        ctypes.c_void_p,  # PetscScalar data[]
     ]
-    libpetsc.MatSeqDenseSetPreallocation.restype = ctypes.c_int
+    libpetsc.MatSeqDenseSetPreallocation.restype = ctypes.c_int  # PetscErrorCode
 
     libpetsc.MatMPIDenseSetPreallocation.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_void_p,
+        ctypes.c_void_p,  # Mat B
+        ctypes.c_void_p,  # PetscScalar *data
     ]
-    libpetsc.MatMPIDenseSetPreallocation.restype = ctypes.c_int
+    libpetsc.MatMPIDenseSetPreallocation.restype = ctypes.c_int  # PetscErrorCode
 
     petsc_available = True
+
 
 except (ImportError, OSError):
     petsc_available = False
@@ -95,7 +106,22 @@ DEFAULT_PETSC_OPTIONS = {
 
 
 def _get_data_pointer(arr: NDArray) -> ctypes.c_void_p:
-    """Returns a ctypes pointer to the data of a NumPy or CuPy array."""
+    """Returns a ctypes pointer to the data of an array.
+
+    This function handles both CuPy and NumPy arrays, returning a
+    ctypes pointer to the underlying data buffer.
+
+    Parameters
+    ----------
+    arr : NDArray
+        The array to get the data pointer from.
+
+    Returns
+    -------
+    ctypes.c_void_p
+        A ctypes pointer to the data of the array.
+
+    """
     if type(arr).__module__ == "cupy":
         return ctypes.c_void_p(arr.data.ptr)
 
@@ -103,8 +129,25 @@ def _get_data_pointer(arr: NDArray) -> ctypes.c_void_p:
 
 
 def _get_petsc_mat_type(distributed: bool, dense: bool) -> str:
-    """Resolves the PETSc matrix type based on backend and
-    distribution."""
+    """Resolves PETSc matrix type based on the current configuration.
+
+    Checks context in terms of distributed/sequential, dense/sparse, and
+    GPU/CPU backend to return the appropriate PETSc matrix type string.
+
+    Parameters
+    ----------
+    distributed : bool
+        Whether the matrix is distributed.
+    dense : bool
+        Whether to return a dense matrix type. If `False`, a sparse
+        matrix type will be returned.
+
+    Returns
+    -------
+    str
+        The PETSc matrix type string.
+
+    """
     prefix = "mpi" if distributed else "seq"
 
     if dense:
@@ -137,6 +180,10 @@ class PETSc(WFSolver):
     petsc4py can be built against multiple different architectures. The
     specific PETSc architecture to be used at runtime can be set using
     the `PETSC_ARCH` environment variable.
+
+    PETSc only accepts right-hand side arrays on the host. If the input
+    array is a CuPy array, it will be transferred to the host before
+    solving, and the solution will be transferred back to CuPy.
 
     Parameters
     ----------
@@ -219,6 +266,7 @@ class PETSc(WFSolver):
         if petsc_options:
             merged_options.update(petsc_options)
 
+        # Reject non-direct KSP/PC options.
         if merged_options["ksp_type"] not in _ALLOWED_KSP_TYPES:
             raise ValueError(
                 f"Iterative KSP type '{merged_options['ksp_type']}' is not "
@@ -233,6 +281,7 @@ class PETSc(WFSolver):
         self._mat_solver_type = merged_options.get("pc_factor_mat_solver_type")
         self._last_nrhs: int | None = None
         self._warned_index_upcast: set[str] = set()
+        # NOTE: Object specific options are set using a prefix.
         prefix = f"qttools_{id(self)}_"
         self._options_prefix: str | None = prefix
         self._option_keys: tuple[str, ...] = tuple(merged_options.keys())
@@ -271,10 +320,27 @@ class PETSc(WFSolver):
         self._state = SolverState.UNINITIALIZED
 
     def __del__(self) -> None:
+        """Cleans up the PETSc solver."""
         self.close()
 
     def _create_petsc_csr(self, a: sparse.csr_matrix) -> petsc.Mat:
-        """Creates a PETSc matrix from a CSR matrix."""
+        """Creates a PETSc matrix from a CSR matrix.
+
+        Parameters
+        ----------
+        a : sparse.csr_matrix
+            The sparse matrix in CSR format to convert to a PETSc
+            matrix.
+
+        Returns
+        -------
+        petsc.Mat
+            The PETSc matrix corresponding to the input CSR matrix.
+
+        """
+        # NOTE: We assume that the matrix is always square and in the
+        # case of a distributed matrix, we partition the matrix along
+        # the rows.
         petsc_int_dtype = xp.dtype(petsc.IntType)
         n_local, n = a.shape
         rows = xp.repeat(xp.arange(n_local, dtype=petsc_int_dtype), xp.diff(a.indptr))
@@ -283,7 +349,13 @@ class PETSc(WFSolver):
         sizes = (n, n)
         if self._local_rows is not None:
             num_local_rows = self._local_rows[1] - self._local_rows[0]
+            # NOTE: PETSc requires that the row and column distribution
+            # is the same, especially since we want to get only a part
+            # of the solution vector in the end. Since we feed in the
+            # values along a range of rows, the setup here will probably
+            # incur some communication.
             sizes = ((num_local_rows, n), (num_local_rows, n))
+            # Include the rank offset.
             rows += self._local_rows[0]
 
         mat = petsc.Mat().create(comm=self._mpi_comm)
@@ -301,6 +373,8 @@ class PETSc(WFSolver):
             _get_data_pointer(rows),
             _get_data_pointer(indices),
         )
+        # TODO: Later one will just have to update the `data` buffer
+        # in-place, and call MatSetValuesCOO again.
         libpetsc.MatSetValuesCOO(
             mat.handle,
             _get_data_pointer(a.data),
@@ -310,7 +384,19 @@ class PETSc(WFSolver):
         return mat
 
     def _create_petsc_array(self, arr: NDArray) -> petsc.Mat:
-        """Creates a dense PETSc matrix wrapping `arr`."""
+        """Creates a dense PETSc matrix wrapping `arr`.
+
+        Parameters
+        ----------
+        arr : NDArray
+            The array to convert to a PETSc matrix.
+
+        Returns
+        -------
+        petsc.Mat
+            The dense PETSc matrix wrapping `arr`.
+
+        """
         sizes = arr.shape
         if self._distributed:
             num_local_rows = self._local_rows[1] - self._local_rows[0]
@@ -391,6 +477,9 @@ class PETSc(WFSolver):
 
             transferred = False
             if get_array_module_name(b) == "cupy":
+                # NOTE: PETSc cannot handle CuPy arrays for the RHS and
+                # the solution directly, so we need to transfer the data
+                # to NumPy arrays.
                 b = np.asfortranarray(b.get())
                 transferred = True
 
@@ -427,6 +516,8 @@ class PETSc(WFSolver):
                 self._mat_solve(b, x)
 
             if transferred:
+                # NOTE: Transfer the solution back to the original CuPy
+                # array.
                 x = xp.asarray(x)
 
             return x.reshape(b_shape)

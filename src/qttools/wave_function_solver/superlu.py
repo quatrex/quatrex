@@ -13,6 +13,7 @@ from qttools.wave_function_solver.solver import (
 
 profiler = Profiler()
 
+
 if sparse.__name__ == "cupyx.scipy.sparse":
     from cupyx.scipy.sparse import linalg
 else:

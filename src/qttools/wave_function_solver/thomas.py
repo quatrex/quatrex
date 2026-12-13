@@ -53,7 +53,9 @@ class Thomas(WFSolver):
         Local row range (only single-rank supported).
     overwrite_b : bool, optional
         Whether to overwrite `b` in-place during `solve`. Default is
-        `False`.
+        `False`. If `False`, a copy of `b` is made before solving so the
+        caller's array remains unchanged; if `True`, `b` is modified
+        in-place and its original contents are lost.
 
     """
 
@@ -109,12 +111,29 @@ class Thomas(WFSolver):
         self._a: sparse.csr_matrix | None = None
 
     def _get_block(self, a: sparse.csr_matrix, row: int, col: int) -> NDArray:
-        """Extracts a dense block from the sparse matrix."""
+        """Extracts a dense block from the sparse matrix.
+
+        Parameters
+        ----------
+        a : sparse.csr_matrix
+            The sparse system matrix.
+        row : int
+            The block row index.
+        col : int
+            The block column index.
+
+        Returns
+        -------
+        NDArray
+            The extracted dense block.
+
+        """
         if self.symmetric and col < row:
             return self._get_block(a, row=col, col=row).conj().T
 
         block = _densify(a[self._block_slices[row], self._block_slices[col]])
 
+        # Special case for diagonal blocks if symmetry.
         if self.symmetric and (col == row):
             block += block.conj().T
             xp.fill_diagonal(block, block.diagonal() / 2)
@@ -123,13 +142,24 @@ class Thomas(WFSolver):
 
     @profiler.profile("Thomas: analysis", level="default")
     def _analyze(self, a: sparse.csr_matrix) -> None:
-        """Finds contiguous block-tridiagonal structure of `a`."""
+        """Finds the contiguous block-tridiagonal structure of `a`.
+
+        This traverses the graph of the sparse matrix to find connected
+        components. The blocks are contiguous and with variable size.
+
+        Parameters
+        ----------
+        a : sparse.csr_matrix
+            The sparse system matrix.
+
+        """
         if not sparse.isspmatrix_csr(a):
             raise ValueError(
                 f"Thomas solver requires a CSR matrix, got {type(a).__name__}."
             )
 
         n = a.shape[0]
+
         self._block_slices = []
 
         visited_max = -1
@@ -169,12 +199,30 @@ class Thomas(WFSolver):
     @profiler.profile("Thomas: forward elimination", level="default")
     def _forward_elimination(self, a: sparse.csr_matrix, b: NDArray) -> list[NDArray]:
         """Runs the forward elimination phase of the block Thomas
-        algorithm."""
+        algorithm.
+
+        Parameters
+        ----------
+        a : sparse.csr_matrix
+            The sparse system matrix.
+        b : NDArray
+            The right-hand side vector or matrix (modified in-place).
+
+        Returns
+        -------
+        list[NDArray]
+            The Schur complements calculated during the forward
+            elimination phase.
+
+        """
+
         num_blocks = len(self._block_slices)
         schur_complements = []
         a_ = partial(self._get_block, a)
 
+        # First block.
         a_00_inv = linalg.inv(a_(0, 0))
+
         xp.matmul(
             a_00_inv,
             b[self._block_slices[0]],
@@ -184,6 +232,7 @@ class Thomas(WFSolver):
         if num_blocks > 1:
             schur_complements.append(a_00_inv @ a_(0, 1))
 
+        # Forward elimination for the remaining blocks.
         for i in range(1, num_blocks):
             a_10 = a_(i, i - 1)
             a_00_inv = linalg.inv(a_(i, i) - a_10 @ schur_complements[i - 1])
@@ -194,6 +243,8 @@ class Thomas(WFSolver):
                 out=b[self._block_slices[i]],
             )
 
+            # Store the Schur complement for the next block.
+            # The last block is not needed.
             if i < num_blocks - 1:
                 schur_complements.append(a_00_inv @ a_(i, i + 1))
 
@@ -204,7 +255,17 @@ class Thomas(WFSolver):
         self, schur_complements: list[NDArray], b: NDArray
     ) -> None:
         """Runs the backward substitution phase of the block Thomas
-        algorithm."""
+        algorithm.
+
+        Parameters
+        ----------
+        schur_complements : list[NDArray]
+            The Schur complements calculated during the forward
+            elimination phase.
+        b : NDArray
+            The right-hand side vector or matrix (modified in-place).
+
+        """
         for i in range(len(self._block_slices) - 2, -1, -1):
             b[self._block_slices[i]] -= (
                 schur_complements[i] @ b[self._block_slices[i + 1]]

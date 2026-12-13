@@ -127,9 +127,12 @@ SOLVER_SPECS = [
                     "pc_factor_mat_solver_type": "superlu_dist",
                 }
             },
-            # NOTE: PETSc supports real *or* complex per build (assumed complex
-            # here), and superlu_dist does not support Hermitian matrices.
+            # NOTE: Not the most comprehensive test for PETSc, since it
+            # can handle real *or* complex matrices, just not both
+            # within the same build.
             supports_symmetric_upper=False,
+            # NOTE: superlu_dist does not support Hermitian matrices, so
+            # we cannot test for that here.
             supports_hermitian_upper=False,
         ),
         id="petsc",

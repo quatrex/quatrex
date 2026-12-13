@@ -33,7 +33,27 @@ def _solver_supports(
     matrix_property: str | None,
     matrix_view: str | None,
 ) -> bool:
-    """Checks whether `solver_cls` supports the requested matrix metadata."""
+    """Checks whether `solver_cls` supports the requested matrix
+    metadata.
+
+    Parameters
+    ----------
+    solver_cls : type[WFSolver]
+        The solver class to check.
+    dtype : xp.dtype or None
+        The data type of the system matrix.
+    matrix_property : str or None
+        Symmetry and definiteness property of the system matrix.
+    matrix_view : str or None
+        Sparsity view of the system matrix.
+
+    Returns
+    -------
+    bool
+        True if the solver class supports the requested matrix metadata,
+        False otherwise.
+
+    """
     if dtype is not None and dtype not in solver_cls.valid_dtypes:
         return False
     if (
@@ -59,11 +79,30 @@ def _select_distributed_solver_class(
     matrix_view: str | None = None,
 ) -> type[WFSolver]:
     """Selects the best wave function solver class for distributed
-    execution."""
+    execution.
+
+    Parameters
+    ----------
+    matrix_dtype : xp.dtype or type or str, optional
+        The data type of the system matrix.
+    matrix_property : str, optional
+        Symmetry and definiteness property of the system matrix.
+    matrix_view : str, optional
+        Sparsity view of the system matrix.
+
+    Returns
+    -------
+    type[WFSolver]
+        The selected solver class.
+
+    """
     if not (cudss_available or petsc_available):
         raise ValueError(
             "Distributed execution requires cuDSS or PETSc to be available."
         )
+
+    if xp.__name__ == "numpy":
+        raise ValueError("Distributed CPU execution requires PETSc to be available.")
 
     dtype = xp.dtype(matrix_dtype) if matrix_dtype is not None else None
     candidates: list[type[WFSolver]] = []
@@ -72,8 +111,11 @@ def _select_distributed_solver_class(
     if petsc_available:
         candidates.append(PETSc)
 
+    # NOTE: This check should be redundant.
     if not candidates:
-        raise ValueError("Distributed CPU execution requires PETSc to be available.")
+        raise ValueError(
+            "Distributed execution requires cuDSS or PETSc to be available."
+        )
 
     for solver_cls in candidates:
         if _solver_supports(solver_cls, dtype, matrix_property, matrix_view):
@@ -92,7 +134,23 @@ def _select_non_distributed_solver_class(
     matrix_view: str | None = None,
 ) -> type[WFSolver]:
     """Selects the best wave function solver class for serial
-    execution."""
+    execution.
+
+    Parameters
+    ----------
+    matrix_dtype : xp.dtype or type or str, optional
+        The data type of the system matrix.
+    matrix_property : str, optional
+        Symmetry and definiteness property of the system matrix.
+    matrix_view : str, optional
+        Sparsity view of the system matrix.
+
+    Returns
+    -------
+    type[WFSolver]
+        The selected solver class.
+
+    """
     dtype = xp.dtype(matrix_dtype) if matrix_dtype is not None else None
     candidates: list[type[WFSolver]] = []
 
@@ -128,6 +186,8 @@ def resolve_solver_class(
     """Resolves the concrete solver class that will handle matrix
     solves.
 
+    Note
+    ----
     For `"auto"`, this returns the solver class that auto-selection will
     pick for the active backend, communicator size, and matrix metadata.
     For `"mock"`, this returns the underlying serial solver class that

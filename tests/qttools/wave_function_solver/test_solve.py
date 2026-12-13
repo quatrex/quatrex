@@ -29,7 +29,26 @@ from .conftest import WFSolverSpec, nvmath_available, petsc_available
 def _assemble_banded_matrix(
     n: int, format: str, dtype: xp.dtype = xp.dtype("complex128")
 ) -> sparse.spmatrix:
-    """Assembles a random diagonally dominant banded matrix."""
+    """Assembles a random diagonally dominant banded matrix.
+
+    Parameters
+    ----------
+    n : int
+        Number of rows/columns in the square matrix.
+    format : str
+        The format of the sparse matrix (e.g., `'csr'`, `'csc'`,
+        `'coo'`).
+    dtype : xp.dtype, optional
+        The data type of the generated matrix. Default is
+        `xp.dtype("complex128")`.
+
+    Returns
+    -------
+    a : sparse.spmatrix
+        The generated sparse banded system matrix in the specified
+        format.
+
+    """
     # NOTE: Important that the number of diagonals is not too small,
     # otherwise the absence of pivoting in the Thomas algorithm will
     # lead to large errors.
@@ -37,6 +56,8 @@ def _assemble_banded_matrix(
     offsets = xp.arange(-num_diags // 2, num_diags // 2)
 
     a = sparse.diags(
+        # This roughly mimics the decay of off-diagonal elements in a
+        # Hamiltonian matrix.
         xp.exp(-5 * xp.abs(offsets)),
         offsets=offsets,
         shape=(n, n),
@@ -50,6 +71,8 @@ def _assemble_banded_matrix(
         scale = rng.random(a.data.shape)
     a = a.astype(dtype)
     a.data = (a.data * scale).astype(dtype)
+
+    # Make the matrix strongly diagonally dominant.
     a.setdiag(xp.abs(a.diagonal() * 10).astype(dtype))
     return a.asformat(format)
 
@@ -64,7 +87,48 @@ def _assemble_system(
     matrix_property: str = "general",
     matrix_view: str = "full",
 ) -> tuple[sparse.spmatrix, sparse.spmatrix, NDArray]:
-    """Assembles a sparse linear system `(a_full, a_view, b)`."""
+    """Assembles a random sparse system of equations.
+
+    Parameters
+    ----------
+    n : int
+        Number of rows/columns in the square matrix.
+    m : int
+        Number of columns in the right-hand side matrix.
+    sparse_format : str
+        The format of the sparse matrix (e.g., `'csc'`, `'csr'`,
+        `'coo'`).
+    order : str, optional
+        The memory order of the right-hand side matrix, `'C'` for
+        row-major or `'F'` for column-major. Default is `'C'`.
+    use_banded : bool, optional
+        Whether to assemble a banded matrix instead of a general sparse
+        matrix. Default is `False`. If `True`, the matrix will have a
+        bandwidth of approximately `n // 2`, which is suitable for
+        testing the Thomas solver. If `False`, a general sparse matrix
+        with random sparsity pattern will be generated, which is better
+        for testing the other solvers.
+    dtype : xp.dtype, optional
+        The data type of the system matrix and right-hand side. Default
+        is `xp.dtype("complex128")`.
+    matrix_property : str, optional
+        Symmetry and definiteness property of the system matrix. Default
+        is `"general"`.
+    matrix_view : str, optional
+        Sparsity view to extract (`"full"`, `"upper"`, or `"lower"`).
+        Default is `"full"`.
+
+    Returns
+    -------
+    a : sparse.spmatrix
+        The full generated sparse system matrix in the specified format.
+    a_view : sparse.spmatrix
+        The requested view of the system matrix (`a`, `triu(a)`, or
+        `tril(a)`).
+    b : NDArray
+        The right-hand side matrix with shape `(n, m)`.
+
+    """
     dtype = xp.dtype(dtype)
     is_complex = xp.issubdtype(dtype, xp.complexfloating)
 
@@ -780,6 +844,8 @@ def test_distributed_real_symmetric_system(n: int, m: int, solver_spec: WFSolver
     section_offsets = [sum(section_sizes[:i]) for i in range(comm.size + 1)]
     local_rows = (section_offsets[comm.rank], section_offsets[comm.rank + 1])
 
+    # Cut the local matrix to only include the upper triangular part, as
+    # expected by the solver.
     a_local = sparse.triu(a, format=fmt)[local_rows[0] : local_rows[1], :]
     b_local = xp.require(
         b[local_rows[0] : local_rows[1], :],

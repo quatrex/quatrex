@@ -44,7 +44,9 @@ class MUMPS(WFSolver):
     ordering : str, optional
         The ordering method to use for the matrix factorization. Valid
         options are `'amd'`, `'amf'`, `'scotch'`, `'pord'`, `'metis'`,
-        `'qamd'`, and `'auto'`. Default is `'metis'`.
+        `'qamd'`, and `'auto'`. The `'metis'` and `'scotch'` orderings
+        are apparently usually pretty good. The `'auto'` option will let
+        MUMPS choose the "best" ordering. Default is `'metis'`.
     verbose : bool, optional
         If True, enable verbose output from MUMPS. Default is False.
 

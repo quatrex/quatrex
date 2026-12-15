@@ -14,7 +14,7 @@ from qttools.utils.mpi_utils import get_section_sizes
 
 
 class Beyn(NEVP):
-    """Beyn's integral method for solving NEVP.[^1]
+    r"""Beyn's integral method for solving NEVP.[^1]
 
     This is implemented along the lines of what is described in [^2].
 
@@ -30,11 +30,24 @@ class Beyn(NEVP):
         The outer radius of the annulus for the contour integration.
     r_i : float
         The inner radius of the annulus for the contour integration.
-    m_0 : int
+    m_0 : int | None
         Guess for the number of eigenvalues that lie in the subspace.
+        If `None`, it is set to `subspace_factor` times the number of
+        eigenvalues inside the annulus, which is counted with the
+        argument principle
+        \(n_\Gamma = \frac{1}{2\pi i} \oint_\Gamma
+        \mathrm{tr}( T(z)^{-1} T'(z) ) \, dz\)
+        from the operator inverses of the contour integration.
     num_quad_points : int
         The number of quadrature points to use for the contour
         integration.
+    subspace_factor : float, optional
+        Factor between the subspace size and the number of eigenvalues
+        inside the annulus. Only used if `m_0` is `None`.
+    min_subspace : int, optional
+        Lower bound for the estimated subspace size. Guards against an
+        underestimated eigenvalue count (e.g. for a too thin annulus).
+        Capped at the system dimension. Only used if `m_0` is `None`.
     num_threads_contour : int, optional
         The number of cuda threads to use for the contour integration kernel.
         Only relevant for GPU computations.
@@ -61,8 +74,10 @@ class Beyn(NEVP):
         self,
         r_o: float,
         r_i: float,
-        m_0: int,
+        m_0: int | None,
         num_quad_points: int,
+        subspace_factor: float = 1.5,
+        min_subspace: int = 20,
         num_threads_contour: int = 1024,
         eig_compute_location: str = "numpy",
         project_compute_location: str = "numpy",
@@ -75,6 +90,8 @@ class Beyn(NEVP):
         self.r_i = r_i
         self.m_0 = m_0
         self.num_quad_points = num_quad_points
+        self.subspace_factor = subspace_factor
+        self.min_subspace = min_subspace
         self.num_threads_contour = num_threads_contour
         self.eig_compute_location = eig_compute_location
         self.project_compute_location = project_compute_location
@@ -176,7 +193,9 @@ class Beyn(NEVP):
 
         return a, q
 
-    def _contour_integrate(self, a_xx: tuple[NDArray, ...]) -> tuple[NDArray, NDArray]:
+    def _contour_integrate(
+        self, a_xx: tuple[NDArray, ...], count: bool = False
+    ) -> tuple[NDArray, NDArray, NDArray | None]:
         """Computes the contour integral of the operator inverse.
 
         Parameters
@@ -184,6 +203,9 @@ class Beyn(NEVP):
         a_xx : tuple[NDArray, ...]
             The coefficient blocks of the non-linear eigenvalue problem
             from lowest to highest order.
+        count : bool, optional
+            Whether to also count the eigenvalues inside the annulus
+            with the argument principle.
 
         Returns
         -------
@@ -191,6 +213,9 @@ class Beyn(NEVP):
             The first moment of the contour integral.
         q1 : NDArray
             The second moment of the contour integral.
+        counts : NDArray | None
+            The number of eigenvalues inside the annulus per batch, or
+            `None` if `count` is `False`.
 
         """
 
@@ -210,6 +235,8 @@ class Beyn(NEVP):
 
         q0 = xp.zeros_like(a_xx[0])
         q1 = xp.zeros_like(a_xx[0])
+        counts = xp.zeros(a_xx[0].shape[0]) if count else None
+        b = len(a_xx) // 2
         a_xx = [a_x[:, xp.newaxis, :, :] for a_x in a_xx]
 
         for j in range(len(self.contour_displacements) - 1):
@@ -234,7 +261,86 @@ class Beyn(NEVP):
             q0 += xp.sum(w_j * z_oj * inv_Tz_o - w_j * z_ij * inv_Tz_i, axis=1)
             q1 += xp.sum(w_j * z_oj**2 * inv_Tz_o - w_j * z_ij**2 * inv_Tz_i, axis=1)
 
-        return q0, q1
+            if count:
+                counts += self._argument_principle_sum(
+                    a_xx, z_oj, w_j, inv_Tz_o, b
+                ) - self._argument_principle_sum(a_xx, z_ij, w_j, inv_Tz_i, b)
+
+        if count:
+            counts = xp.rint(counts).astype(int)
+
+        return q0, q1, counts
+
+    @staticmethod
+    def _argument_principle_sum(
+        a_xx: list[NDArray], z: NDArray, w: NDArray, inv_Tz: NDArray, b: int
+    ) -> NDArray:
+        """Sums `w z tr(T(z)^{-1} T'(z))` over the given quadrature points.
+
+        Parameters
+        ----------
+        a_xx : list[NDArray]
+            The coefficient blocks with a broadcast quadrature axis.
+        z : NDArray
+            The quadrature points, with shape `(1, n, 1, 1)`.
+        w : NDArray
+            The quadrature weights, with shape `(1, n, 1, 1)`.
+        inv_Tz : NDArray
+            The operator inverses at the quadrature points.
+        b : int
+            The highest order of the Laurent polynomial.
+
+        Returns
+        -------
+        NDArray
+            The real part of the sum per batch.
+
+        """
+        d_operator = sum(
+            n * z ** (n - 1) * a_xn for a_xn, n in zip(a_xx, range(-b, b + 1)) if n != 0
+        )
+        # tr(A @ B) without forming the product.
+        trace = xp.einsum("bqij,bqji->bq", inv_Tz, d_operator)
+        return xp.real(xp.sum((w * z)[..., 0, 0] * trace, axis=1))
+
+    def _subspace_size(self, d: int, counts: NDArray | None) -> int:
+        """Determines the size of the subspace.
+
+        Parameters
+        ----------
+        d : int
+            The dimension of the system.
+        counts : NDArray | None
+            The number of eigenvalues inside the annulus per batch. Only
+            used if `m_0` is `None`.
+
+        Returns
+        -------
+        int
+            The subspace size.
+
+        """
+        if self.m_0 is not None:
+            m = self.m_0
+            if m > d and self.use_qr:
+                warnings.warn(
+                    f"Subspace guess {m} is larger than the dimension of "
+                    f"the system {d}. Setting subspace guess to {d}."
+                )
+                m = d
+            return m
+
+        m = int(np.ceil(self.subspace_factor * int(counts.max())))
+        # The floor alone must not trigger the warning below.
+        m = max(m, min(self.min_subspace, d))
+        if m > d:
+            warnings.warn(
+                f"Estimated subspace size {m} is larger than the dimension "
+                f"of the system {d}. Setting subspace size to {d}.",
+                RuntimeWarning,
+            )
+            m = d
+        return max(m, 1)
 
     def _solve_reduced_system(
         self, a: list[NDArray] | NDArray, Y: NDArray, p_back: list[NDArray] | NDArray
@@ -274,7 +380,7 @@ class Beyn(NEVP):
 
         # Get the eigenvalues and eigenvectors.
         if isinstance(a, list):
-            ws = xp.zeros((batchsize, self.m_0), dtype=in_type)
+            ws = xp.zeros((batchsize, Y.shape[-1]), dtype=in_type)
             vs = Y.copy()
 
             for i in range(batchsize):
@@ -312,13 +418,12 @@ class Beyn(NEVP):
 
         batchsize = a_xx[0].shape[0]
 
-        # NOTE: Here we could also use a good initial guess.
-        Y = self.rng.random((batchsize, d, self.m_0)) + 1j * self.rng.random(
-            (batchsize, d, self.m_0)
-        )
-
         # Compute the contour integral.
-        q0, q1 = self._contour_integrate(a_xx)
+        q0, q1, counts = self._contour_integrate(a_xx, count=self.m_0 is None)
+        m = self._subspace_size(d, counts)
+
+        # NOTE: Here we could also use a good initial guess.
+        Y = self.rng.random((batchsize, d, m)) + 1j * self.rng.random((batchsize, d, m))
 
         # Compute first and second moment.
         P_0 = q0 @ Y
@@ -362,20 +467,6 @@ class Beyn(NEVP):
         # allow for higher dimensional inputs
         a_xx = tuple(a_x.reshape(-1, d, d) for a_x in a_xx)
 
-        if d < self.m_0 and self.use_qr:
-            warnings.warn(
-                f"Subspace guess {self.m_0} is larger than the "
-                f"dimension of the system {a_xx[0].shape[-1]}. "
-                f"Setting subspace guess to {a_xx[0].shape[-1]}."
-            )
-            self.old_m_0 = self.m_0
-            self.m_0 = a_xx[0].shape[-1]
-
         ws, vs = self._one_sided(a_xx)
-        ws = ws.reshape(*batch_shape, self.m_0)
-        vs = vs.reshape(*batch_shape, d, self.m_0)
-
-        # reset subspace guess
-        if hasattr(self, "old_m_0"):
-            self.m_0 = self.old_m_0
-        return ws, vs
+        m = ws.shape[-1]
+        return ws.reshape(*batch_shape, m), vs.reshape(*batch_shape, d, m)

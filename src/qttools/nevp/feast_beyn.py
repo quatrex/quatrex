@@ -75,8 +75,16 @@ class FeastBeyn(NEVP):
     subspace_factor : float, optional
         Factor between the subspace size and the number of eigenvalues
         inside the annulus. Only used if `m_0` is `None`.
+    min_subspace : int, optional
+        Lower bound for the estimated subspace size. Guards against an
+        underestimated eigenvalue count (e.g. for a too thin annulus).
+        Capped at the system dimension. Only used if `m_0` is `None`.
     max_iterations : int, optional
         Maximum number of FEAST iterations after the Beyn step.
+    min_iterations : int, optional
+        Minimum number of FEAST iterations after the Beyn step. The
+        convergence check is skipped before that. Must not exceed
+        `max_iterations`.
     tol : float, optional
         Tolerance on the relative residual
         \(\|T(\lambda)x\| / (\|x\| \sum_n \|a_n\|_F |\lambda|^n)\).
@@ -96,6 +104,12 @@ class FeastBeyn(NEVP):
         Whether to use a QR instead of an SVD for the projection.
     use_pinned_memory : bool, optional
         Whether to use pinned memory if cupy is used.
+    verbose : bool, optional
+        Whether to print diagnostics for every FEAST iteration (subspace
+        size, number of eigenvalues inside the annulus, converged,
+        spurious and restarted columns, residuals and eigenvalue
+        shifts). Statistics are taken over the whole batch. This forces
+        device synchronizations and should only be used for debugging.
 
     """
 
@@ -106,7 +120,9 @@ class FeastBeyn(NEVP):
         num_quad_points: int,
         m_0: int | None = None,
         subspace_factor: float = 1.5,
+        min_subspace: int = 20,
         max_iterations: int = 5,
+        min_iterations: int = 0,
         tol: float = 1e-8,
         spurious_tol: float = 1e-2,
         num_threads_contour: int = 1024,
@@ -114,6 +130,7 @@ class FeastBeyn(NEVP):
         project_compute_location: str = "numpy",
         use_qr: bool = False,
         use_pinned_memory: bool = True,
+        verbose: bool = False,
     ):
         """Initializes the FEAST-Beyn NEVP solver."""
         self.r_o = r_o
@@ -121,7 +138,14 @@ class FeastBeyn(NEVP):
         self.num_quad_points = num_quad_points
         self.m_0 = m_0
         self.subspace_factor = subspace_factor
+        self.min_subspace = min_subspace
         self.max_iterations = max_iterations
+        if not 0 <= min_iterations <= max_iterations:
+            raise ValueError(
+                f"min_iterations ({min_iterations}) must be between 0 and "
+                f"max_iterations ({max_iterations})."
+            )
+        self.min_iterations = min_iterations
         self.tol = tol
         self.spurious_tol = spurious_tol
         self.num_threads_contour = num_threads_contour
@@ -129,6 +153,7 @@ class FeastBeyn(NEVP):
         self.project_compute_location = project_compute_location
         self.use_qr = use_qr
         self.use_pinned_memory = use_pinned_memory
+        self.verbose = verbose
 
         self.rng = xp.random.default_rng(42)
 
@@ -139,7 +164,7 @@ class FeastBeyn(NEVP):
     def _compute_inverses(
         self, a_xx: tuple[NDArray, ...]
     ) -> tuple[NDArray, NDArray, NDArray]:
-        """Computes the operator inverses at all nodes of both circles.
+        r"""Computes the operator inverses at all nodes of both circles.
 
         The inverses are kept in memory for all FEAST iterations, so
         there is no batching over the quadrature points.
@@ -338,8 +363,17 @@ class FeastBeyn(NEVP):
         if self.m_0 is not None:
             m = self.m_0
         else:
-            num_eigs = int(self._count_eigenvalues(a_xx, contour).max())
-            m = int(np.ceil(self.subspace_factor * num_eigs))
+            counts = self._count_eigenvalues(a_xx, contour)
+            num_eigs = int(counts.max())
+            m_est = int(np.ceil(self.subspace_factor * num_eigs))
+            # The floor alone must not trigger the warning below.
+            m = max(m_est, min(self.min_subspace, d))
+            if self.verbose:
+                self._print(
+                    f"argument-principle count per batch: min {int(counts.min())}, "
+                    f"max {num_eigs} -> estimate {m_est}, "
+                    f"min_subspace {self.min_subspace} -> m = {m}"
+                )
 
         if m > d:
             warnings.warn(
@@ -350,6 +384,54 @@ class FeastBeyn(NEVP):
             m = d
 
         return max(m, 1)
+
+    @staticmethod
+    def _print(msg: str) -> None:
+        """Prints a debug message."""
+        print(f"[FEAST-Beyn] {msg}", flush=True)
+
+    def _log_iteration(
+        self,
+        iteration: int,
+        ws: NDArray,
+        ws_prev: NDArray | None,
+        inside: NDArray,
+        spurious: NDArray,
+        degenerate: NDArray,
+        residuals: NDArray,
+    ) -> None:
+        """Prints the diagnostics of one iteration (batch aggregated)."""
+        relevant = inside & ~spurious
+        converged = relevant & (residuals < self.tol)
+        res_relevant = xp.where(relevant, residuals, 0)
+        res_inside = xp.where(inside, residuals, xp.nan)
+
+        n_rel = int(xp.sum(relevant))
+        max_res = float(xp.max(res_relevant)) if n_rel else float("nan")
+        med_res = (
+            float(xp.nanmedian(res_inside)) if int(xp.sum(inside)) else float("nan")
+        )
+
+        if ws_prev is not None:
+            # Shift of each relevant eigenvalue to the closest previous one.
+            prev = xp.where(self._degenerate(ws_prev), xp.inf, ws_prev)
+            shift = xp.min(
+                xp.abs(ws[:, :, xp.newaxis] - prev[:, xp.newaxis, :]), axis=-1
+            ) / xp.maximum(xp.abs(ws), 1)
+            shift = xp.where(relevant, shift, 0)
+            shift_str = f"{float(xp.max(shift)):.2e}" if n_rel else "nan"
+        else:
+            shift_str = "-"
+
+        step = "Beyn" if iteration == 0 else f"it {iteration:2d}"
+        self._print(
+            f"{step}: m={ws.shape[-1]} | inside {int(xp.sum(inside))} | "
+            f"relevant {n_rel} | converged {int(xp.sum(converged))}/{n_rel} | "
+            f"spurious {int(xp.sum(spurious))} | restarted {int(xp.sum(degenerate))} | "
+            f"outside {int(xp.sum(~inside & ~degenerate))} | "
+            f"max res (relevant) {max_res:.2e} | median res (inside) {med_res:.2e} | "
+            f"max rel. shift {shift_str}"
+        )
 
     def _solve(self, a_xx: tuple[NDArray, ...]) -> tuple[NDArray, NDArray]:
         """Solves the batched NEVP with the hybrid iteration."""
@@ -380,8 +462,15 @@ class FeastBeyn(NEVP):
             if ws_prev is not None:
                 spurious = inside & self._flag_spurious(ws, ws_prev, residuals)
 
+            if self.verbose:
+                self._log_iteration(
+                    iteration, ws, ws_prev, inside, spurious, probe, residuals
+                )
+
             relevant = inside & ~spurious
-            if xp.all(~relevant | (residuals < self.tol)):
+            if iteration >= self.min_iterations and xp.all(
+                ~relevant | (residuals < self.tol)
+            ):
                 converged = True
                 break
 
@@ -396,6 +485,13 @@ class FeastBeyn(NEVP):
             q0, q1 = self._moments(contour, vs, residual, ws_safe, probe)
             ws_prev = ws
             ws, vs = self._project_and_solve(q0, q1)
+
+        if self.verbose:
+            self._print(
+                f"{'converged' if converged else 'NOT converged'} after "
+                f"{iteration} FEAST iteration(s); returning {int(xp.sum(spurious))} "
+                f"spurious eigenvalue(s) as zero"
+            )
 
         if not converged:
             warnings.warn(

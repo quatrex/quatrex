@@ -669,10 +669,8 @@ class OBCConfig(BaseModel):
     - `"feast-beyn"`: Uses the hybrid FEAST-Beyn method[^feast-beyn].
       A Beyn step is refined with FEAST-type residual iterations that
       reuse the operator inverses at the quadrature points, which
-      allows for far fewer quadrature points than `"beyn"`. The
-      subspace size is estimated by counting the eigenvalues inside the
-      contour. Also see the [`r_o`](#r_o), [`r_i`](#r_i),
-      [`num_quad_points`](#num_quad_points) and the `feast_*`
+      allows for far fewer quadrature points than `"beyn"`. Also see the [`r_o`](#r_o), [`r_i`](#r_i),
+      [`m_0`](#m_0), [`num_quad_points`](#num_quad_points) and the `feast_*`
       parameters.
 
     - `"full"`: Uses a full dense eigensolver to solve for all
@@ -848,30 +846,41 @@ class OBCConfig(BaseModel):
 
     """
 
-    m_0: PositiveInt = 10
-    """The subspace guess in the contour methods.
+    m_0: PositiveInt | None = None
+    """The subspace size in the contour methods (`"beyn"` and
+    `"feast-beyn"`).
 
-    The guess has to be larger than the expected number of eigenvalues
-    inside the contour. If too small, the method will fail. If too
-    large, the method will be less efficient.
+    If `None` (default), the number of eigenvalues inside the contour is
+    counted with the argument principle and the subspace size is set to
+    [`subspace_factor`](#subspace_factor) times this number (at least
+    [`min_subspace`](#min_subspace)). The count reuses the operator
+    inverses of the contour integration. It requires the quadrature to
+    be accurate, i.e., no eigenvalues very close to the contour. In
+    particular, `r_i` close to one makes the count unreliable.
+
+    If set, this fixed subspace size is used instead. It has to be
+    larger than the expected number of eigenvalues inside the contour.
+    If too small, the method will fail. If too large, the method will be
+    less efficient.
 
     """
 
     num_quad_points: PositiveInt = 20
     """The number of quadrature points for the contour integrals."""
 
+    subspace_factor: PositiveFloat = 1.5
+    """Ratio of subspace size to the number of eigenvalues inside the
+    contour. Only used if [`m_0`](#m_0) is `None`."""
+
+    min_subspace: PositiveInt = 20
+    """Minimum size of the estimated subspace (capped at the system
+    dimension). Protects against an underestimated eigenvalue count,
+    e.g., for a thin annulus. Only used if [`m_0`](#m_0) is `None`."""
+
     # Parameters for the hybrid FEAST-Beyn NEVP solver.
-    feast_auto_subspace: bool = True
-    """Whether to estimate the subspace size in `"feast-beyn"`.
-
-    If `True`, the number of eigenvalues inside the contour is counted
-    with the argument principle and the subspace size is set to
-    [`feast_subspace_factor`](#feast_subspace_factor) times this
-    number. If `False`, [`m_0`](#m_0) is used instead.
-
-    The count requires the quadrature to be accurate, i.e., no
-    eigenvalues very close to the contour. In particular, `r_i` close
-    to one makes the count unreliable.
+    feast_max_iterations: NonNegativeInt = 5
+    """Maximum number of FEAST iterations after the initial Beyn step in
+    `"feast-beyn"`.
 
     !!! note
         The operator inverses at all quadrature points are kept in
@@ -883,14 +892,11 @@ class OBCConfig(BaseModel):
 
     """
 
-    feast_subspace_factor: PositiveFloat = 1.5
-    """Ratio of subspace size to the number of eigenvalues inside the
-    contour in `"feast-beyn"`. Only used if
-    [`feast_auto_subspace`](#feast_auto_subspace) is `True`."""
-
-    feast_max_iterations: NonNegativeInt = 5
-    """Maximum number of FEAST iterations after the initial Beyn step in
-    `"feast-beyn"`."""
+    feast_min_iterations: NonNegativeInt = 0
+    """Minimum number of FEAST iterations after the initial Beyn step in
+    `"feast-beyn"`, performed even if the eigenpairs are already
+    converged. Must not exceed
+    [`feast_max_iterations`](#feast_max_iterations)."""
 
     feast_tol: PositiveFloat = 1e-8
     r"""Convergence tolerance of `"feast-beyn"` on the relative residual
@@ -901,6 +907,12 @@ class OBCConfig(BaseModel):
     """Relative distance an unconverged eigenvalue may have from all
     eigenvalues of the previous iteration before it is flagged as
     spurious in `"feast-beyn"`. Spurious eigenpairs are discarded."""
+
+    feast_verbose: bool = False
+    """Whether `"feast-beyn"` prints diagnostics for every iteration
+    (subspace size, eigenvalues inside the annulus, converged, spurious
+    and restarted columns, maximum residual, eigenvalue shift). Only
+    meant for debugging, as it forces device synchronizations."""
 
     memoizer: MemoizerConfig = MemoizerConfig()
     """Options for memoizing the surface Green's functions."""

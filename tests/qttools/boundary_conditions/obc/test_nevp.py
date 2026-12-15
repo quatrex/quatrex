@@ -152,3 +152,42 @@ def test_feast_beyn_fixed_subspace(a_xx: tuple[NDArray, ...]):
     ws, vs = FeastBeyn(r_o=10, r_i=0.8, num_quad_points=16, m_0=20)(a_xx)
     assert ws.shape[-1] == 20
     assert vs.shape[-1] == 20
+
+
+@pytest.mark.parametrize("contour_batch_size", [None, 5])
+def test_beyn_eigenvalue_count(a_xx: tuple[NDArray, ...], contour_batch_size):
+    """Tests the argument-principle count during Beyn's contour integration."""
+    r_o, r_i = 10, 0.8
+    beyn = Beyn(
+        r_o=r_o,
+        r_i=r_i,
+        m_0=None,
+        num_quad_points=32,
+        contour_batch_size=contour_batch_size,
+    )
+    a_xx_b = tuple(a_x.reshape(-1, *a_x.shape[-2:]) for a_x in a_xx)
+    __, __, counts = beyn._contour_integrate(a_xx_b, count=True)
+    assert xp.all(counts == _num_eigenvalues_in_annulus(a_xx_b, r_i, r_o))
+
+
+@pytest.mark.parametrize("use_qr", [False, True])
+def test_beyn_auto_subspace(a_xx: tuple[NDArray, ...], use_qr: bool):
+    """Tests that Beyn with an estimated subspace finds all eigenpairs."""
+    r_o, r_i = 10, 0.8
+    beyn = Beyn(r_o=r_o, r_i=r_i, m_0=None, num_quad_points=32, use_qr=use_qr)
+    ws, vs = beyn(a_xx)
+
+    num_eigs = _num_eigenvalues_in_annulus(a_xx, r_i, r_o)
+    d = a_xx[0].shape[-1]
+    expected_m = min(max(int(np.ceil(1.5 * int(num_eigs.max()))), min(20, d)), d)
+    assert ws.shape[-1] == expected_m
+    assert vs.shape[-1] == expected_m
+    assert beyn.m_0 is None
+
+    # Every eigenvalue inside the annulus is recovered. Plain Beyn may
+    # additionally return spurious eigenvalues, so no equality here.
+    ws_ref, __ = Full()(a_xx)
+    for e in range(ws.shape[0]):
+        abs_ref = xp.abs(ws_ref[e])
+        for w in ws_ref[e][(abs_ref > r_i) & (abs_ref < r_o)]:
+            assert xp.min(xp.abs(ws[e] - w)) < 1e-3 * max(abs(w), 1)

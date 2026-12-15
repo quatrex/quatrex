@@ -140,6 +140,14 @@ method consists of the following steps:
     can choose between a QR or SVD decomposition. The QR decomposition
     is faster, but leads to the contour algorithm being less robust.
 
+!!! info "Subspace size"
+    By default ([`m_0`](../parameters/obc.md#m_0) unset), the subspace
+    size is estimated by counting the eigenvalues inside the annulus
+    with the argument principle (see the hybrid FEAST-Beyn method
+    below). The count reuses the operator inverses of the contour
+    integration, so it comes at little extra cost. Setting `m_0` fixes
+    the subspace size instead.
+
 ### Hybrid FEAST-Beyn Method
 
 The accuracy of Beyn's method is limited by the number of quadrature
@@ -163,7 +171,8 @@ $T(z)^{-1}$ are computed once and reused in all iterations, so every
 iteration only costs matrix multiplications. In practice, far fewer
 quadrature points than for Beyn's method are required.
 
-The method also chooses the subspace size by itself. The number of
+Unless [`m_0`](../parameters/obc.md#m_0) is set, the subspace size is
+chosen automatically (also for Beyn's method). The number of
 eigenvalues inside the annulus is counted with the argument principle,
 
 $$
@@ -175,7 +184,7 @@ n_\Gamma = \frac{1}{2\pi i} \oint_\Gamma
 $$
 
 and the subspace size is set to
-[`feast_subspace_factor`](../parameters/obc.md#feast_subspace_factor)
+[`subspace_factor`](../parameters/obc.md#subspace_factor)
 $\times\, n_\Gamma$. Unconverged eigenvalues that are far (relative
 distance [`feast_spurious_tol`](../parameters/obc.md#feast_spurious_tol))
 from every eigenvalue of the previous iteration are considered spurious

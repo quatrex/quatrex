@@ -7,7 +7,7 @@ import numpy as np
 from qttools import NDArray, sparse, xp
 from qttools.boundary_conditions import lyapunov, obc
 from qttools.comm import comm
-from qttools.nevp import NEVP, Beyn, Full
+from qttools.nevp import NEVP, Beyn, FeastBeyn, Full
 from quatrex.bandstructure.contact import contact_band_structure
 from quatrex.contact.base import BaseContact
 from quatrex.core.config import (
@@ -445,11 +445,32 @@ class SCBAContact(BaseContact):
                 r_i=obc_config.r_i ** (1 / block_sections),
                 m_0=obc_config.m_0,
                 num_quad_points=obc_config.num_quad_points,
+                subspace_factor=obc_config.subspace_factor,
+                min_subspace=obc_config.min_subspace,
                 num_threads_contour=nevp_config.num_threads_contour,
                 eig_compute_location=nevp_config.eig_compute_location,
                 project_compute_location=nevp_config.project_compute_location,
                 use_qr=nevp_config.use_qr,
                 contour_batch_size=nevp_config.contour_batch_size,
+                use_pinned_memory=nevp_config.use_pinned_memory,
+            )
+        if obc_config.nevp_solver == "feast-beyn":
+            return FeastBeyn(
+                r_o=obc_config.r_o ** (1 / block_sections),
+                r_i=obc_config.r_i ** (1 / block_sections),
+                num_quad_points=obc_config.num_quad_points,
+                m_0=obc_config.m_0,
+                subspace_factor=obc_config.subspace_factor,
+                min_subspace=obc_config.min_subspace,
+                max_iterations=obc_config.feast_max_iterations,
+                min_iterations=obc_config.feast_min_iterations,
+                tol=obc_config.feast_tol,
+                spurious_tol=obc_config.feast_spurious_tol,
+                verbose=obc_config.feast_verbose,
+                num_threads_contour=nevp_config.num_threads_contour,
+                eig_compute_location=nevp_config.eig_compute_location,
+                project_compute_location=nevp_config.project_compute_location,
+                use_qr=nevp_config.use_qr,
                 use_pinned_memory=nevp_config.use_pinned_memory,
             )
         if obc_config.nevp_solver == "full":

@@ -643,7 +643,7 @@ class OBCConfig(BaseModel):
 
     """
 
-    nevp_solver: Literal["beyn", "full"] = "full"
+    nevp_solver: Literal["beyn", "feast-beyn", "full"] = "full"
     r"""The NEVP solver to use for the spectral OBC algorithm.
 
     The contact eigenvalue problem is a polynomial eigenvalue problem of
@@ -666,6 +666,13 @@ class OBCConfig(BaseModel):
       [`m_0`](#m_0), and [`num_quad_points`](#num_quad_points)
       parameters for configuration of the contour integral method.
 
+    - `"feast-beyn"`: Uses the hybrid FEAST-Beyn method[^feast-beyn].
+      A Beyn step is refined with FEAST-type residual iterations that
+      reuse the operator inverses at the quadrature points, which
+      allows for far fewer quadrature points than `"beyn"`. Also see the [`r_o`](#r_o), [`r_i`](#r_i),
+      [`m_0`](#m_0), [`num_quad_points`](#num_quad_points) and the `feast_*`
+      parameters.
+
     - `"full"`: Uses a full dense eigensolver to solve for all
       eigenvalues, linearizing the original polynomial problem. This
       results in a doubled problem size which is also not reduced by
@@ -677,6 +684,9 @@ class OBCConfig(BaseModel):
     [^beyn]: W.-J. Beyn, An integral method for solving nonlinear
         eigenvalue problems, Linear Algebra and its Applications, 2012,
         https://doi.org/10.1016/j.laa.2011.03.030.
+
+    [^feast-beyn]: J. Brenneck and E. Polizzi, An Iterative Method for
+        Contour-Based Nonlinear Eigensolvers, arXiv:2007.03000, 2020.
 
     """
 
@@ -836,17 +846,73 @@ class OBCConfig(BaseModel):
 
     """
 
-    m_0: PositiveInt = 10
-    """The subspace guess in the contour methods.
+    m_0: PositiveInt | None = None
+    """The subspace size in the contour methods (`"beyn"` and
+    `"feast-beyn"`).
 
-    The guess has to be larger than the expected number of eigenvalues
-    inside the contour. If too small, the method will fail. If too
-    large, the method will be less efficient.
+    If `None` (default), the number of eigenvalues inside the contour is
+    counted with the argument principle and the subspace size is set to
+    [`subspace_factor`](#subspace_factor) times this number (at least
+    [`min_subspace`](#min_subspace)). The count reuses the operator
+    inverses of the contour integration. It requires the quadrature to
+    be accurate, i.e., no eigenvalues very close to the contour. In
+    particular, `r_i` close to one makes the count unreliable.
+
+    If set, this fixed subspace size is used instead. It has to be
+    larger than the expected number of eigenvalues inside the contour.
+    If too small, the method will fail. If too large, the method will be
+    less efficient.
 
     """
 
     num_quad_points: PositiveInt = 20
     """The number of quadrature points for the contour integrals."""
+
+    subspace_factor: PositiveFloat = 1.5
+    """Ratio of subspace size to the number of eigenvalues inside the
+    contour. Only used if [`m_0`](#m_0) is `None`."""
+
+    min_subspace: PositiveInt = 20
+    """Minimum size of the estimated subspace (capped at the system
+    dimension). Protects against an underestimated eigenvalue count,
+    e.g., for a thin annulus. Only used if [`m_0`](#m_0) is `None`."""
+
+    # Parameters for the hybrid FEAST-Beyn NEVP solver.
+    feast_max_iterations: NonNegativeInt = 5
+    """Maximum number of FEAST iterations after the initial Beyn step in
+    `"feast-beyn"`.
+
+    !!! note
+        The operator inverses at all quadrature points are kept in
+        memory for the FEAST iterations. This requires
+        `2 * num_quad_points * block_size**2` complex numbers per energy.
+        For this reason, `"feast-beyn"` does not batch the quadrature
+        and ignores
+        [`contour_batch_size`](../parameters/nevp.md#contour_batch_size).
+
+    """
+
+    feast_min_iterations: NonNegativeInt = 0
+    """Minimum number of FEAST iterations after the initial Beyn step in
+    `"feast-beyn"`, performed even if the eigenpairs are already
+    converged. Must not exceed
+    [`feast_max_iterations`](#feast_max_iterations)."""
+
+    feast_tol: PositiveFloat = 1e-8
+    r"""Convergence tolerance of `"feast-beyn"` on the relative residual
+    $\|T(\lambda)x\| / (\|x\| \sum_n \|a_n\|_F |\lambda|^n)$ of all
+    non-spurious eigenpairs inside the contour."""
+
+    feast_spurious_tol: PositiveFloat = 1e-2
+    """Relative distance an unconverged eigenvalue may have from all
+    eigenvalues of the previous iteration before it is flagged as
+    spurious in `"feast-beyn"`. Spurious eigenpairs are discarded."""
+
+    feast_verbose: bool = False
+    """Whether `"feast-beyn"` prints diagnostics for every iteration
+    (subspace size, eigenvalues inside the annulus, converged, spurious
+    and restarted columns, maximum residual, eigenvalue shift). Only
+    meant for debugging, as it forces device synchronizations."""
 
     memoizer: MemoizerConfig = MemoizerConfig()
     """Options for memoizing the surface Green's functions."""
@@ -2148,6 +2214,9 @@ class NEVPConfig(BaseModel):
     `contour_batch_size` parameter determines the number of quadrature
     points to use in each batch. If set to `None`, the entire quadrature
     is performed in a single batch.
+
+    Not used by the `"feast-beyn"` solver, which keeps the operator
+    inverses at all quadrature points in memory anyway.
 
     """
 

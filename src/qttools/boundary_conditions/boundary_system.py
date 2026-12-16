@@ -280,20 +280,25 @@ class BaseBoundarySystem(ABC):
         )
 
         if self.memoization_mode == "auto":
-            # Check for convergence accross all MPI ranks.
-            local_memoizing = xp.sum(
-                (abs_residuals < self.absolute_tol)
-                | (rel_residuals < self.relative_tol)
+            # Check for convergence across all MPI ranks.
+            converged = (abs_residuals < self.absolute_tol) | (
+                rel_residuals < self.relative_tol
             )
-            local_memoizing = xp.array(local_memoizing, dtype=xp.int32)
-            global_memoizing = xp.array([0], dtype=xp.int32)
+            # Normalize per rank, so that ranks handling several energies
+            # or k-points do not produce agreement values above one.
+            num_systems = converged.size
+            local_agreement = xp.array(
+                [xp.sum(converged) / num_systems if num_systems else 1.0],
+                dtype=xp.float64,
+            )
+            global_agreement = xp.array([0.0], dtype=xp.float64)
 
-            comm.stack.all_reduce(local_memoizing, global_memoizing)
+            comm.stack.all_reduce(local_agreement, global_agreement)
 
-            global_memoizing = global_memoizing / comm.stack.size
+            global_agreement = global_agreement / comm.stack.size
 
-            # allow a few ranks to not converge
-            if global_memoizing > self.agreement_threshold:
+            # Allow a small fraction of the systems to not converge.
+            if global_agreement < self.agreement_threshold:
                 # If the result did not converge, recompute it from scratch.
                 return self._solve(boundary_system, contact, **kwargs)
 

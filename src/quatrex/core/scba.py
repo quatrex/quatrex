@@ -24,6 +24,7 @@ from quatrex.electron import (
     SigmaCoulombScreening,
     SigmaFock,
     SigmaPhononDeformationPotential,
+    SigmaPhononEquilibrium,
     SigmaPhononPseudoScattering,
     SigmaPhoton,
 )
@@ -305,6 +306,11 @@ class SCBA(TransportSolver):
                         'The "deformation-potential" model is only implemented for an orthonormal basis.'
                     )
                 self.sigma_phonon = SigmaPhononDeformationPotential(
+                    config, self.electron_energies
+                )
+
+            elif self.config.phonon.model == "equilibrium":
+                self.sigma_phonon = SigmaPhononEquilibrium(
                     config, self.electron_energies
                 )
 

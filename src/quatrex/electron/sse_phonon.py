@@ -231,3 +231,45 @@ class SigmaPhononDeformationPotential(ScatteringSelfEnergy):
 
         sigma_lesser.data = self.m_lesser @ g_lesser.data
         sigma_greater.data = self.m_lesser.T @ g_greater.data
+
+
+class SigmaPhononEquilibrium(ScatteringSelfEnergy):
+    """
+    Computes the electron-phonon self-energy assuming that the phonons
+    remain in equilibrium at a certain temperature.
+
+    Parameters
+    ----------
+    config : QuatrexConfig
+        The configuration object.
+    electron_energies : NDArray
+        The electron energies.
+    """
+
+    def __init__(
+        self,
+        config: QuatrexConfig,
+        electron_energies: NDArray,
+    ) -> None:
+        """Initializes the self-energy."""
+
+        pass  # TODO: implement
+
+    def compute(
+        self, g_lesser: DSDBSparse, g_greater: DSDBSparse, out: tuple[DSDBSparse, ...]
+    ) -> None:
+        """
+        Computes the electron-phonon self-energy assuming equilibrium
+        phonons.
+
+        Parameters
+        ----------
+        g_lesser : DSDBSparse
+            The lesser Green's function.
+        g_greater : DSDBSparse
+            The greater Green's function.
+        out : tuple[DSDBSparse, ...]
+            The lesser, greater and retarded self-energies.
+        """
+
+        pass  # TODO: implement

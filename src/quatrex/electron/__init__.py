@@ -7,6 +7,7 @@ from quatrex.electron.sse_coulomb_screening import SigmaCoulombScreening
 from quatrex.electron.sse_fock import SigmaFock
 from quatrex.electron.sse_phonon import (
     SigmaPhononDeformationPotential,
+    SigmaPhononEquilibrium,
     SigmaPhononPseudoScattering,
 )
 from quatrex.electron.sse_photon import SigmaPhoton
@@ -15,7 +16,8 @@ __all__ = [
     "ElectronSolver",
     "SigmaCoulombScreening",
     "SigmaFock",
-    "SigmaPhononDeformationPotential",
     "SigmaPhononPseudoScattering",
+    "SigmaPhononDeformationPotential",
+    "SigmaPhononEquilibrium",
     "SigmaPhoton",
 ]

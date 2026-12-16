@@ -1486,7 +1486,9 @@ class PhononConfig(BaseModel):
     lyapunov: LyapunovConfig = LyapunovConfig()
     """Parameters concerning the Lyapunov solver."""
 
-    model: Literal["pseudo-scattering", "deformation-potential"] = "pseudo-scattering"
+    model: Literal["pseudo-scattering", "deformation-potential", "equilibrium"] = (
+        "pseudo-scattering"
+    )
     r"""Which model to use for the electron-phonon interaction.
 
     In the monochromatic `"pseudo-scattering"` model, the electron-phonon interaction

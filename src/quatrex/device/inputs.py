@@ -496,6 +496,8 @@ def _wrap_orbital(
             target_matrix[wrapped_orbital_index, wrapped_orbital_index] = (
                 target_on_site_term
             )
+            if sps.issparse(target_matrix):
+                target_matrix.eliminate_zeros()
 
             # Set the origin's column/row to nan: If it is not
             # overwritten in a later iteration, we do not know its

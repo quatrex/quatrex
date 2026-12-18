@@ -253,7 +253,30 @@ class SigmaPhononEquilibrium(ScatteringSelfEnergy):
     ) -> None:
         """Initializes the self-energy."""
 
-        pass  # TODO: implement
+        # TODO: Load instead of generating random coupling constants
+        unit_cell_size = 32
+        cell_cutoff = 2
+        n_phonons = 10
+
+        rng = xp.random.default_rng(seed=0)
+        phonon_energies = 0.1 * rng.random(n_phonons)  # eV
+        # coupling_constants[phonon_energy][block][:, :]
+        coupling_constants_unit_cell = [
+            {
+                (i, 0, 0): rng.normal(
+                    scale=xp.exp(-xp.abs(i)), size=(unit_cell_size, unit_cell_size)
+                )
+                + 1j
+                * rng.normal(
+                    scale=xp.exp(-xp.abs(i)), size=(unit_cell_size, unit_cell_size)
+                )
+                for i in range(-cell_cutoff, cell_cutoff + 1)
+            }
+            for _ in range(n_phonons)
+        ]
+        coupling_constants = []
+        for coupling_dict in coupling_constants_unit_cell:
+            pass  # TODO: upscale?
 
     def compute(
         self, g_lesser: DSDBSparse, g_greater: DSDBSparse, out: tuple[DSDBSparse, ...]

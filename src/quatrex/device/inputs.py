@@ -415,7 +415,7 @@ def _create_matrix_from_unit_cells(
 
 
 def _wrap_orbital(
-    matrix_dict: dict[tuple, sparse.csr_matrix | NDArray],
+    matrix_dict: dict[tuple, sps.csr_matrix | np.ndarray],
     *,
     wrapped_orbital_index: int,
     orbital_cell_offset: int,
@@ -429,7 +429,7 @@ def _wrap_orbital(
 
     Parameters
     ----------
-    matrix_dict : dict[tuple, sparse.csr_matrix | NDArray]
+    matrix_dict : dict[tuple, sps.csr_matrix | np.ndarray]
         The dictionary of matrices corresponding to different periodic
         repetitions.
     wrapped_orbital_index : int
@@ -456,7 +456,7 @@ def _wrap_orbital(
         (slice(None), wrapped_orbital_index, orbital_cell_offset),
         (wrapped_orbital_index, slice(None), -orbital_cell_offset),
     ]:
-        loop_direction = -xp.sign(shift)
+        loop_direction = -np.sign(shift)
         for origin_transport_coord in transport_coords[::loop_direction]:
             origin_coords = list(transverse_coords)
             origin_coords[transport_ind] = origin_transport_coord
@@ -464,7 +464,7 @@ def _wrap_orbital(
 
             origin_matrix = matrix_dict[origin_coords]
             origin_data = origin_matrix[col_slice, row_slice]
-            if sparse.issparse(origin_data):
+            if sps.issparse(origin_data):
                 origin_data = origin_data.toarray()
 
             target_transport_coord = origin_transport_coord + shift
@@ -474,10 +474,10 @@ def _wrap_orbital(
 
             if target_coords not in matrix_dict:
                 # Add a block if there is data to write to it
-                if xp.all(xp.isnan(origin_data)):
+                if np.all(np.isnan(origin_data)):
                     continue
 
-                matrix_dict[target_coords] = xp.full(
+                matrix_dict[target_coords] = np.full(
                     matrix_dict[origin_coords].shape,
                     fill_value=np.nan,
                     dtype=matrix_dict[origin_coords].dtype,
@@ -503,14 +503,14 @@ def _wrap_orbital(
             origin_on_site_term = origin_matrix[
                 wrapped_orbital_index, wrapped_orbital_index
             ]
-            origin_matrix[col_slice, row_slice] = xp.nan
+            origin_matrix[col_slice, row_slice] = np.nan
             origin_matrix[wrapped_orbital_index, wrapped_orbital_index] = (
                 origin_on_site_term
             )
 
 
 def _wrap_matrix_dict(
-    matrix_dict: dict[tuple, sparse.csr_matrix | NDArray],
+    matrix_dict: dict[tuple, sps.csr_matrix | np.ndarray],
     orbital_cell_offsets: NDArray,
     transport_ind: int,
 ) -> None:
@@ -519,7 +519,7 @@ def _wrap_matrix_dict(
 
     Parameters
     ----------
-    matrix_dict : dict[tuple, sparse.csr_matrix | NDArray]
+    matrix_dict : dict[tuple, sps.csr_matrix | np.ndarray]
         The dictionary of matrices corresponding to different periodic
         repetitions.
     orbital_cell_offsets : NDArray
@@ -570,9 +570,9 @@ def _wrap_matrix_dict(
     # Drop matrices where some values are unknown after wrapping
     for key in copy.copy(list(matrix_dict.keys())):
         values = matrix_dict[key]
-        if sparse.issparse(values):
+        if sps.issparse(values):
             values = values.data
-        if xp.any(xp.isnan(values)):
+        if np.any(np.isnan(values)):
             matrix_dict.pop(key)
 
     cells_out = set(matrix_dict.keys())
@@ -587,7 +587,7 @@ def _wrap_matrix_dict(
 
 
 def _check_matrix_dict(
-    matrix_dict: dict[tuple, sparse.csr_matrix | NDArray],
+    matrix_dict: dict[tuple, sps.csr_matrix | np.ndarray],
     *,
     neighbor_cell_cutoff: tuple[NonNegativeInt, NonNegativeInt, NonNegativeInt] | None,
 ) -> None:
@@ -596,7 +596,7 @@ def _check_matrix_dict(
 
     Parameters
     ----------
-    matrix_dict : dict[tuple, sparse.csr_matrix | NDArray]
+    matrix_dict : dict[tuple, sps.csr_matrix | np.ndarray]
         The dictionary of matrices corresponding to different periodic
         repetitions.
     neighbor_cell_cutoff : tuple[NonNegativeInt, NonNegativeInt, NonNegativeInt] | None
@@ -660,7 +660,7 @@ def load_matrices(
     matrix_name: str,
     orbital_cell_offsets: NDArray | None,
     force_complex: bool = False,
-):
+) -> dict:
     """Loads a Hermitian matrix from file
 
     Note
@@ -691,6 +691,8 @@ def load_matrices(
     """
 
     # load the matrices
+    # NOTE: The initial pre-processing is done on the CPU until we
+    # transfer the matrix_dict to the GPU below
     if config.input_dir is None:
         raise ValueError("Input directory not specified")
     matrix_dict = distributed_load(config.input_dir / f"{matrix_name}.h5")
@@ -709,7 +711,6 @@ def load_matrices(
         _wrap_matrix_dict(matrix_dict, orbital_cell_offsets, transport_ind)
 
     # drop half the matrices
-    # NOTE: this is done on the CPU
     matrix_dict = {
         coord: np.triu(matrix) if isinstance(matrix, np.ndarray) else sps.triu(matrix)
         for coord, matrix in matrix_dict.items()

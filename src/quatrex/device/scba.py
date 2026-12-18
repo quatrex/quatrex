@@ -35,6 +35,12 @@ class SCBADevice(BaseDevice):
         Array of orbital coordinates.
     atom_coordinates : NDArray
         Array of atomic coordinates.
+    orbital_cell_offsets : NDArray | None
+        The coordinates of the unit cells each orbital has been wrapped
+        from in the transport direction.
+    atom_cell_offsets : NDArray | None
+        The coordinates of the unit cells each atom has been wrapped
+        from in the transport direction.
     atomic_species : NDArray
         Array of atom symbols for each atom. NOTE: This array is always on the
         host since CuPy does not support string arrays.
@@ -116,6 +122,7 @@ class SCBADevice(BaseDevice):
         hamiltonians, hamiltonian_sparsity_pattern = assemble_matrix(
             config=self.config,
             matrix_name="hamiltonian",
+            orbital_cell_offsets=self.orbital_cell_offsets,
             sparsity_pattern=None,
             shift_kpoints=False,
         )
@@ -125,6 +132,7 @@ class SCBADevice(BaseDevice):
             overlap_matrices, __ = assemble_matrix(
                 config=self.config,
                 matrix_name="overlap",
+                orbital_cell_offsets=self.orbital_cell_offsets,
                 sparsity_pattern=None,
                 shift_kpoints=False,
             )
@@ -234,6 +242,7 @@ class SCBADevice(BaseDevice):
         coulomb_matrix, __ = assemble_matrix(
             config=self.config,
             matrix_name="coulomb_matrix",
+            orbital_cell_offsets=self.orbital_cell_offsets,
             sparsity_pattern=self.sparsity_pattern,
             shift_kpoints=True,
         )

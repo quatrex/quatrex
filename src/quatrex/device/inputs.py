@@ -452,7 +452,7 @@ def _wrap_orbital(
         return
 
     # Shift the columns, then the rows
-    for col_slice, row_slice, shift in [
+    for row_slice, col_slice, shift in [
         (slice(None), wrapped_orbital_index, orbital_cell_offset),
         (wrapped_orbital_index, slice(None), -orbital_cell_offset),
     ]:
@@ -463,7 +463,7 @@ def _wrap_orbital(
             origin_coords = tuple(origin_coords)
 
             origin_matrix = matrix_dict[origin_coords]
-            origin_data = origin_matrix[col_slice, row_slice]
+            origin_data = origin_matrix[row_slice, col_slice]
             if sps.issparse(origin_data):
                 origin_data = origin_data.toarray()
 
@@ -492,7 +492,7 @@ def _wrap_orbital(
             target_on_site_term = target_matrix[
                 wrapped_orbital_index, wrapped_orbital_index
             ]
-            target_matrix[col_slice, row_slice] = origin_data
+            target_matrix[row_slice, col_slice] = origin_data
             target_matrix[wrapped_orbital_index, wrapped_orbital_index] = (
                 target_on_site_term
             )
@@ -503,7 +503,7 @@ def _wrap_orbital(
             origin_on_site_term = origin_matrix[
                 wrapped_orbital_index, wrapped_orbital_index
             ]
-            origin_matrix[col_slice, row_slice] = np.nan
+            origin_matrix[row_slice, col_slice] = np.nan
             origin_matrix[wrapped_orbital_index, wrapped_orbital_index] = (
                 origin_on_site_term
             )

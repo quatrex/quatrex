@@ -96,13 +96,13 @@ def _select_distributed_solver_class(
         The selected solver class.
 
     """
+    if xp.__name__ == "numpy" and not petsc_available:
+        raise ValueError("Distributed CPU execution requires PETSc to be available.")
+
     if not (cudss_available or petsc_available):
         raise ValueError(
             "Distributed execution requires cuDSS or PETSc to be available."
         )
-
-    if xp.__name__ == "numpy":
-        raise ValueError("Distributed CPU execution requires PETSc to be available.")
 
     dtype = xp.dtype(matrix_dtype) if matrix_dtype is not None else None
     candidates: list[type[WFSolver]] = []
@@ -110,12 +110,6 @@ def _select_distributed_solver_class(
         candidates.append(cuDSS)
     if petsc_available:
         candidates.append(PETSc)
-
-    # NOTE: This check should be redundant.
-    if not candidates:
-        raise ValueError(
-            "Distributed execution requires cuDSS or PETSc to be available."
-        )
 
     for solver_cls in candidates:
         if _solver_supports(solver_cls, dtype, matrix_property, matrix_view):

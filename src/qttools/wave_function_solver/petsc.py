@@ -1,5 +1,7 @@
 # Copyright (c) 2024-2026 ETH Zurich and the authors of the qttools package.
 
+"""Includes the PETSc wave function solver."""
+
 from __future__ import annotations
 
 # NOTE: petsc4py does not provide a direct way to access the
@@ -21,14 +23,13 @@ try:
     import petsc4py
     from petsc4py import PETSc as petsc
 
-    petsc_matrix_types = {
-        "real_symmetric_positive_definite": petsc.Mat.Option.SPD,
-        "real_symmetric_indefinite": petsc.Mat.Option.SYMMETRIC,
-        "complex_hermitian_indefinite": petsc.Mat.Option.HERMITIAN,
-        "real_nonsymmetric": None,
-        "complex_nonsymmetric": None,
+    petsc_matrix_properties = {
+        "symmetric_positive_definite": petsc.Mat.Option.SPD,
+        "symmetric_indefinite": petsc.Mat.Option.SYMMETRIC,
+        "hermitian_positive_definite": petsc.Mat.Option.SPD,
+        "hermitian_indefinite": petsc.Mat.Option.HERMITIAN,
+        "general": None,
     }
-    # TODO: Default should probably be structurally_symmetric?
 
     # The get_config() function ignores environment variables but the
     # actual `from petsc4py import PETSc` import logic does not.
@@ -87,14 +88,21 @@ except (ImportError, OSError):
 import numpy as np
 
 from qttools import NDArray, sparse, xp
+from qttools.comm import comm as quatrex_comm
 from qttools.comm.comm import _SubCommunicator
 from qttools.profiling import Profiler
-from qttools.wave_function_solver.solver import WFSolver
+from qttools.wave_function_solver.solver import MATRIX_PROPERTIES, SolverState, WFSolver
 
 profiler = Profiler()
 
 _ALLOWED_KSP_TYPES = {"preonly"}
 _ALLOWED_PC_TYPES = {"lu"}
+
+DEFAULT_PETSC_OPTIONS = {
+    "ksp_type": "preonly",
+    "pc_type": "lu",
+    "pc_factor_mat_solver_type": "superlu_dist",
+}
 
 
 def _get_data_pointer(arr: NDArray) -> ctypes.c_void_p:
@@ -123,16 +131,16 @@ def _get_data_pointer(arr: NDArray) -> ctypes.c_void_p:
 def _get_petsc_mat_type(distributed: bool, dense: bool) -> str:
     """Resolves PETSc matrix type based on the current configuration.
 
-    Checks context in terms of distribted/sequential, dense/sparse, and
+    Checks context in terms of distributed/sequential, dense/sparse, and
     GPU/CPU backend to return the appropriate PETSc matrix type string.
 
     Parameters
     ----------
     distributed : bool
         Whether the matrix is distributed.
-    dense : bool, optional
-        Whether to return a dense matrix type. If False, a sparse
-        matrix type will be returned. Default is False.
+    dense : bool
+        Whether to return a dense matrix type. If `False`, a sparse
+        matrix type will be returned.
 
     Returns
     -------
@@ -155,11 +163,10 @@ def _get_petsc_mat_type(distributed: bool, dense: bool) -> str:
 
 
 class PETSc(WFSolver):
-    """Wavefunction solver using PETSc for sparse matrix solving.
+    """Wavefunction solver using PETSc for sparse direct solves.
 
     For distributed solves, the user must provide a communicator and the
-    local row distribution. The local row distribution is specified as a
-    tuple of the form (start_row, end_row) for each process.
+    local row distribution `(start_row, end_row)`.
 
     Note that PETSc assumes that vectors always have a contiguous range
     of vector entries stored on each MPI rank. Rank 0 will always own
@@ -174,122 +181,147 @@ class PETSc(WFSolver):
     specific PETSc architecture to be used at runtime can be set using
     the `PETSC_ARCH` environment variable.
 
+    PETSc only accepts right-hand side arrays on the host. If the input
+    array is a CuPy array, it will be transferred to the host before
+    solving, and the solution will be transferred back to CuPy.
+
     Parameters
     ----------
-    matrix_type : str, optional
-        The type of the system matrix. This describes properties like
-        symmetry and definiteness. If None, the solver will use a
-        general matrix type.
+    matrix_dtype : xp.dtype or type or str, optional
+        The data type of the system matrix. Must match PETSc's compiled
+        `ScalarType`. Default is `xp.dtype("complex128")`.
+    matrix_property : str, optional
+        Symmetry and definiteness property of the system matrix. Default
+        is `"general"`.
     matrix_view : str, optional
-        The view of the system matrix sparsity. This solver supports
-        'full' and 'upper' views. If None, the solver will use the PETSc
-        default for the given `matrix_type`.
+        Sparsity view of the system matrix. PETSc only supports
+        `"full"`. Default is `"full"`.
     comm : _SubCommunicator, optional
-        The communicator for distributed solves. If None, the solver
-        will assume a single-rank solve. This must be provided together
-        with local_rows.
-    local_rows : tuple, optional
-        A tuple specifying the local row distribution for distributed
-        solves. If None, the solver will assume a single-rank solve.
+        The communicator for distributed solves. Must be provided
+        together with `local_rows`.
+    local_rows : tuple[int, int], optional
+        Exclusive `(start_row, end_row)` range owned by this rank for
+        distributed solves. Must be provided together with `comm`.
     petsc_options : dict, optional
-        A dictionary of PETSc options to set. If None, the solver will
-        use the default PETSc options. This can be used to set options
-        like the solver type, preconditioner, and tolerances. To select
-        an external direct solver, something like `{ksp_type: "preonly",
+        Dictionary of PETSc options merged on top of
+        `DEFAULT_PETSC_OPTIONS`. This can be used to set options like
+        the solver type, preconditioner, and tolerances. To select an
+        external direct solver, something like `{"ksp_type": "preonly",
         "pc_type": "lu", "pc_factor_mat_solver_type": "superlu_dist"}`
         can be used. See the PETSc documentation for more details on
         available options.
+    structurally_symmetric : bool, optional
+        If `True`, marks the PETSc matrix as structurally symmetric
+        (`MAT_STRUCTURALLY_SYMMETRIC`). Default is `False`.
 
     """
 
+    supports_analysis: bool = False
+    supports_factorization: bool = True
+    supports_distributed: bool = True
+    preferred_format: str = "csr"
+    valid_dtypes: tuple[xp.dtype, ...] = (xp.dtype("float64"), xp.dtype("complex128"))
+    valid_properties: tuple[str, ...] = MATRIX_PROPERTIES
+    valid_views: tuple[str, ...] = ("full",)
+
     def __init__(
         self,
-        matrix_type: str | None = None,
-        matrix_view: str | None = None,
+        matrix_dtype: xp.dtype | type | str = xp.complex128,
+        matrix_property: str = "general",
+        matrix_view: str = "full",
         comm: _SubCommunicator | None = None,
         local_rows: tuple[int, int] | None = None,
         petsc_options: dict | None = None,
-    ):
+        structurally_symmetric: bool = False,
+    ) -> None:
         """Initializes the PETSc solver."""
         if not petsc_available:
             raise ImportError(
                 "petsc4py is not available. Please install it to use this solver."
             )
 
-        if matrix_type is not None and matrix_type not in petsc_matrix_types:
-            raise ValueError(
-                f"Invalid matrix type '{matrix_type}'. "
-                f"Valid options are: {list(petsc_matrix_types.keys())}"
-            )
-        if matrix_view not in [None, "full"]:
-            raise ValueError(
-                f"Invalid view '{matrix_view}'. " "Valid options are: None, 'full'."
-            )
-        self.matrix_view = matrix_view
-        self.matrix_type = matrix_type
-
-        if matrix_type is not None and (
-            "real" in matrix_type
-            and petsc.ScalarType != xp.float64
-            or "complex" in matrix_type
-            and petsc.ScalarType != xp.complex128
-        ):
-            raise ValueError(
-                f"Requested matrix type '{matrix_type}' does not match "
-                f"the PETSc scalar type '{petsc.ScalarType}'. Please "
-                "ensure that PETSc is compiled with a matching scalar "
-                "type and/or set the `PETSC_ARCH` environment variable"
-                "accordingly."
-            )
-
-        # Comm and local_rows must be provided together or not at all.
-        if (comm is None) != (local_rows is None):
-            raise ValueError(
-                "Both 'comm' and 'local_rows' must be provided together or not at all."
-            )
-
-        self._distributed = (
-            comm is not None and comm.size > 1 and local_rows is not None
+        super().__init__(
+            matrix_dtype=matrix_dtype,
+            matrix_property=matrix_property,
+            matrix_view=matrix_view,
+            comm=comm,
+            local_rows=local_rows,
         )
 
-        self._comm = comm
-        self._mpi_comm = comm._mpi_comm if self._distributed else petsc.COMM_SELF
-        self._local_rows = local_rows
+        if petsc.ScalarType != self.matrix_dtype:
+            raise ValueError(
+                f"Requested matrix dtype '{self.matrix_dtype}' does not match "
+                f"the PETSc scalar type '{petsc.ScalarType}'. Please ensure "
+                "that PETSc is compiled with a matching scalar type and/or set "
+                "the `PETSC_ARCH` environment variable accordingly."
+            )
 
+        self._mpi_comm = comm._mpi_comm if self._distributed else petsc.COMM_SELF
         self._sparse_mat_type = _get_petsc_mat_type(self._distributed, dense=False)
         self._dense_mat_type = _get_petsc_mat_type(self._distributed, dense=True)
+        self._mproperty = petsc_matrix_properties[self.matrix_property]
+        self._structurally_symmetric = structurally_symmetric
 
-        petsc_options = dict(petsc_options) if petsc_options else {}
+        merged_options = DEFAULT_PETSC_OPTIONS.copy()
+        if petsc_options:
+            merged_options.update(petsc_options)
 
-        # Default to a direct solve, and reject anything else.
-        petsc_options.setdefault("ksp_type", "preonly")
-        petsc_options.setdefault("pc_type", "lu")
-
-        if petsc_options["ksp_type"] not in _ALLOWED_KSP_TYPES:
+        # Reject non-direct KSP/PC options.
+        if merged_options["ksp_type"] not in _ALLOWED_KSP_TYPES:
             raise ValueError(
-                f"Iterative KSP type '{petsc_options['ksp_type']}' is not "
+                f"Iterative KSP type '{merged_options['ksp_type']}' is not "
                 f"supported. Use one of {sorted(_ALLOWED_KSP_TYPES)}."
             )
-        if petsc_options["pc_type"] not in _ALLOWED_PC_TYPES:
+        if merged_options["pc_type"] not in _ALLOWED_PC_TYPES:
             raise ValueError(
-                f"PC type '{petsc_options['pc_type']}' is not a direct solver. "
+                f"PC type '{merged_options['pc_type']}' is not a direct solver. "
                 f"Use one of {sorted(_ALLOWED_PC_TYPES)}."
             )
 
-        # NOTE: Object specific options are set using a prefix
+        self._mat_solver_type = merged_options.get("pc_factor_mat_solver_type")
+        self._last_nrhs: int | None = None
+        self._warned_index_upcast: set[str] = set()
+        # NOTE: Object specific options are set using a prefix.
         prefix = f"qttools_{id(self)}_"
+        self._options_prefix: str | None = prefix
+        self._option_keys: tuple[str, ...] = tuple(merged_options.keys())
         self._ksp = petsc.KSP().create(comm=self._mpi_comm)
         self._ksp.setOptionsPrefix(prefix)
         options = petsc.Options(prefix)
-        for key, value in petsc_options.items():
+        for key, value in merged_options.items():
             options.setValue(key, value)
         self._ksp.setFromOptions()
+        self._matrix = None
 
-    def __del__(self):
-        """Cleans up the PETSc solver."""
+    def _reset(self) -> None:
+        """Resets the KSP and destroys the cached PETSc matrix."""
+        self._last_nrhs = None
+        if getattr(self, "_ksp", None) is not None:
+            self._ksp.reset()
+        if getattr(self, "_matrix", None) is not None:
+            self._matrix.destroy()
+            self._matrix = None
+
+    def close(self) -> None:
+        """Destroys all PETSc resources held by the solver."""
+        self._last_nrhs = None
         if getattr(self, "_ksp", None) is not None:
             self._ksp.destroy()
             self._ksp = None
+        if getattr(self, "_matrix", None) is not None:
+            self._matrix.destroy()
+            self._matrix = None
+        if getattr(self, "_options_prefix", None) is not None:
+            options = petsc.Options(self._options_prefix)
+            for key in self._option_keys:
+                options.delValue(key)
+            self._options_prefix = None
+            self._option_keys = ()
+        self._state = SolverState.UNINITIALIZED
+
+    def __del__(self) -> None:
+        """Cleans up the PETSc solver."""
+        self.close()
 
     def _create_petsc_csr(self, a: sparse.csr_matrix) -> petsc.Mat:
         """Creates a PETSc matrix from a CSR matrix.
@@ -306,24 +338,28 @@ class PETSc(WFSolver):
             The PETSc matrix corresponding to the input CSR matrix.
 
         """
-
         # NOTE: We assume that the matrix is always square and in the
         # case of a distributed matrix, we partition the matrix along
         # the rows.
+        petsc_int_dtype = xp.dtype(petsc.IntType)
         n_local, n = a.shape
-
-        rows = xp.repeat(xp.arange(n_local, dtype=a.indptr.dtype), xp.diff(a.indptr))
+        rows = xp.repeat(xp.arange(n_local, dtype=petsc_int_dtype), xp.diff(a.indptr))
+        # NOTE: MatSetPreallocationCOO reorders coo_i and coo_j in-place
+        # (e.g. moving diagonal-block columns first for MATMPIAIJ or
+        # sorting unsorted rows). `rows` is newly allocated, so we must
+        # also pass a copy of `a.indices` to avoid corrupting `a`.
+        indices = a.indices.astype(petsc_int_dtype, copy=True)
+        data = xp.ascontiguousarray(a.data)
 
         sizes = (n, n)
         if self._local_rows is not None:
             num_local_rows = self._local_rows[1] - self._local_rows[0]
-            # NOTE: PETSc requires that the row and colum distribution
+            # NOTE: PETSc requires that the row and column distribution
             # is the same, especially since we want to get only a part
             # of the solution vector in the end. Since we feed in the
             # values along a range of rows, the setup here will probably
             # incur some communication.
             sizes = ((num_local_rows, n), (num_local_rows, n))
-
             # Include the rank offset.
             rows += self._local_rows[0]
 
@@ -331,34 +367,39 @@ class PETSc(WFSolver):
         mat.setSizes(sizes)
         mat.setType(self._sparse_mat_type)
 
-        option = petsc_matrix_types.get(self.matrix_type)
-        if option is not None:
-            mat.setOption(option, True)
+        if self._mproperty is not None:
+            mat.setOption(self._mproperty, True)
+        if self._structurally_symmetric:
+            mat.setOption(petsc.Mat.Option.STRUCTURALLY_SYMMETRIC, True)
 
         libpetsc.MatSetPreallocationCOO(
             mat.handle,
             a.data.size,
             _get_data_pointer(rows),
-            _get_data_pointer(a.indices),
+            _get_data_pointer(indices),
         )
-
         # TODO: Later one will just have to update the `data` buffer
         # in-place, and call MatSetValuesCOO again.
         libpetsc.MatSetValuesCOO(
             mat.handle,
-            _get_data_pointer(a.data),
+            _get_data_pointer(data),
             petsc.InsertMode.INSERT_VALUES,
         )
-
+        mat.assemble()
         return mat
 
     def _create_petsc_array(self, arr: NDArray) -> petsc.Mat:
-        """Creates a dense PETSc matrix from an array.
+        """Creates a dense PETSc matrix wrapping `arr`.
 
         Parameters
         ----------
         arr : NDArray
             The array to convert to a PETSc matrix.
+
+        Returns
+        -------
+        petsc.Mat
+            The dense PETSc matrix wrapping `arr`.
 
         """
         sizes = arr.shape
@@ -381,120 +422,107 @@ class PETSc(WFSolver):
             libpetsc.MatSeqDenseSetPreallocation(mat.handle, _get_data_pointer(arr))
 
         mat.assemble()
-
         return mat
 
-    @profiler.profile("PETSc solve", level="default")
-    def solve(
-        self,
-        a: sparse.csr_matrix,
-        b: NDArray,
-        reuse_analysis: bool = False,
-        reuse_factorization: bool = False,
-    ):
-        """Solves the sparse linear system a @ x = b using PETSc.
-
-        Note
-        ----
-        PETSc only accepts right-hand side arrays on the host. If the
-        input array is a CuPy array, it will be transferred to the host
-        before solving. The solution will also be returned in the same
-        format as the input array (i.e., if the input is a CuPy array,
-        the solution will be a CuPy array).
-
-        Parameters
-        ----------
-        a : sparse.csr_matrix
-            The sparse system matrix in CSR format.
-        b : NDArray
-            The dense right-hand side array with shape (n, batchsize).
-        reuse_analysis : bool, optional
-            Whether to reuse the symbolic factorization from a previous
-            solve. Default is False. This is useful when solving
-            multiple linear systems with the same sparsity pattern but
-            different numerical values. Currently, this is not supported.
-        reuse_factorization : bool, optional
-            Whether to reuse the numerical factorization from a previous
-            solve. Default is False. This can only be True if
-            reuse_analysis is also True. Note that this must only be
-            True if the matrix values have not changed since the last
-            factorization. Currently, this is not supported.
-
-        Returns
-        -------
-        x : NDArray
-            The solution array with shape (n, batchsize).
-
-        """
-
-        if reuse_factorization or reuse_analysis:
-            warnings.warn(
-                "Reuse of analysis or factorization is not yet supported in the PETSc solver."
-            )
-        if a.dtype != petsc.ScalarType:
-            raise ValueError(
-                f"Data type of a ({a.dtype}) does not match PETSc "
-                f"scalar type ({petsc.ScalarType})."
-            )
-        if b.dtype != petsc.ScalarType:
-            raise ValueError(
-                f"Data type of b ({b.dtype}) does not match PETSc "
-                f"scalar type ({petsc.ScalarType})."
-            )
-        if a.dtype != b.dtype:
-            raise ValueError(
-                f"Data type of a ({a.dtype}) does not match data type "
-                f"of b ({b.dtype})."
-            )
+    def _factorize(self, a: sparse.csr_matrix) -> None:
+        """Assembles the PETSc matrix and runs KSP/PC factorization."""
         if not sparse.isspmatrix_csr(a):
             raise ValueError("Matrix a must be in CSR format.")
-        if a.indptr.dtype != petsc.IntType:
-            raise ValueError(
-                f"Data type of a.indptr ({a.indptr.dtype}) does not match "
-                f"PETSc int type ({petsc.IntType})."
-            )
-        if a.indices.dtype != petsc.IntType:
-            raise ValueError(
-                f"Data type of a.indices ({a.indices.dtype}) does not match "
-                f"PETSc int type ({petsc.IntType})."
-            )
 
-        # TODO: Currently, we need to copy since we allow petsc to
-        # modify the matrix in-place.
-        a = a.copy()
+        petsc_int_dtype = xp.dtype(petsc.IntType)
+        for name, arr in (("indptr", a.indptr), ("indices", a.indices)):
+            if arr.dtype != petsc_int_dtype:
+                if not xp.can_cast(arr.dtype, petsc_int_dtype, casting="safe"):
+                    raise ValueError(
+                        f"Data type of a.{name} ({arr.dtype}) cannot be safely "
+                        f"cast to PETSc int type ({petsc_int_dtype})."
+                    )
+                if name not in self._warned_index_upcast and quatrex_comm.rank == 0:
+                    self._warned_index_upcast.add(name)
+                    warnings.warn(
+                        f"Data type of a.{name} ({arr.dtype}) does not match "
+                        f"PETSc int type ({petsc_int_dtype}); upcasting to "
+                        f"{petsc_int_dtype}.",
+                        UserWarning,
+                    )
 
-        if not xp.isfortran(b):
-            b = xp.asfortranarray(b)
+        with profiler.profile_range(
+            label="PETSc: factorization", level="default", comm=self._comm
+        ):
+            self._reset()
+            self._matrix = self._create_petsc_csr(a)
+            self._ksp.setOperators(self._matrix)
+            self._ksp.setUp()
 
-        if b.ndim == 1:
-            b = b[:, xp.newaxis]
+    def _mat_solve(self, b: np.ndarray, x: np.ndarray) -> None:
+        """Executes a single PETSc `KSP.matSolve` on Fortran-ordered
+        host arrays."""
+        rhs = solution = None
+        try:
+            rhs = self._create_petsc_array(b)
+            solution = self._create_petsc_array(x)
+            self._ksp.matSolve(rhs, solution)
+        finally:
+            if rhs is not None:
+                rhs.destroy()
+            if solution is not None:
+                solution.destroy()
 
-        transferred = False
-        if get_array_module_name(b) == "cupy":
-            # NOTE: PETSc cannot handle CuPy arrays for the RHS and the
-            # solution directly, so we need to transfer the data to
-            # NumPy arrays.
-            b = np.asfortranarray(b.get())
-            transferred = True
+    def _solve(self, b: NDArray) -> NDArray:
+        """Solves the factorized system for `b` using PETSc."""
+        with profiler.profile_range(
+            label="PETSc: solve", level="default", comm=self._comm
+        ):
+            b_shape = b.shape
+            if b.ndim == 1:
+                b = b[:, xp.newaxis]
 
-        x = np.empty_like(b, order="F")
+            if not xp.isfortran(b):
+                b = xp.asfortranarray(b)
 
-        matrix = self._create_petsc_csr(a)
-        rhs = self._create_petsc_array(b)
-        solution = self._create_petsc_array(x)
+            transferred = False
+            if get_array_module_name(b) == "cupy":
+                # NOTE: PETSc cannot handle CuPy arrays for the RHS and
+                # the solution directly, so we need to transfer the data
+                # to NumPy arrays.
+                b = np.asfortranarray(b.get())
+                transferred = True
 
-        self._ksp.setOperators(matrix)
+            x = np.empty_like(b, order="F")
+            nrhs = b.shape[1]
 
-        self._ksp.matSolve(rhs, solution)
+            if self._distributed and self._mat_solver_type == "superlu_dist":
+                # Workaround for SuperLU_DIST caching nrhs-sized buffers
+                # in SolveStruct across KSP.matSolve calls on the same
+                # factors.
+                if self._last_nrhs is None:
+                    self._last_nrhs = nrhs
+                if nrhs == self._last_nrhs:
+                    self._mat_solve(b, x)
+                else:
+                    batch = self._last_nrhs
+                    for start in range(0, nrhs, batch):
+                        stop = min(start + batch, nrhs)
+                        width = stop - start
+                        if width == batch:
+                            b_chunk = np.asfortranarray(b[:, start:stop])
+                            x_chunk = np.empty_like(b_chunk, order="F")
+                            self._mat_solve(b_chunk, x_chunk)
+                            x[:, start:stop] = x_chunk
+                        else:
+                            b_pad = np.zeros(
+                                (b.shape[0], batch), dtype=b.dtype, order="F"
+                            )
+                            b_pad[:, :width] = b[:, start:stop]
+                            x_pad = np.empty_like(b_pad, order="F")
+                            self._mat_solve(b_pad, x_pad)
+                            x[:, start:stop] = x_pad[:, :width]
+            else:
+                self._mat_solve(b, x)
 
-        rhs.destroy()
-        solution.destroy()
-        matrix.destroy()
-        self._ksp.reset()
+            if transferred:
+                # NOTE: Transfer the solution back to the original CuPy
+                # array.
+                x = xp.asarray(x)
 
-        if transferred:
-            # NOTE: Transfer the solution back to the original CuPy
-            # array.
-            x = xp.asarray(x)
-
-        return x
+            return x.reshape(b_shape)

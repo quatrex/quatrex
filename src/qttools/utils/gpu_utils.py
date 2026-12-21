@@ -77,9 +77,10 @@ def check_pointers_equal(arr1: NDArray, arr2: NDArray):
 def get_host(arr: NDArray, out: None | NDArray = None) -> NDArray:
     """Returns the host array of the given array.
 
-    Note: special behaviour if numpy is used:
-    If out is not set, then the returned array is the same as the input
-    and the pointers alias.
+    Note
+    ----
+    Special behaviour if numpy is used: If out is not set, then the
+    returned array is the same as the input and the pointers alias.
 
     Parameters
     ----------
@@ -105,9 +106,10 @@ def get_host(arr: NDArray, out: None | NDArray = None) -> NDArray:
 def get_device(arr: NDArray, out: None | NDArray = None) -> NDArray:
     """Returns the device array of the given array.
 
-    Note: special behaviour if cupy is used:
-    If out is not set, then the returned array is the same as the input
-    and the pointers alias.
+    Note
+    ----
+    Special behaviour if cupy is used: If out is not set, then the
+    returned array is the same as the input and the pointers alias.
 
     Parameters
     ----------
@@ -285,10 +287,10 @@ def empty_like_pinned(
     dtype : data-type, optional
         Overrides the data type of the result.
     order : {'C', 'F', 'A', 'K'}, optional
-        Overrides the memory layout of the
-        result. ``'C'`` means C-order, ``'F'`` means F-order, ``'A'`` means
-        ``'F'`` if ``a`` is Fortran contiguous, ``'C'`` otherwise.
-        ``'K'`` means match the layout of ``a`` as closely as possible.
+        Overrides the memory layout of the result. `'C'` means C-order,
+        `'F'` means F-order, `'A'` means `'F'` if `a` is Fortran
+        contiguous, `'C'` otherwise. `'K'` means match the layout of `a`
+        as closely as possible.
     shape : int or tuple of ints, optional
         Overrides the shape of the result.
 
@@ -324,10 +326,10 @@ def zeros_like_pinned(
     dtype : data-type, optional
         Overrides the data type of the result.
     order : {'C', 'F', 'A', 'K'}, optional
-        Overrides the memory layout of the
-        result. ``'C'`` means C-order, ``'F'`` means F-order, ``'A'`` means
-        ``'F'`` if ``a`` is Fortran contiguous, ``'C'`` otherwise.
-        ``'K'`` means match the layout of ``a`` as closely as possible.
+        Overrides the memory layout of the result. `'C'` means C-order,
+        `'F'` means F-order, `'A'` means `'F'` if `a` is Fortran
+        contiguous, `'C'` otherwise. `'K'` means match the layout of `a`
+        as closely as possible.
     shape : int or tuple of ints, optional
         Overrides the shape of the result.
 

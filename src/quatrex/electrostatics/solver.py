@@ -14,13 +14,13 @@ from qttools import NDArray
 from qttools.comm import comm
 from quatrex.core.config import ElectrostaticsConfig, QuatrexConfig
 from quatrex.core.constants import epsilon_0
-from quatrex.electrostatics import assembly
 from quatrex.electrostatics.density_response import (
     DensityModel,
     OMENDensityModel,
     SingleBandDensityModel,
 )
-from quatrex.electrostatics.meshing import DeviceMesh
+from quatrex.meshing import assembly
+from quatrex.meshing.meshing import DeviceMesh
 
 
 class PoissonSolver(ABC):

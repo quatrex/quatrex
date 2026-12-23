@@ -24,38 +24,6 @@ class SchroedingerDevice(BaseDevice):
         Configuration object containing input paths, device parameters,
         and computational settings.
 
-    Attributes
-    ----------
-    config : QuatrexConfig
-        Reference to the configuration object.
-    orbital_coordinates : NDArray
-        Array of orbital coordinates.
-    atom_coordinates : NDArray
-        Array of atomic coordinates.
-    atomic_species : NDArray
-        Array of atom symbols for each atom. NOTE: This array is always on the
-        host since CuPy does not support string arrays.
-    orbital_offsets : NDArray
-        Array of cumulative orbital counts, used to map from atoms to
-        orbitals. orbital_offsets[i] gives the starting orbital index
-        for atom i.
-    potential : NDArray, optional
-        Array of electrostatic potential for each orbital.
-        Can be either None if no potential is provided or a 1D array
-        where the 1D index corresponds to the orbital index or the
-        atom index depending on the shape of the provided potential.
-    hamiltonians : dict
-        Dictionary of Hamiltonian matrices indexed by (i, j, k) lattice
-        vectors. Keys are tuples representing the lattice vector
-        indices, values are sparse CSR matrices.
-    overlap_matrices : dict
-        Dictionary of overlap matrices with the same indexing as
-        hamiltonians. For orthogonal basis sets, defaults to identity
-        matrices.
-    gamma_only : bool
-        True if only the Gamma point (0,0,0) Hamiltonian is available,
-        indicating that k-point calculations are not possible.
-
     """
 
     def __init__(self, config: QuatrexConfig) -> None:

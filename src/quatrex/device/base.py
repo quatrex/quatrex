@@ -72,7 +72,7 @@ class BaseDevice:
         self.device_config = config.device
 
         if config.material_model == "effective-mass":
-            from quatrex.electrostatics.meshing import DeviceMesh
+            from quatrex.meshing.meshing import DeviceMesh
 
             self.device_mesh = DeviceMesh.from_config(config)
             self.mesh = self.device_mesh.mesh

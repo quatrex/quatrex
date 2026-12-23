@@ -13,7 +13,7 @@ from skfem.helpers import dot, grad, mul
 from qttools.utils.hdf5_utils import save_hdf5_dict
 from quatrex.core.config import QuatrexConfig
 from quatrex.core.constants import hbar, m_e
-from quatrex.electrostatics.meshing import DeviceMesh
+from quatrex.meshing.meshing import DeviceMesh
 
 _DIM_TO_CELL_TYPE = {
     1: "line",

@@ -11,7 +11,7 @@ from quatrex.core.config import QuatrexConfig
 from quatrex.core.constants import k_B
 from quatrex.core.transport import TransportSolver
 from quatrex.device import SchroedingerDevice
-from quatrex.electrostatics.assembly import initialize_mesh
+from quatrex.meshing.assembly import initialize_mesh
 
 profiler = Profiler()
 

@@ -27,7 +27,7 @@ from qttools import NDArray
 from qttools.comm import comm
 from quatrex import __version__
 from quatrex.core.config import QuatrexConfig
-from quatrex.electrostatics.geometry_config import (
+from quatrex.meshing.geometry_config import (
     Box,
     Cylinder,
     Disk,

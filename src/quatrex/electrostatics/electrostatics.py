@@ -11,12 +11,12 @@ from qttools.utils.gpu_utils import get_device, get_host
 from qttools.utils.mpi_utils import distributed_load
 from quatrex.core.config import QuatrexConfig
 from quatrex.device import BaseDevice
-from quatrex.electrostatics.meshing import DeviceMesh
 from quatrex.electrostatics.solver import (
     DirectPoissonSolver,
     NonlinearPoissonSolver,
     PoissonSolver,
 )
+from quatrex.meshing.meshing import DeviceMesh
 
 
 class ElectrostaticSolver:

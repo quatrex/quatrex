@@ -32,7 +32,7 @@ from qttools import xp
 from qttools.comm import comm
 from qttools.datastructures import DSDBCOO, DSDBSparse
 from qttools.profiling import Profiler
-from quatrex.electrostatics.geometry_config import (
+from quatrex.meshing.geometry_config import (
     GeometryConfig,
     _ConfigShape,
     parse_geometry_config,

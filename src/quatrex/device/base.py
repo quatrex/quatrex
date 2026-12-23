@@ -17,7 +17,7 @@ from qttools.utils.mpi_utils import distributed_load
 from quatrex.contact import BaseContact
 from quatrex.core.config import QuatrexConfig
 from quatrex.device.inputs import create_coordinate_grid, distributed_read_xyz
-from quatrex.grid import monkhorst_pack
+from quatrex.grid import continuum_k_grid, monkhorst_pack
 
 
 class BaseDevice:
@@ -71,12 +71,27 @@ class BaseDevice:
         self.config = config
         self.device_config = config.device
 
-        (
-            self.orbital_coordinates,
-            self.atom_coordinates,
-            self.atomic_species,
-            self.lattice_vectors,
-        ) = self._load_structure(config)
+        if config.material_model == "effective-mass":
+            from quatrex.meshing.meshing import DeviceMesh
+
+            self.device_mesh = DeviceMesh.from_config(config)
+            self.mesh = self.device_mesh.mesh
+            self.region_node_inds = self.device_mesh.region_node_inds
+            self.region_elements_inds = self.device_mesh.region_element_inds
+
+            points = xp.asarray(self.mesh.points)
+            self.orbital_coordinates = points
+            self.atom_coordinates = points
+            self.atomic_species = np.array(["X"] * len(points))
+            self.lattice_vectors = np.eye(3)
+        else:
+            (
+                self.orbital_coordinates,
+                self.atom_coordinates,
+                self.atomic_species,
+                self.lattice_vectors,
+            ) = self._load_structure(config)
+
         self.num_orbitals = self.orbital_coordinates.shape[0]
 
         # TODO Device/Contact currently assumes that these quantities are on the host
@@ -91,9 +106,12 @@ class BaseDevice:
             self.device_config.num_orbitals_per_atom,
         )
 
-        self.kpoints = monkhorst_pack(
-            self.device_config.kpoint_grid, self.device_config.kpoint_shift
-        )
+        if config.material_model == "effective-mass":
+            self.kpoints, self.kpoint_weights = continuum_k_grid(self.config)
+        else:
+            self.kpoints = monkhorst_pack(
+                self.device_config.kpoint_grid, self.device_config.kpoint_shift
+            )
         self.num_kpoints = len(self.kpoints)
 
         # Child classes will initialize the Hamiltonian and contacts in
@@ -275,6 +293,14 @@ class BaseDevice:
         # doing self-consistent Schrödinger-Poisson, to set the boundary
         # conditions for the Poisson equation.
         for contact_config, contact in zip(self.device_config.contacts, self.contacts):
+            if self.config.material_model == "effective-mass":
+                if getattr(contact, "fermi_level", None) is None:
+                    contact.fermi_level = contact_config.fermi_level
+                if getattr(contact, "conduction_band_edge", None) is None:
+                    contact.conduction_band_edge = 0.0
+                if getattr(contact, "mid_gap_energy", None) is None:
+                    contact.mid_gap_energy = 0.0
+                continue
             if (
                 self.config.electron.band_edge_tracking
                 or contact_config.fermi_level is None

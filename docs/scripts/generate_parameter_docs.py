@@ -244,7 +244,7 @@ def generate_parameter_docs() -> set[str]:
         lambda m: isinstance(m, griffe.Class)
     )
 
-    geometry_config_module = griffe.load("quatrex.electrostatics.geometry_config")
+    geometry_config_module = griffe.load("quatrex.meshing.geometry_config")
     class_members.update(
         geometry_config_module.filter_members(
             lambda m: isinstance(m, griffe.Class) and not m.name.startswith("_")
